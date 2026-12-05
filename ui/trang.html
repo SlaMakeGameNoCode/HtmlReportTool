@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>DOC.LAB</title>
+<link rel="stylesheet" href="trang.css">
+</head>
+<body>
+<div id="trang">
+  <div class="hop canh" id="canh-doc" hidden><p id="chu-doc"></p></div>
+  <div class="hop canh" id="canh-lech" hidden>
+    <p><b>Trang này vừa được trả lời ở một cửa sổ khác.</b> Cửa sổ này đã ngừng lưu để hai bên không ghi đè lên nhau.</p>
+    <p><button class="nut" id="nap-lai">Nạp lại để lấy bản mới nhất</button></p>
+  </div>
+  <div class="hop dau">
+    <div class="dau-tren">
+      <h1 id="ten-trang"></h1>
+      <span class="tt" id="tt" role="status"></span>
+      <button class="nut chinh an-khi-xem" id="gui">Gửi cho AI</button>
+    </div>
+    <div class="sau-gui an-khi-xem" id="sau-gui" hidden>
+      <div>Đã gửi. Câu trả lời nằm trong thư mục dự án: <span class="duong" id="tep-tra-loi"></span></div>
+      <div class="hang"><button class="nut" id="chep-nhan">Chép lời nhắn cho AI</button><span class="nho mo" id="bao-chep" role="status">Dán lời nhắn vào chat để AI đọc câu trả lời.</span></div>
+    </div>
+    <div class="tabs" id="tabs" role="tablist" aria-label="Các phần của trang"></div>
+  </div>
+  <main id="than"></main>
+</div>
+<div id="noi" role="toolbar" aria-label="Ghi chú cho đoạn đang bôi đen"><button class="b-hoi" data-loai="hoi">Hỏi về đoạn này</button><button class="b-gop" data-loai="gopy">Góp ý đoạn này</button></div>
+<script type="module" src="trang.js"></script>
+</body>
+</html>

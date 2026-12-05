@@ -1,0 +1,156 @@
+// DOC.LAB store: the work pages of a project are plain files, and this module is the only code that writes them.
+// The app server (app/server.mjs), the MCP server (app/mcp.mjs) and the command line (app/cli.mjs) all use it.
+// No dependencies beyond Node 20+.
+//
+//   <project>/docs/trang/<job>/viec.json              { version: 1, id, ten, tao, vong: [{ so, ten, tao, loai }] }
+//   <project>/docs/trang/<job>/vong-<n>.json          a page written by an agent: { version: 1, ten, tab: [...] }   (loai "trang")
+//   <project>/docs/trang/<job>/vong-<n>.tra-loi.json  the owner's answers, written by the app window only
+//   <project>/docs/trang/<job>/vong-<n>.html          loai "trang": a read-only copy that opens without the app (rebuilt on every change)
+//                                                     loai "html": the page itself, an HTML file an agent or the owner put there
+//   <project>/docs/trang/<job>/anh/                   pictures the owner pasted into questions and comments
+//
+// A job ("việc") is one exchange about one thing; each round ("vòng") of it is one page. Only the newest round takes answers.
+import fs from 'node:fs';
+import fsp from 'node:fs/promises';
+import path from 'node:path';
+import os from 'node:os';
+import crypto from 'node:crypto';
+import { fileURLToPath } from 'node:url';
+import { lapKhoi, tenPA, tron } from '../ui/khoi.mjs';
+
+export const VERSION = '0.1.0';
+const HOME = os.homedir();
+const split = v => String(v).split(path.delimiter).filter(Boolean);
+export const DATA = process.env.DOCLAB_DATA || (fs.existsSync(path.join(HOME, 'DataRam')) ? path.join(HOME, 'DataRam', 'doc-lab') : path.join(HOME, '.doc-lab'));
+export const ROOTS = split(process.env.DOCLAB_ROOTS || HOME);
+export const PORT = +process.env.DOCLAB_PORT || 8161;
+export const APP_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const ID = /^[a-z0-9][a-z0-9-]{0,63}$/;
+const DAI = { nhan: 40, ten: 300, chu: 20000, tab: 40, khoi: 200, ghi: 2000 };
+
+export class DocError extends Error { constructor(message, code = 'BAD_REQUEST') { super(message); this.code = code; } }
+const fail = (m, code) => { throw new DocError(m, code); };
+const now = () => new Date().toISOString();
+
+/* ───────── paths ───────── */
+function realish(p) { // realpath of the nearest existing ancestor, plus the rest
+  let cur = path.resolve(p); const rest = [];
+  for (;;) {
+    try { return path.join(fs.realpathSync(cur), ...rest); }
+    catch { const up = path.dirname(cur); if (up === cur) return path.resolve(p); rest.unshift(path.basename(cur)); cur = up; }
+  }
+}
+const fold = s => (process.platform === 'win32' ? s.toLowerCase() : s);
+const within = (p, root) => { const r = fold(realish(p)), rr = fold(realish(root)); return r === rr || r.startsWith(rr.endsWith(path.sep) ? rr : rr + path.sep); };
+
+/** The project folder, checked: absolute, an existing folder, inside the folders the app may use. */
+export function checkProject(project) {
+  if (typeof project !== 'string' || !project.trim()) fail('project: pass the absolute path of the project folder');
+  if (!path.isAbsolute(project)) fail(`${project}: use an absolute path for the project folder`);
+  const p = path.resolve(project);
+  let st; try { st = fs.statSync(p); } catch { fail(`${p}: no such folder`, 'NOT_FOUND'); }
+  if (!st.isDirectory()) fail(`${p} is not a folder`);
+  if (!ROOTS.some(root => within(p, root))) fail(`${p} is outside the folders DOC.LAB may use (${ROOTS.join(', ')}). Set DOCLAB_ROOTS to change that.`, 'FORBIDDEN');
+  return p;
+}
+export const trangDir = project => path.join(project, 'docs', 'trang');
+const checkId = (id, what) => { if (!ID.test(String(id))) fail(`${what} "${id}": use lower-case letters, digits and "-"`); return String(id); };
+export const viecDir = (project, viec) => path.join(trangDir(project), checkId(viec, 'job'));
+const checkSo = so => { const n = +so; if (!Number.isInteger(n) || n < 1 || n > 999) fail(`round "${so}": a whole number from 1`); return n; };
+/** A file under <project>/docs/trang, by its path relative to the project. Never leaves that folder; no hidden names. */
+export function shownFile(project, rel) {
+  if (typeof rel !== 'string' || !rel || rel.includes('\0') || path.isAbsolute(rel)) fail('path: a path relative to the project folder');
+  const abs = path.resolve(project, rel);
+  if (!within(abs, trangDir(project)) || abs === trangDir(project)) fail(`${rel}: only files under docs/trang are shown`, 'FORBIDDEN');
+  if (path.relative(project, abs).split(path.sep).some(part => part.startsWith('.'))) fail(`${rel}: hidden files and folders are not shown`, 'FORBIDDEN');
+  return abs;
+}
+
+/* ───────── small helpers ───────── */
+export function slug(s, fallback = 'viec') {
+  const t = String(s ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[đĐ]/g, 'd').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 48).replace(/-+$/, '');
+  return t || fallback;
+}
+async function readJSON(file) { return JSON.parse(await fsp.readFile(file, 'utf8')); }
+async function readJSONor(file, other) { try { return await readJSON(file); } catch (e) { if (e.code === 'ENOENT') return other; throw e; } }
+async function writeFileAtomic(file, text) {
+  await fsp.mkdir(path.dirname(file), { recursive: true });
+  const tmp = `${file}.${process.pid}.${crypto.randomBytes(3).toString('hex')}.tmp`;
+  await fsp.writeFile(tmp, text);
+  await fsp.rename(tmp, file);
+}
+const writeJSON = (file, value) => writeFileAtomic(file, JSON.stringify(value, null, 1) + '\n');
+// One writer at a time per file, across processes (the app server, MCP servers, the command line).
+async function withLock(file, fn) {
+  await fsp.mkdir(path.dirname(file), { recursive: true });
+  const lock = file + '.lock';
+  for (let i = 0; ; i++) {
+    try { const h = await fsp.open(lock, 'wx'); await h.close(); break; }
+    catch (e) {
+      if (e.code !== 'EEXIST') throw e;
+      try { if (Date.now() - (await fsp.stat(lock)).mtimeMs > 15000) { await fsp.rm(lock, { force: true }); continue; } } catch { continue; }
+      if (i > 200) fail(`${path.basename(file)} is being written by something else; try again`, 'BUSY');
+      await new Promise(r => setTimeout(r, 25));
+    }
+  }
+  try { return await fn(); } finally { await fsp.rm(lock, { force: true }); }
+}
+
+/* ───────── what the app remembers between runs: the projects it has shown ───────── */
+const stateFile = () => path.join(DATA, 'state.json');
+export async function readState() { const s = await readJSONor(stateFile(), {}); return { recent: Array.isArray(s.recent) ? s.recent.filter(p => typeof p === 'string') : [] }; }
+export async function rememberProject(project) {
+  return withLock(stateFile(), async () => {
+    const s = await readState();
+    if (s.recent[0] === project) return s;
+    s.recent = [project, ...s.recent.filter(p => p !== project)].slice(0, 40);
+    await writeJSON(stateFile(), s);
+    return s;
+  });
+}
+
+/* ───────── a page's content, checked ───────── */
+const str = (v, where, max = DAI.chu, need = true) => {
+  if (v === undefined || v === null || v === '') { if (need) fail(`${where}: missing`); return undefined; }
+  if (typeof v !== 'string') fail(`${where}: must be text`);
+  if (v.length > max) fail(`${where}: longer than ${max} characters`);
+  return v;
+};
+/** Checks a page an agent wrote and returns it in the stored shape. Every option of a question must say what follows from it. */
+export function checkNoiDung(raw, project) {
+  if (!raw || typeof raw !== 'object' || !Array.isArray(raw.tab)) fail('content: an object with "tab": [ ... ] (see the guide: get_guide)');
+  if (!raw.tab.length || raw.tab.length > DAI.tab) fail(`content.tab: 1 to ${DAI.tab} tabs`);
+  const seen = new Set();
+  const tab = raw.tab.map((t, i) => {
+    const w = `tab[${i}]`;
+    if (!t || typeof t !== 'object') fail(`${w}: an object`);
+    const id = checkId(t.id, `${w}.id`);
+    if (seen.has(id)) fail(`${w}.id "${id}" is used twice`); seen.add(id);
+    const out = { id, nhan: str(t.nhan, `${w}.nhan`, DAI.nhan), ten: str(t.ten, `${w}.ten`, DAI.ten) };
+    if (Array.isArray(t.pa)) {
+      if (t.pa.length < 2 || t.pa.length > 4) fail(`${w}.pa: 2 to 4 options, only the ones that are real`);
+      for (const f of ['loi', 'nhanLo', 'vi']) { const v = str(t[f], `${w}.${f}`, DAI.chu, false); if (v) out[f] = v; }
+      out.lo = str(t.lo, `${w}.lo`);
+      if (t.thang === true) out.thang = true;
+      if (t.nghieng !== undefined && t.nghieng !== null) { if (!Number.isInteger(t.nghieng) || t.nghieng < 0 || t.nghieng >= t.pa.length) fail(`${w}.nghieng: the index of an option`); out.nghieng = t.nghieng; if (!out.vi) fail(`${w}.vi: say why you lean to that option`); }
+      out.pa = t.pa.map((p, k) => {
+        const o = { ten: str(p?.ten, `${w}.pa[${k}].ten`, DAI.ten), la: str(p.la, `${w}.pa[${k}].la`), hq: str(p.hq, `${w}.pa[${k}].hq (what follows from choosing it)`) };
+        for (const f of ['ah', 'them', 'kt', 'khac']) { const v = str(p[f], `${w}.pa[${k}].${f}`, DAI.chu, false); if (v) o[f] = v; }
+        return o;
+      });
+    } else if (Array.isArray(t.khoi)) {
+      if (!t.khoi.length || t.khoi.length > DAI.khoi) fail(`${w}.khoi: 1 to ${DAI.khoi} blocks`);
+      out.khoi = t.khoi.map((b, j) => {
+        const wb = `${w}.khoi[${j}]`;
+        if (b?.k === 'p' || b?.k === 'h') return { k: b.k, c: str(b.c, `${wb}.c`) };
+        if (b?.k === 'q') return { k: 'q', ...(b.t ? { t: str(b.t, `${wb}.t`, 80) } : {}), c: str(b.c, `${wb}.c`) };
+        if (b?.k === 'ul' || b?.k === 'ol') { if (!Array.isArray(b.c) || !b.c.length) fail(`${wb}.c: a list of lines`); return { k: b.k, c: b.c.map((c, n) => str(c, `${wb}.c[${n}]`)) }; }
+        if (b?.k === 'anh') { const tep = str(b.tep, `${wb}.tep`, 1000); if (project) { const abs = path.resolve(project, tep); if (path.isAbsolute(tep) || !within(abs, project) || !fs.existsSync(abs)) fail(`${wb}.tep "${tep}": a picture file inside the project, by its path relative to the project`); } return { k: 'anh', tep, ...(b.chu ? { chu: str(b.chu, `${wb}.chu`, 500) } : {}) }; }
+        fail(`${wb}.k: one of p, h, q, ul, ol, anh`);
+      });
+    } else fail(`${w}: needs "khoi" (a text tab) or "pa" (a question with options)`);
+    return out;
+  });
+  return { version: 1, ...(raw.ten ? { ten: str(raw.ten, 'ten', DAI.ten) } : {}), tab };
+}
+export { lapKhoi, tenPA, tron, readJSON, readJSONor, writeJSON, writeFileAtomic, withLock, fail, now, checkSo, within, DAI };

@@ -1,0 +1,112 @@
+#!/usr/bin/env bash
+# DOC.LAB: bật máy chủ của app rồi mở cửa sổ app.
+#   doc-lab                 bật máy chủ nếu chưa chạy và mở cửa sổ app (Chrome --app)
+#   doc-lab <thư mục>       như trên, và mở luôn trang mới nhất của dự án ở thư mục đó
+#   doc-lab --no-open       chỉ bật máy chủ
+#   doc-lab status          xem trạng thái
+#   doc-lab stop            tắt máy chủ
+#   doc-lab mcp             chạy máy chủ MCP qua stdio (dòng lệnh để đăng ký với Claude Code, Codex...)
+#   doc-lab goi <tool> ...  gọi một công cụ từ dòng lệnh, cho AI không dùng MCP (doc-lab goi: xem danh sách)
+# Máy chủ tự thoát sau DOCLAB_IDLE_MIN phút (mặc định 20, 0 = không tự thoát) không còn cửa sổ nào mở và
+# không có yêu cầu nào. AI ghi trang qua công cụ thì không cần máy chủ này: nó chỉ để hiển thị và lưu câu trả lời.
+set -u
+
+# Ba dòng dưới là thiết lập của máy: nơi đặt app, thư mục chứa các dự án, và Node dùng khi PATH không có node
+# (ví dụ khi mở từ menu ứng dụng). Mỗi dòng chỉ có một lần trong file.
+DIR="/var/mnt/data/HorusProject/Doclab"
+GOC_DU_AN="/var/mnt/data"
+NODE_SAN="/home/linuxbrew/.linuxbrew/bin/node"
+# File này nằm ngay trong thư mục app (bin/doc-lab) thì dùng luôn app đó.
+TAI_CHO="$(cd "$(dirname "$(readlink -f "$0")")/.." 2>/dev/null && pwd)"
+if [ -n "$TAI_CHO" ] && [ -f "$TAI_CHO/app/server.mjs" ]; then DIR="$TAI_CHO"; fi
+PORT="${DOCLAB_PORT:-8161}"
+URL="http://127.0.0.1:${PORT}/"
+DATA="$HOME/DataRam/doc-lab"
+[ -d "$HOME/DataRam" ] || DATA="$HOME/.doc-lab"
+DATA="${DOCLAB_DATA:-$DATA}"
+# Dữ liệu của app ra đĩa; dự án được nằm ở các thư mục này (đổi bằng biến DOCLAB_ROOTS)
+export DOCLAB_DATA="$DATA"
+export DOCLAB_ROOTS="${DOCLAB_ROOTS:-$GOC_DU_AN:$HOME/DataRam:$HOME/Documents:$HOME/Projects:$HOME/Godot:$HOME/.t3/scratch:$HOME/.t3/worktrees}"
+export DOCLAB_IDLE_MIN="${DOCLAB_IDLE_MIN:-20}"
+export DOCLAB_PORT="$PORT"
+LOG="$DATA/server.log"
+CHROME_DATA="$HOME/.var/app/com.google.Chrome/data"
+NODE="$(command -v node || echo "$NODE_SAN")"
+[ -x "$NODE" ] || NODE="$NODE_SAN"
+
+co_node() { [ -x "$NODE" ] || { echo "Không thấy Node (DOC.LAB cần Node 20 trở lên). Cài Node rồi chạy lại." >&2; exit 1; }; }
+# Hỏi trạng thái máy chủ bằng curl; máy không có curl thì hỏi bằng Node.
+api_status() {
+  if command -v curl >/dev/null 2>&1; then curl -fs --max-time 2 -H 'X-DocLab: 1' "${URL}api/status" 2>/dev/null
+  else "$NODE" -e 'fetch(process.argv[1], { headers: { "X-DocLab": "1" }, signal: AbortSignal.timeout(2000) }).then(async (r) => { if (!r.ok) process.exit(1); process.stdout.write(await r.text()); }, () => process.exit(1));' "${URL}api/status" 2>/dev/null
+  fi
+}
+is_up() { api_status | grep -q '"app":"DOC.LAB"'; }
+
+case "${1:-}" in
+  mcp)
+    co_node; exec "$NODE" "$DIR/app/mcp.mjs" ;;
+  goi)
+    co_node; shift; exec "$NODE" "$DIR/app/cli.mjs" "$@" ;;
+  stop)
+    # Tắt đúng tiến trình của máy chủ: lấy số tiến trình do chính máy chủ báo ở /api/status, và chỉ tắt khi dòng lệnh
+    # của tiến trình đó có server.mjs. Không dò theo tên lệnh: dò theo tên có thể giết nhầm một shell đang nhắc tới
+    # đường dẫn của app.
+    tt="$(api_status)"
+    if printf '%s' "$tt" | grep -q '"app":"DOC.LAB"'; then
+      pid="$(printf '%s' "$tt" | grep -o '"pid":[0-9]*' | head -1 | cut -d: -f2)"
+      if [ -n "$pid" ] && tr '\0' ' ' 2>/dev/null < "/proc/$pid/cmdline" | grep -q 'server\.mjs' && kill "$pid"; then echo "Đã tắt máy chủ DOC.LAB."
+      else echo "Không tìm được tiến trình của máy chủ ở cổng ${PORT}." >&2; exit 1; fi
+    else echo "Máy chủ DOC.LAB không chạy."; fi
+    exit 0 ;;
+  status)
+    api_status || echo "DOC.LAB không chạy."; echo; exit 0 ;;
+  -h|--help)
+    sed -n '2,11p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+  --no-open|"") ;;
+  -*) echo "Không hiểu tham số: $1 (xem doc-lab --help)" >&2; exit 2 ;;
+esac
+co_node
+
+[ -f "$DIR/app/server.mjs" ] || { echo "Không thấy $DIR/app/server.mjs" >&2; exit 1; }
+mkdir -p "$DATA" || { echo "Không tạo được thư mục dữ liệu $DATA" >&2; exit 1; }
+
+if ! is_up; then
+  # Máy chủ chạy trong scope riêng của systemd khi máy có: phiên AI gọi lệnh này mà bị dừng thì máy chủ vẫn sống
+  # cho cửa sổ đang mở. Nó vẫn tự thoát khi rảnh (DOCLAB_IDLE_MIN). Máy không tạo được scope thì chạy tách bằng setsid.
+  if systemd-run --user --scope --quiet true 2>/dev/null; then
+    setsid -f systemd-run --user --scope --quiet --collect --description="DOC.LAB: máy chủ" \
+      "$NODE" "$DIR/app/server.mjs" >>"$LOG" 2>&1 </dev/null
+  else
+    setsid -f "$NODE" "$DIR/app/server.mjs" >>"$LOG" 2>&1 </dev/null
+  fi
+  for _ in $(seq 1 40); do is_up && break; sleep 0.2; done
+fi
+is_up || { echo "Không bật được DOC.LAB ở $URL (xem $LOG)." >&2; exit 1; }
+echo "DOC.LAB đang chạy ở $URL"
+
+MO="$URL"
+case "${1:-}" in
+  --no-open) exit 0 ;;
+  "") ;;
+  *)
+    P="$(realpath -- "$1" 2>/dev/null)"
+    [ -d "$P" ] || { echo "Không thấy thư mục $1" >&2; exit 1; }
+    # Báo cho máy chủ biết dự án này (nó ghi vào danh sách dự án đã mở); cửa sổ nào đang mở cũng chuyển sang dự án đó.
+    "$NODE" -e 'fetch(process.argv[1] + "api/mo", { method: "POST", headers: { "X-DocLab": "1", "Content-Type": "application/json" }, body: JSON.stringify({ duAn: process.argv[2] }), signal: AbortSignal.timeout(3000) }).then(async (r) => { if (!r.ok) { console.error((await r.json().catch(() => ({}))).error || "máy chủ trả mã " + r.status); process.exit(1); } }, (e) => { console.error(String(e)); process.exit(1); });' "$URL" "$P" \
+      || { echo "DOC.LAB không mở được dự án $P (lý do ở dòng trên)." >&2; exit 1; }
+    MO="${URL}?duAn=$("$NODE" -e 'process.stdout.write(encodeURIComponent(process.argv[1]))' "$P")" ;;
+esac
+
+# Hồ sơ Chrome này chỉ chạy app DOC.LAB, nên bỏ chốt chặn cửa sổ bật lên: kéo một trang ra ngoài rồi thả phải mở được cửa sổ
+# riêng dù lần kéo lâu hơn vài giây. Trang HTML lưu sẵn chạy trong khung bị chốt nên vẫn không mở được cửa sổ nào.
+if command -v flatpak >/dev/null 2>&1 && flatpak info com.google.Chrome >/dev/null 2>&1; then
+  mkdir -p "$CHROME_DATA/doc-lab-app"
+  setsid -f flatpak run com.google.Chrome --app="$MO" --user-data-dir="$CHROME_DATA/doc-lab-app" \
+    --class=DOC.LAB --no-first-run --no-default-browser-check --window-size=1680,1000 --disable-popup-blocking \
+    >>"$DATA/app.log" 2>&1 </dev/null
+elif command -v xdg-open >/dev/null 2>&1; then
+  setsid -f xdg-open "$MO" >>"$DATA/app.log" 2>&1 </dev/null
+else
+  echo "Máy không có lệnh xdg-open nên không tự mở được cửa sổ. Mở địa chỉ này trong trình duyệt: $MO" >&2; exit 1
+fi

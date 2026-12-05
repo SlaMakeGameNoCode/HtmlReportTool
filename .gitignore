@@ -1,0 +1,8 @@
+# Trang trao đổi, trang thử và ghi chú nghiên cứu của dự án này: có lời và ảnh của chủ dự án.
+# Repo đang công khai, nên chưa đưa lên cho tới khi chủ dự án quyết.
+/docs/
+
+# File tạm và thứ sinh ra khi chạy
+/tam/
+node_modules/
+*.log

@@ -1,0 +1,207 @@
+// DOC.LAB store, second half: jobs, rounds, the owner's answers. See app/store.mjs for the file layout.
+// Who writes what: an agent writes pages (createRound, addHtml). The owner's choices, questions and comments are written
+// by the app window only (saveTraLoi); no tool for agents calls it.
+import fs from 'node:fs';
+import fsp from 'node:fs/promises';
+import path from 'node:path';
+import crypto from 'node:crypto';
+import { DocError, checkNoiDung, checkSo, fail, lapKhoi, now, readJSON, readJSONor, rememberProject, readState, slug, tenPA, trangDir, viecDir, withLock, within, writeFileAtomic, writeJSON, DAI } from './store.mjs';
+export * from './store.mjs';
+
+const viecFile = (project, viec) => path.join(viecDir(project, viec), 'viec.json');
+const vongFile = (project, viec, so, ext) => path.join(viecDir(project, viec), `vong-${checkSo(so)}.${ext}`);
+const rel = (project, abs) => path.relative(project, abs).split(path.sep).join('/');
+const TRONG = () => ({ version: 1, rev: 0, chon: {}, loi: {}, ghi: [], nhap: null, stt: 0, sua: 0, gui: null });
+let dungTinh = null; // set by app/tinh.mjs: rebuilds the read-only .html copy of a round
+export const datDungTinh = fn => { dungTinh = fn; };
+const lamTinh = (project, viec, so) => { if (dungTinh) return dungTinh(project, viec, so).catch(() => {}); };
+// The owner's answers are saved several times a minute while they type: rebuild the .html copy once things settle.
+const henTinh = new Map(); // "project|job|round" → [timer, project, job, round]
+function lamTinhTre(project, viec, so) {
+  const k = `${project}|${viec}|${so}`;
+  clearTimeout(henTinh.get(k)?.[0]);
+  henTinh.set(k, [setTimeout(() => { henTinh.delete(k); lamTinh(project, viec, so); }, 2000), project, viec, so]);
+}
+/** Rebuilds now every .html copy that is still waiting for its turn. Called before the server exits. */
+export async function xaTinh() {
+  const cho = [...henTinh.values()]; henTinh.clear();
+  for (const [hen, project, viec, so] of cho) { clearTimeout(hen); await lamTinh(project, viec, so); }
+}
+
+export async function readViec(project, viec) {
+  const m = await readJSONor(viecFile(project, viec), null);
+  if (!m) fail(`no job "${viec}" in ${trangDir(project)} (list_jobs shows the jobs)`, 'NOT_FOUND');
+  return m;
+}
+// cho-ban: waits for the owner. cho-ai: the owner pressed "Gửi cho AI". cu: an older round, read-only. xem: an HTML page, nothing to answer.
+const tinhTrang = (meta, v, tl) => (v.loai === 'html' ? 'xem' : v.so !== meta.vong.at(-1).so ? 'cu' : tl?.gui ? 'cho-ai' : 'cho-ban');
+const mtime = async f => { try { return Math.round((await fsp.stat(f)).mtimeMs); } catch { return 0; } };
+
+/** The jobs of a project, each with its rounds, newest round last. */
+export async function listViec(project) {
+  let names; try { names = await fsp.readdir(trangDir(project), { withFileTypes: true }); } catch { return []; }
+  const out = [];
+  for (const d of names) {
+    if (!d.isDirectory() || d.name.startsWith('.')) continue;
+    const meta = await readJSONor(path.join(trangDir(project), d.name, 'viec.json'), null).catch(() => null);
+    if (!meta || !Array.isArray(meta.vong)) continue;
+    const vong = [];
+    for (const v of meta.vong) {
+      const o = { so: v.so, ten: v.ten, tao: v.tao, loai: v.loai };
+      if (v.loai === 'trang') {
+        const tl = await readJSONor(vongFile(project, meta.id, v.so, 'tra-loi.json'), null).catch(() => null);
+        const nd = await readJSONor(vongFile(project, meta.id, v.so, 'json'), null).catch(() => null);
+        const cau = nd ? nd.tab.filter(t => t.pa) : [];
+        Object.assign(o, { tinhTrang: tinhTrang(meta, v, tl), soCau: cau.length, daChon: cau.filter(t => tl?.chon?.[t.id] != null).length, soGhi: tl?.ghi?.length || 0,
+          sua: Math.max(await mtime(vongFile(project, meta.id, v.so, 'json')), tl?.sua || 0) });
+      } else Object.assign(o, { tinhTrang: 'xem', sua: await mtime(vongFile(project, meta.id, v.so, 'html')) });
+      vong.push(o);
+    }
+    out.push({ id: meta.id, ten: meta.ten, tao: meta.tao, vong });
+  }
+  return out.sort((a, b) => String(a.tao).localeCompare(String(b.tao)));
+}
+/** Every project the app has shown that still has pages. */
+export async function mucLuc() {
+  const duAn = [];
+  for (const p of (await readState()).recent) {
+    if (!fs.existsSync(trangDir(p))) continue;
+    duAn.push({ duong: p, ten: path.basename(p), viec: await listViec(p) });
+  }
+  return { duAn };
+}
+
+// Adds a round to a job, or starts a job. `viec` names an existing job; `tenViec` starts a new one.
+async function themVong(project, { viec, tenViec }, lam) {
+  if (!!viec === !!tenViec) fail('pass "job" (the id of an existing job) or "job_title" (to start a new job), not both');
+  let id = viec;
+  if (tenViec) {
+    if (typeof tenViec !== 'string' || tenViec.length > DAI.ten) fail('job_title: text, at most 300 characters');
+    const base = slug(tenViec); id = base;
+    for (let i = 2; fs.existsSync(viecDir(project, id)); i++) id = `${base.slice(0, 44)}-${i}`;
+  } else await readViec(project, viec);
+  return withLock(viecFile(project, id), async () => {
+    const meta = (await readJSONor(viecFile(project, id), null)) || { version: 1, id, ten: tenViec, tao: now(), vong: [] };
+    const so = (meta.vong.at(-1)?.so || 0) + 1;
+    const v = await lam(id, so);
+    meta.vong.push({ so, tao: now(), ...v });
+    await writeJSON(viecFile(project, id), meta);
+    await rememberProject(project);
+    return { project, job: id, round: so, title: v.ten, folder: rel(project, viecDir(project, id)) };
+  });
+}
+/** A new page for the owner to read and answer. Earlier rounds of the job become read-only. */
+export async function createRound(project, { viec, tenViec, ten, noiDung }) {
+  const nd = checkNoiDung(noiDung, project);
+  const r = await themVong(project, { viec, tenViec }, async (id, so) => {
+    // A picture named in the page may sit anywhere in the project: copy it into the job, so the page and its .html copy need nothing else.
+    for (const t of nd.tab) for (const b of t.khoi || []) {
+      if (b.k !== 'anh' || /^anh\/[A-Za-z0-9._-]+$/.test(b.tep) && fs.existsSync(path.join(viecDir(project, id), b.tep))) continue;
+      const bytes = await fsp.readFile(path.resolve(project, b.tep));
+      if (bytes.length > 12 << 20) fail(`${b.tep} is larger than 12 MB`);
+      const ext = path.extname(b.tep).toLowerCase();
+      if (!['.png', '.jpg', '.jpeg', '.webp', '.gif'].includes(ext)) fail(`${b.tep}: a PNG, JPEG, WebP or GIF picture`);
+      const ten = `anh/nd-${crypto.createHash('sha256').update(bytes).digest('hex').slice(0, 12)}${ext}`;
+      await writeFileAtomic(path.join(viecDir(project, id), ten), bytes);
+      b.goc = b.tep; b.tep = ten;
+    }
+    await writeJSON(vongFile(project, id, so, 'json'), nd);
+    return { ten: (typeof ten === 'string' && ten.trim().slice(0, DAI.ten)) || nd.ten || `Vòng ${so}`, loai: 'trang' };
+  });
+  await lamTinh(project, r.job, r.round);
+  return { ...r, file: `${r.folder}/vong-${r.round}.json`, answersFile: `${r.folder}/vong-${r.round}.tra-loi.json`, tabs: nd.tab.length, questions: nd.tab.filter(t => t.pa).length };
+}
+/** Puts an existing HTML file into a job as a page to read (a report, an older page). It takes no answers. */
+export async function addHtml(project, { viec, tenViec, ten, tep }) {
+  if (typeof tep !== 'string' || !tep) fail('file: the path of an .html file');
+  const src = path.isAbsolute(tep) ? path.resolve(tep) : path.resolve(project, tep);
+  let st; try { st = await fsp.stat(src); } catch { fail(`${src}: no such file`, 'NOT_FOUND'); }
+  if (!st.isFile() || !/\.html?$/i.test(src)) fail(`${src}: not an .html file`);
+  if (st.size > 20 << 20) fail(`${src} is larger than 20 MB`);
+  const r = await themVong(project, { viec, tenViec }, async (id, so) => {
+    await fsp.mkdir(viecDir(project, id), { recursive: true });
+    await fsp.copyFile(src, vongFile(project, id, so, 'html'));
+    return { ten: (typeof ten === 'string' && ten.trim().slice(0, DAI.ten)) || path.basename(src), loai: 'html' };
+  });
+  return { ...r, file: `${r.folder}/vong-${r.round}.html` };
+}
+
+/** One round, as the window shows it. */
+export async function readVong(project, viec, so) {
+  const meta = await readViec(project, viec), n = checkSo(so), v = meta.vong.find(x => x.so === n);
+  if (!v) fail(`job "${viec}" has no round ${n} (it has ${meta.vong.map(x => x.so).join(', ') || 'none'})`, 'NOT_FOUND');
+  const out = { duAn: project, viec: { id: meta.id, ten: meta.ten }, vong: v, moiNhat: meta.vong.at(-1).so };
+  if (v.loai !== 'trang') return { ...out, tinhTrang: 'xem', khoa: true };
+  const noiDung = await readJSON(vongFile(project, viec, n, 'json')), traLoi = { ...TRONG(), ...(await readJSONor(vongFile(project, viec, n, 'tra-loi.json'), {})) };
+  const tt = tinhTrang(meta, v, traLoi);
+  return { ...out, tinhTrang: tt, khoa: tt === 'cu', noiDung, traLoi, tepTraLoi: rel(project, vongFile(project, viec, n, 'tra-loi.json')) };
+}
+
+const ANH = /^anh\/[A-Za-z0-9._-]{1,80}$/;
+function sachGhi(g, KHOI, w, canId) {
+  if (!g || typeof g !== 'object') fail(`${w}: an object`);
+  if (!KHOI[g.khoi]) fail(`${w}.khoi "${g.khoi}": no such block on this page`);
+  if (g.loai !== 'hoi' && g.loai !== 'gopy') fail(`${w}.loai: "hoi" or "gopy"`);
+  const chu = typeof g.chu === 'string' ? g.chu.slice(0, DAI.chu) : '', doan = typeof g.doan === 'string' ? g.doan.slice(0, 600) : '';
+  const anh = Array.isArray(g.anh) ? g.anh.filter(a => typeof a === 'string' && ANH.test(a)).slice(0, 12) : [];
+  return { ...(canId ? { id: Number.isInteger(g.id) ? g.id : fail(`${w}.id: a whole number`) } : {}), khoi: g.khoi, tab: KHOI[g.khoi].tab, loai: g.loai, doan, chu, anh };
+}
+/** The owner's answers to the newest round. Called by the app window only. `rev` is the revision the window last saw. */
+export async function saveTraLoi(project, viec, so, tl, rev) {
+  const r = await readVong(project, viec, so);
+  if (r.vong.loai !== 'trang') fail('this page takes no answers', 'FORBIDDEN');
+  if (r.khoa) fail(`round ${r.vong.so} is closed: the job has a newer round (${r.moiNhat})`, 'FORBIDDEN');
+  const KHOI = lapKhoi(r.noiDung.tab), cau = Object.fromEntries(r.noiDung.tab.filter(t => t.pa).map(t => [t.id, t]));
+  if (!tl || typeof tl !== 'object') fail('answers: an object');
+  const out = TRONG();
+  for (const [k, v] of Object.entries(tl.chon || {})) if (cau[k] && Number.isInteger(v) && v >= 0 && v < cau[k].pa.length) out.chon[k] = v;
+  for (const [k, v] of Object.entries(tl.loi || {})) if (cau[k] && typeof v === 'string' && v.trim()) out.loi[k] = v.slice(0, DAI.chu);
+  if (!Array.isArray(tl.ghi) || tl.ghi.length > DAI.ghi) fail(`answers.ghi: a list of at most ${DAI.ghi} notes`);
+  out.ghi = tl.ghi.map((g, i) => sachGhi(g, KHOI, `ghi[${i}]`, true));
+  out.nhap = tl.nhap ? sachGhi(tl.nhap, KHOI, 'nhap', false) : null;
+  out.stt = Math.max(Number.isInteger(tl.stt) ? tl.stt : 0, ...out.ghi.map(g => g.id), 0);
+  out.sua = Date.now(); out.gui = typeof tl.gui === 'number' ? tl.gui : null;
+  const file = vongFile(project, viec, so, 'tra-loi.json');
+  const moi = await withLock(file, async () => {
+    const cu = await readJSONor(file, null), revCu = cu?.rev || 0;
+    if (revCu !== rev) fail(`the answers changed somewhere else (revision ${revCu}, this window has ${rev}); reload the page`, 'CONFLICT');
+    out.rev = revCu + 1;
+    await writeJSON(file, out);
+    return out.rev;
+  });
+  lamTinhTre(project, viec, so);
+  return { rev: moi, sua: out.sua, gui: out.gui };
+}
+/** A picture the owner pasted. Returns its name inside the job folder ("anh/..."). */
+export async function saveAnh(project, viec, bytes) {
+  await readViec(project, viec);
+  if (!bytes.length || bytes.length > 12 << 20) fail('the picture is empty or larger than 12 MB');
+  const h = bytes.subarray(0, 12), ext = h[0] === 0xff && h[1] === 0xd8 ? 'jpg' : h.subarray(1, 4).toString('latin1') === 'PNG' ? 'png' : h.subarray(0, 4).toString('latin1') === 'RIFF' && h.subarray(8, 12).toString('latin1') === 'WEBP' ? 'webp' : h.subarray(0, 3).toString('latin1') === 'GIF' ? 'gif' : null;
+  if (!ext) fail('only JPEG, PNG, WebP and GIF pictures');
+  const d = new Date(), z = n => String(n).padStart(2, '0');
+  const name = `anh/${d.getFullYear()}${z(d.getMonth() + 1)}${z(d.getDate())}-${z(d.getHours())}${z(d.getMinutes())}${z(d.getSeconds())}-${crypto.randomBytes(3).toString('hex')}.${ext}`;
+  await writeFileAtomic(path.join(viecDir(project, viec), name), bytes);
+  return { tep: name };
+}
+
+/** What the owner answered, in the short form an agent reads: choices, extra remarks, questions and comments with the passage each one is about. */
+export async function traLoiChoAI(project, viec, so) {
+  const meta = await readViec(project, viec);
+  const n = so ? checkSo(so) : meta.vong.filter(v => v.loai === 'trang').at(-1)?.so;
+  if (!n) fail(`job "${viec}" has no page that takes answers`, 'NOT_FOUND');
+  const r = await readVong(project, viec, n);
+  if (r.vong.loai !== 'trang') fail(`round ${n} of "${viec}" is an HTML page; it takes no answers`);
+  const tabs = r.noiDung.tab, KHOI = lapKhoi(tabs), tl = r.traLoi, thuTu = Object.keys(KHOI), dem = { hoi: 0, gopy: 0 };
+  const iso = ms => (ms ? new Date(ms).toISOString() : null), cat = (s, k) => (s.length > k ? s.slice(0, k) + '…' : s);
+  const ghi = [...tl.ghi].sort((a, b) => thuTu.indexOf(a.khoi) - thuTu.indexOf(b.khoi) || a.id - b.id).map(g => ({
+    so: (g.loai === 'hoi' ? 'Hỏi ' : 'Góp ý ') + (++dem[g.loai]), tab: tabs.find(t => t.id === g.tab).nhan, block: g.khoi,
+    about: g.doan ? `đoạn “${g.doan}”` : g.khoi.endsWith('/chung') ? 'ghi chung cho cả tab' : cat(String(KHOI[g.khoi].src).split('**').join(''), 200),
+    text: g.chu, ...(g.anh.length ? { pictures: g.anh.map(a => rel(project, path.join(viecDir(project, viec), a))) } : {}) }));
+  const out = { project, job: viec, round: n, status: r.tinhTrang, sentAt: iso(tl.gui), changedAt: iso(tl.sua),
+    choices: tabs.filter(t => t.pa).map(t => ({ tab: t.nhan, question: t.ten, chosen: tl.chon[t.id] == null ? null : `${tenPA(t, tl.chon[t.id])}: ${t.pa[tl.chon[t.id]].ten}`, ...(tl.loi[t.id] ? { remark: tl.loi[t.id] } : {}) })),
+    notes: ghi };
+  if (tl.nhap && (tl.nhap.chu.trim() || tl.nhap.anh.length)) out.unsavedDraft = { block: tl.nhap.khoi, text: tl.nhap.chu };
+  if (r.tinhTrang === 'cho-ban') out.note = 'The owner has not pressed "Gửi cho AI" on this round yet: these answers may still change. Do not act on them unless the owner says they are done.';
+  return out;
+}
+export { vongFile, viecFile, rel };

@@ -1,0 +1,432 @@
+// DOC.LAB, trang làm việc: hiện một vòng của một việc, cho chủ dự án chọn phương án, bôi đen để hỏi và góp ý, dán ảnh.
+// Mọi thay đổi tự lưu vào thư mục dự án qua máy chủ của app (PUT /api/tra-loi). Trang chạy trong một khung của cửa sổ app,
+// hoặc một mình trong cửa sổ riêng. File này cũng được nhúng vào bản lưu .html của từng vòng (app/tinh.mjs): khi đó dữ liệu
+// nằm sẵn trong trang (thẻ #du-lieu) và trang chỉ để đọc.
+import { NHAN, lapKhoi, tenPA, tron } from './khoi.mjs';
+
+const $ = id => document.getElementById(id);
+const TINH = $('du-lieu') ? JSON.parse($('du-lieu').textContent) : null;
+const Q = new URLSearchParams(location.search);
+const NOI = { duAn: Q.get('duAn'), viec: Q.get('viec'), vong: Q.get('vong') };
+const TEN_LOAI = { hoi: 'Bạn hỏi', gopy: 'Bạn góp ý' };
+let R = null, DL = [], KHOI = {};
+let S = { chon: {}, loi: {}, ghi: [], nhap: null, stt: 0, sua: 0, gui: null };   // mọi thứ chủ dự án làm trên trang
+let rev = 0, tab = 0, khoa = false, lech = false, chonTam = null;
+let hen = null, dangLuu = false, canLuu = false, luuLuc = 0, loiLuu = '', suaSauGui = false;
+
+/* ───────── máy chủ ───────── */
+const thamSo = () => `duAn=${encodeURIComponent(NOI.duAn)}&viec=${encodeURIComponent(NOI.viec)}&vong=${encodeURIComponent(NOI.vong)}`;
+async function api(duong, opt = {}) {
+  const r = await fetch(duong, { ...opt, headers: { 'X-DocLab': '1', ...(typeof opt.body === 'string' ? { 'Content-Type': 'application/json' } : {}) } });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) { const e = new Error(j.error || `máy chủ trả mã ${r.status}`); e.code = j.code; throw e; }
+  return j;
+}
+// Lưu: gom các thay đổi sát nhau thành một lần ghi; mỗi lúc chỉ một lần ghi đang chạy. giuGui = true khi chính nút "Gửi cho AI" gọi.
+function luu(giuGui) {
+  if (khoa || lech) return;
+  if (S.gui && !giuGui) { S.gui = null; suaSauGui = true; }
+  S.sua = Date.now(); canLuu = true;
+  clearTimeout(hen); hen = setTimeout(day, giuGui ? 0 : 350);
+  veTrangThai();
+}
+async function day(giuSong) {
+  if (dangLuu || !canLuu || khoa || lech) return;
+  dangLuu = true; canLuu = false;
+  try {
+    const r = await api('/api/tra-loi?' + thamSo(), { method: 'PUT', body: JSON.stringify({ rev, traLoi: S }), keepalive: !!giuSong });
+    rev = r.rev; luuLuc = Date.now(); loiLuu = '';
+  } catch (e) {
+    if (e.code === 'CONFLICT') { lech = true; $('canh-lech').hidden = false; }
+    else { loiLuu = e.message; canLuu = true; clearTimeout(hen); hen = setTimeout(day, 3000); }
+  }
+  dangLuu = false; veTrangThai(); baoCuaSoMe();
+  if (canLuu && !lech && !loiLuu) day();
+}
+const anhSrc = ten => (TINH ? TINH.anh[ten] || '' : `/api/file?duAn=${encodeURIComponent(NOI.duAn)}&path=${encodeURIComponent(`docs/trang/${NOI.viec}/${ten}`)}`);
+// Cửa sổ app (nếu trang nằm trong khung của nó) được báo khi tình trạng đổi, để mục lục cập nhật ngay.
+function baoCuaSoMe() { if (!TINH && window.parent !== window) window.parent.postMessage({ doclab: 'trang', ...NOI, gui: S.gui, soGhi: S.ghi.length }, location.origin); }
+
+/* ───────── chữ ───────── */
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const tach = src => String(src).split('**').map((t, i) => ({ t, b: i % 2 === 1 }));   // **đậm** thành các khúc đậm và thường
+const timTab = id => DL.find(t => t.id === id);
+const ghiCua = khoi => S.ghi.filter(g => g.khoi === khoi);
+const ghiCuaTab = id => S.ghi.filter(g => g.tab === id);
+const soCau = () => DL.filter(t => t.pa).length, soXong = () => DL.filter(t => t.pa && S.chon[t.id] != null).length;
+const dem = loai => S.ghi.filter(g => g.loai === loai).length;
+const gio = ms => { const d = new Date(ms), z = n => String(n).padStart(2, '0'); return `${z(d.getHours())}:${z(d.getMinutes())}`; };
+const rutGon = (s, n) => (s.length > n ? s.slice(0, n).replace(/\s+\S*$/, '') + ' …' : s);
+const thuong = s => s.charAt(0).toLowerCase() + s.slice(1);
+
+// HTML của một khối, có tô các đoạn chủ dự án đã bôi đen: lớp m1 = hỏi, m2 = góp ý, m3 = cả hai.
+function htmlKhoi(ma) {
+  const src = KHOI[ma].src, tr = tron(src), lop = new Array(tr.length).fill(0);
+  const to = g => { const vt = g.doan ? tr.indexOf(g.doan) : -1; if (vt >= 0) for (let j = vt; j < vt + g.doan.length; j++) lop[j] |= g.loai === 'hoi' ? 1 : 2; };
+  ghiCua(ma).forEach(to);
+  if (S.nhap && S.nhap.khoi === ma) to(S.nhap);
+  let kq = '', vtri = 0;
+  for (const d of tach(src)) {
+    let s = '', a = 0;
+    while (a < d.t.length) {
+      const c = lop[vtri + a]; let b = a;
+      while (b < d.t.length && lop[vtri + b] === c) b++;
+      const m = esc(d.t.slice(a, b));
+      s += c ? `<mark class="m${c}">${m}</mark>` : m;
+      a = b;
+    }
+    vtri += d.t.length;
+    kq += d.b ? `<b>${s}</b>` : s;
+  }
+  return kq;
+}
+
+/* ───────── vẽ trang. Mỗi hàng (.dong): bên trái (.nd) là chữ của AI, bên phải (.cho) là chữ của chủ dự án ───────── */
+const o = (ma, the, lop) => `<${the}${lop ? ` class="${lop}"` : ''} data-k="${ma}">${htmlKhoi(ma)}</${the}>`;
+const dong = (nd, ma, lop) => `<div class="dong${lop ? ' ' + lop : ''}"><div class="nd">${nd}</div>${ma ? `<div class="cho" data-cho="${ma}"></div>` : '<div></div>'}</div>`;
+
+function veVan(t) {
+  return t.khoi.map((b, i) => {
+    const k = `${t.id}/b${i}`;
+    if (b.k === 'h') return dong(o(k, 'h3'), k);
+    if (b.k === 'p') return dong(o(k, 'p'), k);
+    if (b.k === 'q') return dong(`<p class="loi"><span class="dan">${esc(b.t || 'Bạn viết')}</span>${o(k, 'span', 'trich')}</p>`, k);
+    if (b.k === 'anh') return dong(`<figure class="hinh-anh"><img alt="${esc(b.chu || 'Hình minh họa')}" src="${esc(anhSrc(b.tep))}">${b.chu ? `<figcaption>${o(k, 'span')}</figcaption>` : ''}</figure>`, k);
+    return `<${b.k} class="ds">${b.c.map((_, j) => `<li>${dong(o(`${k}/${j}`, 'span'), `${k}/${j}`)}</li>`).join('')}</${b.k}>`;
+  }).join('');
+}
+function vePA(t, k) {
+  const p = t.pa[k], g = `${t.id}/pa${k}`;
+  const bac = t.thang === true && t.pa.length === 3 ? `<span class="bac m${k}" aria-hidden="true"><i></i><i></i><i></i></span>` : '';
+  const dau = `<div class="pa-dau">${bac}<span class="muc-ten">${tenPA(t, k)}</span>${t.nghieng === k ? '<span class="nghieng">AI nghiêng về phương án này</span>' : ''}<span class="dau-chon">Đã chọn</span><h4>${o(g + '/ten', 'span')}</h4></div>`;
+  const truong = NHAN.filter(n => p[n[0]]).map(n => dong(`<div class="truong"><div class="nhan">${n[1]}</div><div>${o(`${g}/${n[0]}`, 'span')}</div></div>`, `${g}/${n[0]}`)).join('');
+  return `<article class="pa" data-pa="${k}">${dong(dau, g + '/ten')}${truong}${dong(`<button class="nut an-khi-xem" data-chon="${k}">Chọn phương án này</button>`)}</article>`;
+}
+function veCau(t) {
+  const id = t.id, so = { 2: 'Hai', 3: 'Ba', 4: 'Bốn' }[t.pa.length];
+  let h = '';
+  if (t.loi) h += dong(`<p class="loi"><span class="dan">Bạn viết</span>${o(id + '/loi', 'span', 'trich')}</p>`, id + '/loi');
+  h += dong(`<p class="lo${t.nhanLo ? ' thuong' : ''}"><b class="dan-do">${esc(t.nhanLo || 'Điều tôi lo.')}</b> ${o(id + '/lo', 'span')}</p>`, id + '/lo');
+  h += `<h3>${so} phương án${t.thang === true ? ', từ thấp đến cao' : ''}</h3><div class="ds-pa">${t.pa.map((_, k) => vePA(t, k)).join('')}</div>`;
+  if (t.vi) h += dong(`<p class="vi"><b>Vì sao tôi nghiêng về ${thuong(tenPA(t, t.nghieng))}:</b> ${o(id + '/vi', 'span')}</p>`, id + '/vi');
+  return h + dong(`<div class="an-khi-xem"><label class="o" for="loi-${id}">Ý của bạn cho câu này</label><textarea id="loi-${id}" data-loi="${id}" placeholder="Không bắt buộc. Ví dụ: chọn phương án này nhưng bỏ ý ..."></textarea></div>`);
+}
+function veTo(t, i) {
+  return `<section class="hop to" role="tabpanel" aria-label="${esc(t.nhan)}" data-to="${t.id}" hidden>` +
+    `<div class="dong"><div class="nd"><h2>${o(t.id + '/ten', 'span')}</h2></div><div class="le-dau an-khi-xem"><b>Câu hỏi và góp ý của bạn</b></div></div>${dong('', t.id + '/ten')}` +
+    (t.pa ? veCau(t) : veVan(t)) +
+    dong('<p class="nho mo an-khi-xem goi-y">Muốn hỏi hoặc góp ý vào một đoạn cụ thể: bôi đen đoạn đó, rồi bấm Hỏi hoặc Góp ý. Hai nút dưới đây để ghi chung cho cả phần.</p>' +
+      '<div class="hang an-khi-xem chung"><button class="nut nhe" data-chung="hoi">Hỏi chung về phần này</button><button class="nut nhe" data-chung="gopy">Góp ý chung cho phần này</button></div>', t.id + '/chung') +
+    `<div class="hang cuoi-to">${i > 0 ? '<button class="nut nhe" data-di="-1">Phần trước</button>' : '<span></span>'}` +
+    `${i < DL.length - 1 ? '<button class="nut" data-di="1">Sang phần sau</button>' : '<button class="nut chinh an-khi-xem" data-gui="1">Gửi cho AI</button>'}</div></section>`;
+}
+const veAnh = (ds, ten) => (ds.length ? `<div class="anh">${ds.map((a, i) => `<img alt="${ten}, số ${i + 1}" title="Bấm vào ảnh để xem to hoặc thu nhỏ" src="${esc(anhSrc(a))}">`).join('')}</div>` : '');
+const veAnhNhap = () => S.nhap.anh.map((a, i) => `<span><img alt="Ảnh vừa dán, số ${i + 1}" src="${esc(anhSrc(a))}"><button class="nut-chu nho" data-bo-anh="${i}">Bỏ ảnh</button></span>`).join('');
+function veNhap() {
+  const n = S.nhap, ten = n.loai === 'hoi' ? 'Câu hỏi của bạn' : 'Góp ý của bạn';
+  return `<div class="nhap ${n.loai}"><b>${ten}</b>${n.doan ? `<div class="ghi-doan">Về đoạn: “${esc(rutGon(n.doan, 140))}”</div>` : ''}` +
+    `<textarea id="o-nhap" aria-label="${ten}" placeholder="Gõ vào đây. Dán ảnh bằng Ctrl+V.">${esc(n.chu)}</textarea><div class="anh" id="anh-nhap">${veAnhNhap()}</div>` +
+    `<div class="hang"><button class="nut chinh" data-luu="1">${n.loai === 'hoi' ? 'Lưu câu hỏi' : 'Lưu góp ý'}</button><button class="nut nhe" data-bo="1">Bỏ</button><span class="nho mo">Ctrl+Enter để lưu</span></div></div>`;
+}
+const veGhi = g => `<div class="ghi ${g.loai}"><div class="ghi-ten">${TEN_LOAI[g.loai]}</div>${g.doan ? `<div class="ghi-doan">Về đoạn: “${esc(rutGon(g.doan, 140))}”</div>` : ''}` +
+  `${g.chu ? `<div class="ghi-chu">${esc(g.chu)}</div>` : ''}${veAnh(g.anh, 'Ảnh bạn dán')}` +
+  `<div class="hang an-khi-xem"><button class="nut-chu nho" data-sua="${g.id}">Sửa</button><button class="nut-chu nho" data-xoa="${g.id}">Xoá</button></div></div>`;
+// Vẽ lại ô ghi chú của một khối: các ghi chú đã lưu, rồi ô đang gõ nếu nó thuộc khối này. Cột bên phải của tab chỉ hiện khi tab có ghi chú.
+function veCho(ma) {
+  const el = document.querySelector(`[data-cho="${ma}"]`);
+  if (!el) return;
+  el.innerHTML = ghiCua(ma).map(veGhi).join('') + (S.nhap && S.nhap.khoi === ma ? veNhap() : '');
+  const id = KHOI[ma].tab, to = document.querySelector(`[data-to="${id}"]`);
+  if (to) to.classList.toggle('co-le', ghiCuaTab(id).length > 0 || !!(S.nhap && S.nhap.tab === id));
+}
+const toLai = ma => { const el = document.querySelector(`[data-k="${ma}"]`); if (el) el.innerHTML = htmlKhoi(ma); };
+function veMucLuc() {
+  $('tabs').innerHTML = DL.map((t, i) => {
+    const n = ghiCuaTab(t.id).length, xong = t.pa && S.chon[t.id] != null;
+    return `<button class="tab${xong ? ' xong' : ''}${t.pa ? '' : ' van'}" role="tab" data-tab="${i}" aria-selected="${i === tab}"><span class="o-dau" aria-hidden="true"></span>${esc(t.nhan)}` +
+      `${xong ? '<span class="sr">, đã chọn</span>' : ''}${n ? `<span class="so-ghi" title="Số câu hỏi và góp ý của bạn ở phần này">${n}<span class="sr"> ghi chú</span></span>` : ''}</button>`;
+  }).join('');
+}
+function veTrangThai() {
+  const tt = $('tt');
+  const dau = `<b>Đã chọn ${soXong()} trên ${soCau()} câu</b>, ${dem('hoi')} câu hỏi, ${dem('gopy')} góp ý. `;
+  let l = '';
+  if (TINH) l = 'Bản lưu để đọc.';
+  else if (khoa) l = 'Vòng đã đóng, chỉ để đọc.';
+  else if (lech) l = 'Cửa sổ này đã ngừng lưu.';
+  else if (loiLuu) l = `Chưa lưu được: ${loiLuu}. Đang thử lại.`;
+  else if (canLuu || dangLuu) l = 'Đang lưu…';
+  else if (S.gui) l = `Đã gửi cho AI lúc ${gio(S.gui)}.`;
+  else if (suaSauGui) l = 'Bạn vừa sửa sau khi gửi: bấm Gửi cho AI lần nữa.';
+  else if (luuLuc) l = `Đã lưu vào thư mục dự án lúc ${gio(luuLuc)}.`;
+  else l = 'Mọi thay đổi tự lưu vào thư mục dự án.';
+  tt.innerHTML = dau + esc(l); tt.classList.toggle('loi', !!loiLuu);
+  if (!TINH) { $('sau-gui').hidden = !S.gui || khoa; $('gui').textContent = S.gui ? 'Đã gửi cho AI' : 'Gửi cho AI'; }
+}
+function toChon(t) {
+  document.querySelectorAll(`[data-to="${t.id}"] .pa`).forEach((el, k) => {
+    const c = S.chon[t.id] === k;
+    el.classList.toggle('chon', c);
+    el.querySelector('[data-chon]').textContent = c ? 'Bỏ chọn phương án này' : 'Chọn phương án này';
+  });
+}
+const KHOA_TAB = () => `doclab:tab:${NOI.duAn}|${NOI.viec}|${NOI.vong}`;
+function moTab(i, cuon) {
+  tab = Math.max(0, Math.min(DL.length - 1, i));
+  document.querySelectorAll('.to').forEach((k, j) => { k.hidden = j !== tab; });
+  veMucLuc();
+  if (!TINH) try { localStorage.setItem(KHOA_TAB(), String(tab)); } catch { /* không nhớ được tab thì thôi */ }
+  if (cuon) window.scrollTo(0, 0);
+}
+function ve() {
+  $('than').innerHTML = DL.map(veTo).join('');
+  Object.keys(KHOI).forEach(veCho);
+  for (const t of DL) if (t.pa) { toChon(t); document.querySelector(`[data-loi="${t.id}"]`).value = S.loi[t.id] || ''; }
+  moTab(tab); veTrangThai();
+}
+
+/* ───────── hỏi và góp ý ───────── */
+// Chốt ô đang gõ thành một ghi chú. Ô trống thì chỉ đóng lại. Không bao giờ bỏ chữ đã gõ.
+function chotNhap() {
+  const n = S.nhap;
+  if (!n) return false;
+  const oNhap = $('o-nhap');
+  if (oNhap) n.chu = oNhap.value;
+  S.nhap = null;
+  const co = !!(n.chu.trim() || n.anh.length);
+  if (co) S.ghi.push({ id: ++S.stt, khoi: n.khoi, tab: n.tab, loai: n.loai, doan: n.doan, chu: n.chu.trim(), anh: n.anh });
+  luu(); veCho(n.khoi); toLai(n.khoi); veMucLuc();
+  return co;
+}
+function moNhap(ma, loai, doan, chu, anh) {
+  chotNhap();
+  S.nhap = { khoi: ma, tab: KHOI[ma].tab, loai, doan: doan || '', chu: chu || '', anh: anh || [] };
+  luu(); toLai(ma); veCho(ma);
+  const oNhap = $('o-nhap');
+  if (!oNhap) return;
+  // Ô gõ mở ngay cạnh đoạn vừa bôi đen nên thường đã nằm trong màn hình: nhận con trỏ mà không cuộn trang.
+  oNhap.focus({ preventScroll: true });
+  oNhap.setSelectionRange(oNhap.value.length, oNhap.value.length);
+  const r = oNhap.getBoundingClientRect();
+  if (r.top < 130 || r.bottom > window.innerHeight - 16) oNhap.scrollIntoView({ block: 'center' });
+}
+function boNhap() { const n = S.nhap; if (!n) return; S.nhap = null; luu(); veCho(n.khoi); toLai(n.khoi); }
+function suaGhi(id) {
+  const g = S.ghi.find(x => x.id === id);
+  if (!g) return;
+  chotNhap();
+  S.ghi = S.ghi.filter(x => x.id !== id);
+  moNhap(g.khoi, g.loai, g.doan, g.chu, g.anh); veMucLuc();
+}
+function xoaGhi(id, nut) {
+  if (!nut.dataset.chac) {   // bấm lần đầu chỉ hỏi lại, tránh xoá nhầm
+    nut.dataset.chac = '1'; nut.textContent = 'Bấm lần nữa để xoá';
+    setTimeout(() => { if (nut.isConnected) { delete nut.dataset.chac; nut.textContent = 'Xoá'; } }, 4000);
+    return;
+  }
+  const g = S.ghi.find(x => x.id === id);
+  S.ghi = S.ghi.filter(x => x.id !== id);
+  luu();
+  if (g) { veCho(g.khoi); toLai(g.khoi); }
+  veMucLuc();
+}
+// Ảnh dán vào được thu nhỏ còn tối đa 1600 điểm ảnh cạnh dài, rồi lưu thành file trong thư mục anh/ của việc.
+function thuNho(file) {
+  return new Promise((xong, hong) => {
+    const doc = new FileReader();
+    doc.onerror = () => hong(new Error('không đọc được ảnh'));
+    doc.onload = () => {
+      const img = new Image();
+      img.onerror = () => hong(new Error('không mở được ảnh'));
+      img.onload = () => {
+        const tl = Math.min(1, 1600 / Math.max(img.width, img.height)), c = document.createElement('canvas');
+        c.width = Math.round(img.width * tl); c.height = Math.round(img.height * tl);
+        const b = c.getContext('2d');
+        b.fillStyle = '#fff'; b.fillRect(0, 0, c.width, c.height); b.drawImage(img, 0, 0, c.width, c.height);
+        c.toBlob(blob => (blob ? xong(blob) : hong(new Error('không nén được ảnh'))), 'image/jpeg', 0.85);
+      };
+      img.src = doc.result;
+    };
+    doc.readAsDataURL(file);
+  });
+}
+async function khiDan(e) {
+  if (!S.nhap || e.target.id !== 'o-nhap') return;
+  const tep = [...((e.clipboardData && e.clipboardData.items) || [])].filter(i => i.type.startsWith('image/')).map(i => i.getAsFile()).filter(Boolean);
+  if (!tep.length) return;
+  e.preventDefault();
+  for (const f of tep) {
+    try {
+      const r = await api(`/api/anh?duAn=${encodeURIComponent(NOI.duAn)}&viec=${encodeURIComponent(NOI.viec)}`, { method: 'POST', body: await thuNho(f) });
+      if (!S.nhap) return;
+      S.nhap.anh.push(r.tep); luu();
+      const cho = $('anh-nhap');
+      if (cho) cho.innerHTML = veAnhNhap();
+    } catch (err) { loiLuu = 'ảnh chưa lưu được (' + err.message + ')'; veTrangThai(); }
+  }
+}
+
+// Thanh nổi "Hỏi về đoạn này / Góp ý đoạn này" khi chủ dự án bôi đen chữ trong một khối.
+const phanTu = n => n && (n.nodeType === 1 ? n : n.parentElement);
+function xetBoiDen() {
+  const noi = $('noi'), sel = window.getSelection();
+  const an = () => { noi.style.display = 'none'; chonTam = null; };
+  const dangGo = document.activeElement && /^(TEXTAREA|INPUT)$/.test(document.activeElement.tagName);
+  if (dangGo || khoa || !sel || sel.isCollapsed || !sel.rangeCount) return an();
+  let r = sel.getRangeAt(0);
+  const dau = phanTu(r.startContainer), cuoi = phanTu(r.endContainer), CAM = '.ghi, .nhap, textarea, #noi';
+  if ((dau && dau.closest(CAM)) || (cuoi && cuoi.closest(CAM))) return an();
+  let kh = dau && dau.closest('[data-k]');
+  if (kh) { if (!kh.contains(r.endContainer)) { r = r.cloneRange(); r.setEnd(kh, kh.childNodes.length); } }
+  else { kh = cuoi && cuoi.closest('[data-k]'); if (kh) { r = r.cloneRange(); r.setStart(kh, 0); } }
+  const chu = kh ? r.toString().replace(/\s+/g, ' ').trim() : '';
+  if (chu.length < 2) return an();
+  chonTam = { khoi: kh.dataset.k, doan: chu.slice(0, 600) };
+  const k = sel.getRangeAt(0).getBoundingClientRect();
+  noi.style.display = 'flex';
+  let tren = k.top + window.scrollY - noi.offsetHeight - 8;
+  if (k.top < noi.offsetHeight + 130) tren = k.bottom + window.scrollY + 8;  // sát mép trên thì đặt thanh ở dưới đoạn
+  noi.style.top = Math.max(4, tren) + 'px';
+  noi.style.left = Math.max(4, Math.min(k.left + window.scrollX, document.documentElement.clientWidth - noi.offsetWidth - 4)) + 'px';
+}
+// Ô gõ đang mở mà con trỏ rơi khỏi nó (không ô nào trên trang giữ con trỏ) thì phím chữ đưa con trỏ về lại ô.
+// Nếu không, chữ gõ tiếp bị mất và mỗi dấu cách cuộn trang xuống một màn hình.
+function giuConTro(e) {
+  if (!S.nhap || e.ctrlKey || e.metaKey || e.altKey) return;
+  const a = document.activeElement, oNhap = $('o-nhap');
+  if (!oNhap || oNhap.offsetParent === null || (a && a !== document.body && a !== document.documentElement)) return;
+  if (!(e.key.length === 1 || e.key === 'Process' || e.key === 'Unidentified')) return;
+  const r = oNhap.getBoundingClientRect();
+  if (r.bottom < 0 || r.top > window.innerHeight) return;   // ô nằm ngoài màn hình: người đọc đang cuộn đọc chỗ khác
+  oNhap.focus({ preventScroll: true });
+  oNhap.setSelectionRange(oNhap.value.length, oNhap.value.length);
+}
+
+/* ───────── gửi cho AI ───────── */
+const loiNhan = () => `Tôi trả lời xong trên DOC.LAB: việc “${R.viec.ten}”, vòng ${R.vong.so}. File câu trả lời: ${R.duAn}/${R.tepTraLoi}`;
+function gui() {
+  chotNhap();
+  S.gui = Date.now(); suaSauGui = false; luu(true);
+  const thieu = DL.filter(t => t.pa && S.chon[t.id] == null).map(t => t.nhan);
+  $('bao-chep').textContent = 'Dán lời nhắn vào chat để AI đọc câu trả lời.' + (thieu.length ? ` Còn câu chưa chọn: ${thieu.join(', ')}.` : '');
+  $('sau-gui').scrollIntoView({ block: 'nearest' });
+}
+function chepChu(chu, xong) {
+  const tay = () => {
+    const t = document.createElement('textarea'); let ok = false;
+    t.value = chu; t.setAttribute('readonly', ''); t.style.cssText = 'position:fixed;top:0;left:0;width:1px;height:1px;opacity:0';
+    document.body.appendChild(t); t.select();
+    try { ok = document.execCommand('copy'); } catch { /* không chép được */ }
+    t.remove(); xong(ok);
+  };
+  if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(chu).then(() => xong(true), tay); else tay();
+}
+
+/* ───────── sự kiện ───────── */
+function khiBam(e) {
+  const anh = e.target.closest('.ghi .anh img');
+  if (anh) { anh.classList.toggle('to-ra'); return; }
+  const b = e.target.closest('button');
+  if (!b) return;
+  const d = b.dataset, to = b.closest('.to'), id = to ? to.dataset.to : '';
+  if (d.tab) moTab(+d.tab);
+  else if (d.di) moTab(tab + (+d.di), true);
+  else if (b.id === 'nap-lai') location.reload();
+  else if (khoa) return;
+  else if (d.chon) { const k = +d.chon; if (S.chon[id] === k) delete S.chon[id]; else S.chon[id] = k; luu(); toChon(timTab(id)); veMucLuc(); }
+  else if (d.chung) moNhap(id + '/chung', d.chung, '');
+  else if (d.luu) {
+    const oNhap = $('o-nhap');
+    if (S.nhap && oNhap && !oNhap.value.trim() && !S.nhap.anh.length) { oNhap.placeholder = 'Ô còn trống. Gõ vào đây rồi bấm lưu.'; oNhap.focus({ preventScroll: true }); }
+    else chotNhap();
+  }
+  else if (d.bo) boNhap();
+  else if (d.sua) suaGhi(+d.sua);
+  else if (d.xoa) xoaGhi(+d.xoa, b);
+  else if (d.boAnh) { S.nhap.anh.splice(+d.boAnh, 1); luu(); $('anh-nhap').innerHTML = veAnhNhap(); }
+  else if (d.gui || b.id === 'gui') gui();
+  else if (b.id === 'chep-nhan') chepChu(loiNhan(), ok => { $('bao-chep').textContent = ok ? 'Đã chép lời nhắn. Quay lại chat và dán bằng Ctrl+V.' : 'Chưa chép được. Lời nhắn: ' + loiNhan(); });
+}
+function ganSuKien() {
+  document.addEventListener('click', khiBam);
+  if (khoa) return;
+  document.addEventListener('input', e => {
+    const t = e.target;
+    if (t.dataset && t.dataset.loi) { if (t.value.trim()) S.loi[t.dataset.loi] = t.value; else delete S.loi[t.dataset.loi]; luu(); }
+    else if (t.id === 'o-nhap' && S.nhap) { S.nhap.chu = t.value; luu(); }
+  });
+  document.addEventListener('keydown', giuConTro, true);
+  document.addEventListener('keydown', e => {
+    if (e.target.id !== 'o-nhap') return;
+    if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); chotNhap(); }
+    else if (e.key === 'Escape' && !e.target.value.trim() && !(S.nhap && S.nhap.anh.length)) boNhap();
+  });
+  document.addEventListener('paste', khiDan);
+  document.addEventListener('mouseup', () => setTimeout(xetBoiDen, 10));
+  document.addEventListener('touchend', () => setTimeout(xetBoiDen, 10));
+  document.addEventListener('keyup', e => { if (e.shiftKey || e.key === 'Shift') xetBoiDen(); });
+  const noi = $('noi');
+  noi.addEventListener('mousedown', e => e.preventDefault());  // giữ nguyên vùng đang bôi đen
+  noi.addEventListener('click', e => {
+    const b = e.target.closest('button');
+    if (!b || !chonTam) return;
+    e.stopPropagation();
+    const c = chonTam;
+    noi.style.display = 'none'; window.getSelection().removeAllRanges();
+    moNhap(c.khoi, b.dataset.loai, c.doan);
+  });
+  // Đóng cửa sổ, đổi trang trong ô, hoặc thu cửa sổ xuống khi còn thay đổi chưa ghi: ghi nốt ngay.
+  window.addEventListener('pagehide', () => { clearTimeout(hen); day(true); });
+  document.addEventListener('visibilitychange', () => { if (document.hidden) { clearTimeout(hen); day(true); } });
+}
+
+/* ───────── kênh giữa các cửa sổ ───────── */
+// Máy chủ báo khi file của việc đổi. Việc có vòng mới thì trang này đóng lại; nội dung trang bị sửa thì mời nạp lại.
+async function khiDoi(d) {
+  if (khoa || !d || d.duAn !== NOI.duAn || !d.tep || !d.tep.startsWith(NOI.viec + '/')) return;
+  if (d.tep === `${NOI.viec}/vong-${NOI.vong}.json`) { $('canh-lech').querySelector('b').textContent = 'AI vừa sửa nội dung của trang này.'; $('canh-lech').hidden = false; }
+  else if (d.tep === `${NOI.viec}/viec.json`) {
+    const moi = await api('/api/vong?' + thamSo()).catch(() => null);
+    if (moi && moi.khoa && !khoa) { clearTimeout(hen); await day(); location.reload(); }
+  }
+}
+// Cửa sổ app giữ một đường nối sự kiện tới máy chủ và phát lại cho mọi trang qua kênh 'doclab'. Trang chỉ tự nối khi không có
+// cửa sổ app nào: trình duyệt cho mỗi máy chủ 6 đường nối, mỗi trang giữ một đường thì mở vài trang là nghẽn.
+// Trang mở ở cửa sổ riêng còn báo tên mình trên kênh, để danh mục của app ghi "Cửa sổ riêng" cạnh nó.
+function noiKenh() {
+  if (typeof BroadcastChannel !== 'function') { if (!khoa) new EventSource('/api/events?vai=trang').addEventListener('doi', ev => khiDoi(JSON.parse(ev.data))); return; }
+  const kenh = new BroadcastChannel('doclab'), toi = JSON.stringify([NOI.duAn, NOI.viec, +NOI.vong]), rieng = window.parent === window;
+  let es = null, coApp = false;
+  const tuNoi = () => { if (es || coApp) return; es = new EventSource('/api/events?vai=trang'); es.addEventListener('doi', ev => khiDoi(JSON.parse(ev.data))); };
+  const hoiApp = () => { coApp = false; kenh.postMessage({ hoi: 'app' }); setTimeout(tuNoi, 700); };
+  kenh.onmessage = e => {
+    const d = e.data || {};
+    if (d.co === 'app') { coApp = true; if (es) { es.close(); es = null; } }
+    else if (d.ten === 'doi') khiDoi(d.data);
+    else if (d.hoi === 'trang' && rieng) kenh.postMessage({ co: 'trang', khoa: toi });
+    else if (d.goi === toi && rieng) window.focus();
+  };
+  if (rieng) { kenh.postMessage({ co: 'trang', khoa: toi }); window.addEventListener('pagehide', () => kenh.postMessage({ dong: toi })); }
+  if (!khoa) { hoiApp(); setInterval(hoiApp, 15000); }
+}
+
+async function khoiDong() {
+  if (TINH) { R = TINH; khoa = true; }
+  else {
+    R = await api('/api/vong?' + thamSo());
+    if (R.vong.loai !== 'trang') { location.replace('/api/html?' + thamSo()); return; }
+    khoa = R.khoa; rev = R.traLoi.rev || 0;
+    try { tab = +localStorage.getItem(KHOA_TAB()) || 0; } catch { /* mở tab đầu */ }
+  }
+  DL = R.noiDung.tab; KHOI = lapKhoi(DL);
+  for (const k of Object.keys(S)) if (R.traLoi[k] !== undefined) S[k] = R.traLoi[k];
+  if (khoa) { S.nhap = null; document.documentElement.classList.add('chi-xem'); }
+  if (!TINH && window.parent !== window) document.documentElement.classList.add('trong-khung');   // tên trang đã có ở đầu ô của app
+  $('ten-trang').textContent = `${R.viec.ten} · ${R.vong.ten}`; document.title = `${R.vong.ten} · DOC.LAB`;
+  if (TINH) { $('chu-doc').textContent = `Đây là bản lưu của vòng ${R.vong.so}, ghi lúc ${R.luc}. Muốn trả lời thì mở việc này trong DOC.LAB.`; $('canh-doc').hidden = false; }
+  else if (khoa) { $('chu-doc').textContent = `Vòng này đã đóng vì việc đã có vòng mới hơn (vòng ${R.moiNhat}). Trang chỉ để đọc.`; $('canh-doc').hidden = false; }
+  else $('tep-tra-loi').textContent = `${R.duAn}/${R.tepTraLoi}`;
+  ve(); ganSuKien(); baoCuaSoMe();
+  if (!TINH) noiKenh();
+}
+khoiDong().catch(e => { $('than').innerHTML = `<div class="hop canh"><p><b>Không mở được trang.</b> ${esc(e.message)}</p></div>`; });

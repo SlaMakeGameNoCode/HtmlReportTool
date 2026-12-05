@@ -1,0 +1,48 @@
+{
+ "ten": "Vòng 1: trang mẫu để thử",
+ "tab": [
+  {
+   "id": "mo-dau", "nhan": "Mở đầu", "ten": "Trang mẫu: mỗi kiểu khối có một cái",
+   "khoi": [
+    { "k": "p", "c": "Đây là một đoạn văn thường. Trong đoạn có **chữ đậm** và một câu đủ dài để thử bôi đen: con mèo nằm trên bậu cửa sổ nhìn mưa rơi suốt cả buổi chiều." },
+    { "k": "h", "c": "Một tiêu đề nhỏ" },
+    { "k": "q", "t": "Bạn viết ở vòng trước", "c": "“Tôi cần đọc được hệ quả của từng lựa chọn.”" },
+    { "k": "p", "c": "Câu trả lời cho lời trích ở trên nằm ngay dưới nó, thành một đoạn riêng." },
+    { "k": "ul", "c": ["Mục thứ nhất của danh sách chấm.", "Mục thứ hai, có **chữ đậm** ở giữa."] },
+    { "k": "ol", "c": ["Bước một.", "Bước hai.", "Bước ba."] },
+    { "k": "p", "c": "Một đường dẫn dài không có dấu cách, để thử việc xuống dòng: /var/mnt/data/Project/mot-du-an-co-ten-rat-dai/docs/trang/chon-mau-nen-cho-man-hinh-chinh/vong-1.tra-loi.json" }
+   ]
+  },
+  {
+   "id": "mau-nen", "nhan": "1. Màu nền", "ten": "Màn hình chính dùng nền nào?",
+   "loi": "“Luôn dùng nền sáng.”",
+   "lo": "Nền tối ở màn chính sẽ lệch với các trang báo cáo, vốn luôn nền sáng.",
+   "nghieng": 0,
+   "vi": "Nó khớp với yêu cầu bạn đã ghi, và không phải làm thêm bộ màu thứ hai.",
+   "pa": [
+    { "ten": "Nền sáng ở mọi màn", "la": "Mọi màn dùng chung một bộ màu sáng.", "hq": "Không có chế độ tối. Người chơi ban đêm thấy chói hơn.", "ah": "Toàn bộ giao diện.", "them": "Không cần làm thêm gì." },
+    { "ten": "Nền tối ở màn chơi, nền sáng ở menu", "la": "Hai bộ màu, đổi theo màn.", "hq": "Phải vẽ và kiểm hai bộ màu. Mỗi lần thêm màn phải quyết nó thuộc bộ nào.", "kt": "Hai bảng màu trong theme.", "khac": "Một bảng màu có biến đổi theo màn." }
+   ]
+  },
+  {
+   "id": "do-kho", "nhan": "2. Độ khó", "ten": "Bản đầu tiên làm tới đâu?",
+   "nhanLo": "Điều cần cân.", "lo": "Làm càng nhiều thì càng lâu mới có thứ để thử.",
+   "thang": true,
+   "pa": [
+    { "ten": "Chỉ một màn chơi được", "la": "Một màn, một loại quái.", "hq": "Thử được sau vài ngày. Chưa biết game có giữ chân người chơi không." },
+    { "ten": "Ba màn và cửa hàng", "la": "Ba màn, hai loại quái, cửa hàng đơn giản.", "hq": "Thử được vòng chơi đầy đủ. Mất thêm khoảng hai tuần." },
+    { "ten": "Đủ mười màn", "la": "Toàn bộ nội dung dự kiến.", "hq": "Không còn gì phải làm thêm trước khi phát hành thử. Rủi ro là làm nhiều thứ rồi mới biết phần lõi chưa vui." }
+   ]
+  },
+  {
+   "id": "ten-game", "nhan": "3. Tên", "ten": "Chọn tên tạm cho game",
+   "lo": "Tên tạm hay dính luôn thành tên thật.",
+   "pa": [
+    { "ten": "Giữ tên mã hiện tại", "la": "Không đổi gì.", "hq": "Không tốn công. Tên mã không nói lên game là gì." },
+    { "ten": "Đặt tên theo nhân vật chính", "la": "Lấy tên nhân vật làm tên game.", "hq": "Dễ nhớ. Đổi nhân vật chính thì phải đổi tên." },
+    { "ten": "Đặt tên theo cơ chế chơi", "la": "Tên mô tả việc người chơi làm.", "hq": "Người mới nhìn tên là hiểu. Tên dài hơn." },
+    { "ten": "Để sau", "la": "Chưa đặt tên ở bản đầu.", "hq": "Không tốn công bây giờ. Tài liệu và file sẽ phải đổi tên sau." }
+   ]
+  }
+ ]
+}

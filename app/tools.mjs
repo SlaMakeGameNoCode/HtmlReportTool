@@ -1,0 +1,164 @@
+// DOC.LAB tools for agents (served over MCP by app/mcp.mjs, and from the command line by app/cli.mjs). Every tool except
+// open_viewer works straight on the project's files through app/trang.mjs: nothing has to be running, and nothing is started.
+// No tool here writes the owner's answers: only the app window does.
+import fs from 'node:fs';
+import fsp from 'node:fs/promises';
+import http from 'node:http';
+import os from 'node:os';
+import path from 'node:path';
+import { spawn } from 'node:child_process';
+import * as S from './trang.mjs';
+import './tinh.mjs'; // turns on the read-only .html copy of every page written here
+
+export const VERSION = S.VERSION;
+export const INSTRUCTIONS = `DOC.LAB shows the owner work pages. A job is one exchange about one thing; each round of it is one page with tabs: text, and questions that each offer 2 to 4 options. The owner reads in the DOC.LAB window, picks options, and writes questions and comments next to the passages they are about. You write pages with these tools and read the answers with get_answers.
+Pages are files in <project>/docs/trang/<job>/. Pass "project" as the absolute path of the project folder (default: the folder this server was started in, when it has docs/trang; else the project used last).
+Call get_guide once before you write your first page. Loop: create_round → tell the owner in chat what the page is for → the owner answers in the window and presses "Gửi cho AI" → get_answers → act on it, or answer in a new round.
+Only open_viewer opens a window. The owner's choices and notes are theirs: no tool writes them, and never edit a *.tra-loi.json file.`;
+
+const P = { project: { type: 'string', description: 'Absolute path of the project folder. Optional: see the server instructions for the default.' } };
+const JOB = { ...P, job: { type: 'string', description: 'Job id, from list_jobs.' } };
+const ROUND = { ...JOB, round: { type: 'integer', description: 'Round number. Default: the newest round of the job.' } };
+const NEW = { ...P,
+  job: { type: 'string', description: 'Id of an existing job: adds a round to it. Pass this or job_title, not both.' },
+  job_title: { type: 'string', description: 'Title of a new job, in the owner\'s language: starts the job. Its id is made from the title.' },
+  title: { type: 'string', description: 'Title of this page, e.g. "Vòng 2: trả lời ghi chú, còn một câu mở".' } };
+
+export const TOOLS = [
+  { name: 'status', description: 'What DOC.LAB knows right now: whether its window is open, the projects it has shown, the pages waiting for the owner, and the pages the owner sent back that have no newer round yet. Starts nothing.', inputSchema: { type: 'object', properties: {} } },
+  { name: 'get_guide', description: 'The rules for writing a work page (the page format, what every option must say, how a round follows a round, what belongs to the owner). Read once before your first page.', inputSchema: { type: 'object', properties: { section: { type: 'string', description: 'Only the sections whose heading contains this.' } } } },
+  { name: 'list_jobs', description: 'The jobs of a project and the rounds of each, with status: waiting for the owner, sent by the owner, closed (an older round), or read-only (a stored HTML page).', inputSchema: { type: 'object', properties: P } },
+  { name: 'create_round', description: 'Writes a new page for the owner to read and answer: the next round of a job, or the first round of a new job. Earlier rounds of that job become read-only. Give the page as "content" or, for a long page, as "content_file".', inputSchema: { type: 'object', properties: { ...NEW, content: { type: 'object', description: 'The page: { "tab": [ ... ] }. The format is in get_guide.' }, content_file: { type: 'string', description: 'Path of a JSON file that holds the page (absolute, or relative to the project folder).' } } } },
+  { name: 'add_html', description: 'Puts an existing .html file into a job as a page to read (a report, an older page). It is copied in, shown as it is, and takes no answers.', inputSchema: { type: 'object', properties: { ...NEW, file: { type: 'string', description: 'Path of the .html file (absolute, or relative to the project folder).' } }, required: ['file'] } },
+  { name: 'get_answers', description: 'What the owner answered on a page: the option chosen for each question, their remark on it, and their questions and comments, each with the passage it is about. Read it when the owner says they have answered. "status" tells whether they pressed "Gửi cho AI".', inputSchema: { type: 'object', properties: ROUND, required: ['job'] } },
+  { name: 'get_round', description: 'A page as it was written. Without "tab" or "full": its outline (the tabs and the names of their options). Use it to see what an earlier round said without opening files.', inputSchema: { type: 'object', properties: { ...ROUND, tab: { type: 'string', description: 'Give one tab in full: its id from the outline, or its position ("1" is the opening tab).' }, full: { type: 'boolean', description: 'Give the whole page. It is long: ask for one tab when that is enough.' } }, required: ['job'] } },
+  { name: 'open_viewer', description: 'Opens the DOC.LAB window on a page so the owner can read it. Starts the app if it is not running. Call it when the owner is waiting for the page you just wrote or asks to see one; not while working unattended.', inputSchema: { type: 'object', properties: ROUND } },
+];
+
+/* ───────── helpers ───────── */
+async function projectOf(args) {
+  if (args.project) return S.checkProject(args.project);
+  const cwd = process.cwd();
+  if (fs.existsSync(S.trangDir(cwd))) return S.checkProject(cwd);
+  const s = await S.readState();
+  if (s.recent[0]) return S.checkProject(s.recent[0]);
+  throw new S.DocError('Pass "project": the absolute path of the project folder. (No docs/trang folder where this runs, and no project was used before.)');
+}
+function server(method, p, payload) {
+  return new Promise(resolve => {
+    const data = payload ? JSON.stringify(payload) : null;
+    const req = http.request({ host: '127.0.0.1', port: S.PORT, path: p, method, timeout: 2500, headers: { 'X-DocLab': '1', Host: `127.0.0.1:${S.PORT}`, ...(data ? { 'Content-Type': 'application/json', 'Content-Length': Buffer.byteLength(data) } : {}) } }, res => {
+      const chunks = []; res.on('data', c => chunks.push(c)); res.on('end', () => { try { resolve(JSON.parse(Buffer.concat(chunks).toString('utf8'))); } catch { resolve(null); } });
+    });
+    req.on('error', () => resolve(null)); req.on('timeout', () => { req.destroy(); resolve(null); });
+    if (data) req.write(data); req.end();
+  });
+}
+const viewer = async () => { const s = await server('GET', '/api/status'); return s && s.app === 'DOC.LAB' ? s : null; };
+const pause = ms => new Promise(r => setTimeout(r, ms));
+const detached = (cmd, args) => spawn(cmd, args, { detached: true, stdio: 'ignore', windowsHide: true }).on('error', () => {}).unref();
+// The launcher script (bin/doc-lab) starts the server and opens an app window. It is a Linux shell script: elsewhere
+// open_viewer starts the server itself and opens the page in the default browser. DOCLAB_LAUNCH names another launcher;
+// DOCLAB_BROWSER names the command that opens a URL.
+function findLauncher() {
+  if (process.env.DOCLAB_LAUNCH) return process.env.DOCLAB_LAUNCH;
+  if (process.platform !== 'linux') return null;
+  return [path.join(os.homedir(), '.local', 'bin', 'doc-lab'), path.join(S.APP_ROOT, 'bin', 'doc-lab')].find(f => fs.existsSync(f)) || null;
+}
+function openInBrowser(url) {
+  if (process.env.DOCLAB_BROWSER) return detached(process.env.DOCLAB_BROWSER, [url]);
+  if (process.platform === 'win32') return detached('cmd', ['/c', 'start', '', url]);
+  return detached(process.platform === 'darwin' ? 'open' : 'xdg-open', [url]);
+}
+let opening = null, launchedAt = 0; // open_viewer: one launch at a time, and none while a window launched moments ago has not connected yet
+const STATUS = { 'cho-ban': 'waiting for the owner', 'cho-ai': 'sent by the owner', cu: 'closed', xem: 'read-only' };
+const iso = ms => (ms ? new Date(ms).toISOString() : null);
+const roundOut = v => ({ round: v.so, title: v.ten, kind: v.loai === 'trang' ? 'page' : 'html', status: STATUS[v.tinhTrang], ...(v.loai === 'trang' ? { questions: v.soCau, chosen: v.daChon, notes: v.soGhi } : {}), changedAt: iso(v.sua) });
+async function pageOf(args, project) {
+  if (!!args.content === !!args.content_file) throw new S.DocError('pass the page as "content" (an object) or as "content_file" (the path of a JSON file), not both');
+  if (args.content) return args.content;
+  const file = path.isAbsolute(args.content_file) ? args.content_file : path.resolve(project, args.content_file);
+  let text; try { text = await fsp.readFile(file, 'utf8'); } catch { throw new S.DocError(`${file}: no such file`, 'NOT_FOUND'); }
+  try { return JSON.parse(text); } catch (e) { throw new S.DocError(`${file} is not JSON: ${e.message}`); }
+}
+
+/* ───────── the tools ───────── */
+export const IMPL = {
+  async status() {
+    const [s, ml] = await Promise.all([viewer(), S.mucLuc()]);
+    const pick = tt => ml.duAn.flatMap(d => d.viec.flatMap(v => v.vong.filter(g => g.tinhTrang === tt).map(g => ({ project: d.duong, job: v.id, jobTitle: v.ten, round: g.so, title: g.ten, changedAt: iso(g.sua) }))));
+    return { app: 'DOC.LAB', version: S.VERSION, viewer: s ? { running: true, url: s.url, windows: s.windows, pageWindows: s.pages } : { running: false, start: 'open_viewer' },
+      projects: ml.duAn.map(d => d.duong), waitingForOwner: pick('cho-ban'), sentByOwner: pick('cho-ai'), mayUse: S.ROOTS };
+  },
+  async get_guide({ section }) {
+    const md = await fsp.readFile(path.join(S.APP_ROOT, 'rules', 'doc-rules.md'), 'utf8');
+    if (!section) return md;
+    const parts = md.split(/\n(?=## )/), hit = parts.filter(p => p.split('\n')[0].toLowerCase().includes(section.toLowerCase()));
+    return hit.length ? hit.join('\n') : `No heading contains "${section}". Headings:\n${parts.map(p => p.split('\n')[0]).join('\n')}`;
+  },
+  async list_jobs(args) {
+    const project = await projectOf(args), jobs = await S.listViec(project);
+    return { project, folder: 'docs/trang', jobs: jobs.map(v => ({ job: v.id, title: v.ten, startedAt: v.tao, rounds: v.vong.map(roundOut) })), ...(jobs.length ? {} : { note: 'No job yet. create_round with job_title starts one.' }) };
+  },
+  async create_round(args) {
+    const project = await projectOf(args);
+    const r = await S.createRound(project, { viec: args.job, tenViec: args.job_title, ten: args.title, noiDung: await pageOf(args, project) });
+    return { ...r, next: 'Tell the owner in chat what this page is for. Call open_viewer if they are waiting for it. When they say they have answered: get_answers.' };
+  },
+  async add_html(args) { const project = await projectOf(args); return S.addHtml(project, { viec: args.job, tenViec: args.job_title, ten: args.title, tep: args.file }); },
+  async get_answers(args) { const project = await projectOf(args); return S.traLoiChoAI(project, args.job, args.round); },
+  async get_round(args) {
+    const project = await projectOf(args), meta = await S.readViec(project, args.job);
+    const r = await S.readVong(project, args.job, args.round ?? meta.vong.at(-1).so);
+    const out = { project, job: args.job, round: r.vong.so, title: r.vong.ten, kind: r.vong.loai === 'trang' ? 'page' : 'html', status: STATUS[r.tinhTrang], newestRound: r.moiNhat };
+    if (r.vong.loai !== 'trang') return { ...out, file: S.rel(project, S.vongFile(project, args.job, r.vong.so, 'html')) };
+    const tabs = r.noiDung.tab;
+    if (args.tab != null && args.tab !== '') { // one tab in full: by id, else by position counted from 1
+      const want = String(args.tab).trim(), t = tabs.find(x => x.id === want) || (/^\d+$/.test(want) ? tabs[Number(want) - 1] : null);
+      if (!t) throw new S.DocError(`round ${r.vong.so} of job "${args.job}" has no tab "${want}". Its tabs: ${tabs.map((x, k) => `${k + 1} "${x.id}" (${x.nhan})`).join(', ')}. Pass an id or a position.`, 'NOT_FOUND');
+      return { ...out, tab: t };
+    }
+    if (args.full) return { ...out, content: r.noiDung };
+    return { ...out, tabs: tabs.map(t => ({ id: t.id, label: t.nhan, title: t.ten, ...(t.pa ? { options: t.pa.map((p, k) => `${S.tenPA(t, k)}: ${p.ten}`) } : { blocks: t.khoi.length }) })) };
+  },
+  async open_viewer(args) {
+    const project = await projectOf(args);
+    if (!fs.existsSync(S.trangDir(project))) throw new S.DocError(`${project} has no pages yet (no docs/trang): write one with create_round first`, 'NOT_FOUND');
+    let round = null;
+    if (args.job) { const meta = await S.readViec(project, args.job); if (args.round != null) { round = S.checkSo(args.round); if (!meta.vong.some(v => v.so === round)) throw new S.DocError(`job "${args.job}" has no round ${round}`, 'NOT_FOUND'); } }
+    await S.rememberProject(project);
+    const launcher = findLauncher(), serverFile = path.join(S.APP_ROOT, 'app', 'server.mjs'), page = `http://127.0.0.1:${S.PORT}/`;
+    const byHand = launcher ? `"${launcher}"` : `node "${serverFile}"  (then open ${page} in a browser)`;
+    const start = async () => {
+      let s = await viewer();
+      if (s && s.windows) return s;
+      if (Date.now() - launchedAt > 30000) {
+        launchedAt = Date.now();
+        if (launcher) detached(launcher, []);
+        else {
+          if (!s) { detached(process.execPath, [serverFile]); for (let i = 0; i < 40 && !s; i++) { await pause(250); s = await viewer(); } }
+          if (!s) throw new S.DocError(`DOC.LAB did not start on port ${S.PORT}. Ask the owner to run: ${byHand}`);
+          openInBrowser(page);
+        }
+      }
+      for (let i = 0; i < 60; i++) { await pause(300); s = await viewer(); if (s && s.windows) break; }
+      if (!s) throw new S.DocError(`DOC.LAB did not start on port ${S.PORT}. Ask the owner to run: ${byHand}`);
+      if (s.windows) launchedAt = 0; // the window arrived: if the owner closes it, the next call may open one again at once
+      return s;
+    };
+    opening ||= start().catch(e => { launchedAt = 0; throw e; }).finally(() => { opening = null; });
+    const s = await opening;
+    const shown = await server('POST', '/api/mo', { duAn: project, viec: args.job ?? null, vong: round });
+    if (!shown || shown.error) throw new S.DocError(`DOC.LAB is running at ${page} but did not open ${project}: ${shown?.error || 'no answer'}. If it says the project is outside its folders, the window was started with another DOCLAB_ROOTS than this tool: ask the owner to stop DOC.LAB, then call open_viewer again.`);
+    return { project, ...(args.job ? { job: args.job } : {}), ...(round ? { round } : {}), url: s.url, windows: s.windows, note: s.windows ? 'The window shows this page now.' : `The app is running but no window connected yet; the owner can open ${page} in a browser, or run: ${byHand}` };
+  },
+};
+
+export async function callTool(name, args) {
+  const impl = IMPL[name];
+  if (!impl) return { isError: true, content: [{ type: 'text', text: `unknown tool ${name}. Tools: ${Object.keys(IMPL).join(', ')}` }] };
+  try {
+    const r = await impl(args || {});
+    return { content: [{ type: 'text', text: typeof r === 'string' ? r : JSON.stringify(r, null, 1) }] };
+  } catch (e) { return { isError: true, content: [{ type: 'text', text: e instanceof S.DocError ? e.message : `DOC.LAB error: ${e.stack || e}` }] }; }
+}
