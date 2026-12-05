@@ -17,14 +17,15 @@ Công cụ đến qua MCP `doc-lab`. Phiên không có MCP đó thì gọi cùng
 4. Viết trang. Trang ngắn thì đưa thẳng qua `content`; trang dài thì viết ra một file JSON tạm của phiên rồi đưa qua `content_file`. Gọi `create_round`. Công cụ từ chối thì sửa đúng chỗ lời báo nêu rồi gọi lại. Xong khi công cụ trả về `round`.
 5. Báo trong chat: trang để làm gì và có mấy câu cần chọn. Chủ dự án đang chờ trang thì `open_viewer`. Họ không ngồi ở máy (dùng điện thoại, máy khác) thì chạy lệnh `doc-lab xa` và gửi họ link nó in ra thay cho `open_viewer`; link mang khoá, chỉ gửi trong chat với chủ dự án.
 6. Họ nhắn đã trả lời: `get_answers`. `status` là `cho-ai` thì làm theo; là `cho-ban` thì hỏi họ đã trả lời xong chưa. Trong báo cáo, mỗi việc đã làm ghi rõ làm theo câu trả lời nào.
-7. Trước khi báo xong phiên: `status`. `viewer.windows` hoặc `viewer.pageWindows` lớn hơn 0 thì để nguyên và ghi trong báo cáo là DOC.LAB còn mở. `viewer.remote.on` là true thì cũng để nguyên: chủ dự án đang đọc từ xa, và nó tự tắt khi hết người dùng. Cả ba đều không thì chạy `doc-lab stop` thành một lệnh riêng nếu `viewer.running` là true.
+7. Trước khi báo xong phiên: `status`. `viewer.windows` hoặc `viewer.pageWindows` lớn hơn 0 thì để nguyên và ghi trong báo cáo là DOC.LAB còn mở. `viewer.remote.on` là true thì cũng để nguyên: chủ dự án đọc từ xa qua link đó. Cả ba đều không thì chạy `doc-lab stop` thành một lệnh riêng nếu `viewer.running` là true.
 
 Lựa chọn, câu hỏi, góp ý và ảnh dán là của chủ dự án: AI viết trang rồi chờ họ.
 
 ## Gỡ lỗi
 
-Lời báo của công cụ viết bằng tiếng Anh và nêu luôn cách sửa; phần lớn chỉ cần làm theo. Bốn trường hợp cần việc ngoài lời gọi công cụ:
+Lời báo của công cụ viết bằng tiếng Anh và nêu luôn cách sửa; phần lớn chỉ cần làm theo. Năm trường hợp cần việc ngoài lời gọi công cụ:
 
+- Chủ dự án báo link mở từ xa không vào được: chạy `doc-lab xa`. Nó bật lại máy chủ nếu máy chủ đã tắt và in link đang dùng; máy có địa chỉ cố định thì đó vẫn là link cũ, máy không có thì là link mới, gửi lại cho họ.
 - "is outside the folders DOC.LAB may use": dự án nằm ngoài các thư mục được phép (`status` liệt kê ở `mayUse`). Báo chủ dự án và đề nghị thêm thư mục đó vào biến `DOCLAB_ROOTS` (danh sách thư mục, cách nhau như `PATH`) trong lệnh `doc-lab`; sửa xong thì `doc-lab stop` và mở phiên mới.
 - "DOC.LAB did not start on port": cổng đang bị thứ khác dùng, hoặc Node không chạy được. Lời báo kèm lệnh bật tay; đưa nguyên lệnh đó cho chủ dự án. Các công cụ khác vẫn ghi trang bình thường khi cửa sổ chưa mở.
 - "is being written by something else; try again": một tiến trình khác đang ghi cùng file. Gọi lại công cụ sau một giây.

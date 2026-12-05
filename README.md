@@ -18,6 +18,8 @@ doc-lab status               xem trạng thái
 doc-lab stop                 tắt máy chủ
 doc-lab xa                   mở từ xa: in ra link có khoá để mở app trên điện thoại hoặc máy khác (xem "Dùng từ xa")
 doc-lab xa tat               tắt mở từ xa
+doc-lab xa co-dinh <tên>     đặt một địa chỉ cố định cho mở từ xa: link dùng mãi (xem "Địa chỉ cố định")
+doc-lab xa khoa-moi          đổi khoá của địa chỉ cố định
 doc-lab mcp                  máy chủ MCP qua stdio (dòng lệnh đăng ký với công cụ AI)
 doc-lab goi <công cụ> ...    gọi một công cụ từ dòng lệnh; doc-lab goi liệt kê công cụ
 ```
@@ -54,18 +56,34 @@ doc-lab xa tat    tắt: link và khoá hết dùng được
 
 - `doc-lab xa` bật máy chủ nếu nó chưa chạy (không mở cửa sổ nào), bật đường hầm, rồi in hai dòng: dòng đầu là link dạng `https://<tên>.trycloudflare.com/?k=<khoá>`, dòng sau nói link tự tắt khi nào. Chạy lại khi đang bật thì nó in lại đúng link đang có. Đường hầm vừa mở thì link có thể cần tới một phút mới vào được, và dòng thứ hai nói điều đó.
 - Mở link đó trên điện thoại hoặc máy khác. Ở lần mở đầu, trình duyệt giữ khoá lại và địa chỉ không còn mang khoá; từ đó app chạy như ở máy: đọc trang, chọn phương án, ghi câu hỏi và góp ý, bấm "Gửi cho AI". Câu trả lời vẫn được lưu vào thư mục dự án trên máy chạy app.
-- Ai có link thì vào được như bạn: đọc mọi trang của mọi dự án app đang biết, và ghi câu trả lời. Giữ link như giữ mật khẩu; gửi nó qua ứng dụng chat nào thì ứng dụng đó cũng thấy nó. Nghi link đã lộ thì `doc-lab xa tat`, rồi `doc-lab xa` để có địa chỉ mới và khoá mới.
-- Mở từ xa tự tắt sau 120 phút không có yêu cầu từ xa nào (`DOCLAB_XA_IDLE_MIN`), và sau tối đa 12 giờ kể từ lúc bật (`DOCLAB_XA_MAX_H`). Mỗi lần bật là một địa chỉ mới và một khoá mới. Trong lúc nó đang bật, máy chủ không tự thoát vì rảnh; `doc-lab stop` tắt cả máy chủ lẫn đường hầm.
+- Ai có link thì vào được như bạn: đọc mọi trang của mọi dự án app đang biết, và ghi câu trả lời. Giữ link như giữ mật khẩu; gửi nó qua ứng dụng chat nào thì ứng dụng đó cũng thấy nó. Nghi link đã lộ thì `doc-lab xa tat`, rồi `doc-lab xa` để có địa chỉ mới và khoá mới (với địa chỉ cố định: `doc-lab xa khoa-moi`).
+- Qua đường hầm tạm này, mở từ xa tự tắt sau 120 phút không có yêu cầu từ xa nào (`DOCLAB_XA_IDLE_MIN`), và sau tối đa 12 giờ kể từ lúc bật (`DOCLAB_XA_MAX_H`). Mỗi lần bật là một địa chỉ mới và một khoá mới. Trong lúc nó đang bật, máy chủ không tự thoát vì rảnh; `doc-lab stop` tắt cả máy chủ lẫn đường hầm.
 - Lệnh `cloudflared` được tìm ở biến `DOCLAB_CLOUDFLARED`, rồi `PATH`, rồi bản T3 Code đã tải về (`~/.t3/tools/cloudflared`). Không thấy thì `doc-lab xa` nói cách cài; nó không tự cài.
 - AI xem trạng thái bằng công cụ `status`: `viewer.remote.on`, và khi đang bật thì `viewer.remote.url` là link có khoá.
+
+### Địa chỉ cố định
+
+Đường hầm tạm cho mỗi lần bật một địa chỉ mới, và Cloudflare giới hạn số lần mở từ một mạng. Muốn một link dùng mãi thì để một thứ khác giữ đường hầm chạy suốt tới cổng của app, rồi báo cho app tên công khai của đường hầm đó. Với Tailscale Funnel (miễn phí, không cần tên miền riêng; mạng Tailscale phải bật Funnel và chứng chỉ HTTPS):
+
+```
+sudo tailscale funnel --bg 8161            làm một lần: nối https://<máy>.<mạng>.ts.net tới cổng của app
+doc-lab xa co-dinh <máy>.<mạng>.ts.net     đặt địa chỉ cố định và in ra link có khoá
+doc-lab xa khoa-moi                        đổi khoá: link cũ hết dùng được, in ra link mới
+```
+
+- Link giữ nguyên qua các lần máy chủ khởi động lại và không tự tắt: nó dùng được cho tới khi `doc-lab xa tat` hoặc `doc-lab xa khoa-moi`. Tên và khoá nằm trong file `xa.json` của thư mục dữ liệu, chỉ người dùng của máy đọc được.
+- `doc-lab xa tat` tắt mà vẫn nhớ địa chỉ và khoá: `doc-lab xa` bật lại đúng link cũ. Nghi link đã lộ thì dùng `doc-lab xa khoa-moi`.
+- Link chỉ vào được khi máy chủ của app đang chạy. Mở từ xa đang bật thì máy chủ không tự thoát vì rảnh. Để máy chủ tự chạy lại sau khi máy khởi động lại, hoặc khi nó chết, cho systemd giữ lệnh `doc-lab may-chu`; cách làm ở `PHAT-TRIEN.md`.
+- Tắt mở từ xa không gỡ đường hầm: lúc đó mọi yêu cầu tới địa chỉ công khai nhận mã 403 với thân trống. Gỡ đường hầm là việc của thứ giữ nó (Tailscale: `sudo tailscale funnel reset`).
+- Tên máy trong địa chỉ là công khai: chứng chỉ HTTPS của nó nằm trong sổ chứng chỉ mà ai cũng tra được.
 
 Trên điện thoại (màn rộng dưới 720 điểm ảnh) app bày lại:
 
 - Danh mục là một màn riêng. Chạm một dòng thì sang màn trang; nút "Danh mục" hoặc nút lùi của trình duyệt đưa về. Mỗi lúc một trang: không chia đôi, không kéo thả, không cửa sổ riêng.
 - Trong trang, câu hỏi và góp ý nằm ngay dưới đoạn chúng nói tới. Nhấn giữ vào chữ để bôi đen một đoạn, rồi bấm "Hỏi về đoạn này" hoặc "Góp ý đoạn này" ở cuối màn hình. Hai nút hỏi và góp ý chung ở cuối mỗi phần thì lúc nào cũng dùng được.
-- Đường hầm miễn phí không chuyển tin báo tức thời của máy chủ, nên app tự hỏi lại danh mục khoảng 10 giây một lần: trang AI vừa viết hiện ra sau chừng đó.
+- Đường hầm tạm của Cloudflare không chuyển tin báo tức thời của máy chủ, nên app tự hỏi lại danh mục khoảng 10 giây một lần: trang AI vừa viết hiện ra sau chừng đó. Qua Tailscale Funnel thì tin báo tới ngay.
 
-Máy không có lệnh `doc-lab` thì gọi thẳng máy chủ, từ chính máy đó, kèm tiêu đề `X-DocLab: 1`: `POST /api/xa` với thân `{ "cloudflared": "<đường dẫn tuyệt đối của lệnh cloudflared>" }` bật và trả về link; `GET /api/xa` xem; `DELETE /api/xa` tắt. Thân `{ "host": "<tên miền>" }` dùng khi đường hầm do thứ khác chạy: máy chủ không chạy gì, chỉ nhận yêu cầu mang tên miền đó.
+Máy không có lệnh `doc-lab` thì gọi thẳng máy chủ, từ chính máy đó, kèm tiêu đề `X-DocLab: 1`: `POST /api/xa` với thân `{ "cloudflared": "<đường dẫn tuyệt đối của lệnh cloudflared>" }` bật và trả về link; `GET /api/xa` xem; `DELETE /api/xa` tắt. Thân `{ "host": "<tên miền>" }` dùng khi đường hầm do thứ khác chạy: máy chủ không chạy gì, chỉ nhận yêu cầu mang tên miền đó. Thêm `"keep": true` thì đó là địa chỉ cố định; thêm cả `"newKey": true` thì đổi khoá.
 
 Không dùng được đường hầm (máy không có `cloudflared`, mạng chặn) thì AI dựng một bản chỉ để đọc của trang bằng `node cong-cu/trang-cho-chat.mjs <vong-<n>.json> <file .html>` rồi hiện nó trong khung chat (T3 Code: công cụ `html_render`); chủ dự án trả lời trong chat bằng số câu và tên phương án.
 
@@ -91,7 +109,7 @@ App nhớ các dự án đã có trang trong `state.json` của thư mục dữ 
 - `app/tinh.mjs`: dựng bản lưu `.html` của từng vòng.
 - `app/tools.mjs`: tám công cụ cho AI (`status`, `get_guide`, `list_jobs`, `create_round`, `add_html`, `get_answers`, `get_round`, `open_viewer`). `app/mcp.mjs` đưa chúng ra qua MCP, `app/cli.mjs` đưa ra qua dòng lệnh.
 - `app/server.mjs`: máy chủ của cửa sổ app, cổng 8161 (`DOCLAB_PORT`).
-- `app/xa.mjs`: mở từ xa. Giữ khoá, xét từng yêu cầu từ xa, chạy và tắt `cloudflared`, tự tắt khi hết giờ.
+- `app/xa.mjs`: mở từ xa. Giữ khoá, xét từng yêu cầu từ xa, chạy và tắt `cloudflared`, tự tắt khi hết giờ, nhớ địa chỉ cố định trong `xa.json`.
 - `ui/`: cửa sổ app (`index.html`, `app.js`, `style.css`) và trang làm việc (`trang.html`, `trang.js`, `trang.css`, `khoi.mjs`). Cách bày cho điện thoại nằm ở cuối `style.css` và cuối `trang.css`.
 - `rules/doc-rules.md`: luật viết trang, AI đọc bằng `get_guide`.
 
@@ -103,8 +121,8 @@ Hai cửa sổ cùng mở một trang: cửa sổ ghi sau bị dừng lưu và h
 - Nó chỉ đưa ra file nằm dưới `docs/trang` của dự án, không đưa file hay thư mục ẩn.
 - Trang HTML lưu sẵn chạy trong khung bị chốt: mã trong đó không gọi được máy chủ của app, không tải được gì từ mạng và không đọc được dữ liệu của cửa sổ app.
 - Không công cụ nào cho AI ghi câu trả lời của chủ dự án.
-- Mở từ xa không đổi điều đầu tiên: máy chủ vẫn chỉ nghe ở `127.0.0.1`, và `cloudflared` chạy trên cùng máy đưa yêu cầu từ địa chỉ công khai vào cổng đó. Cloudflare đứng giữa và giải mã đường truyền ở phía họ, nên về kỹ thuật họ thấy được nội dung đi qua.
-- Một yêu cầu từ xa chỉ được trả lời khi mở từ xa đang bật, tên miền nó gọi đúng là tên của đường hầm, và nó có khoá: khoá nằm trong link ở lần mở đầu, từ đó trình duyệt tự gửi kèm. Khoá là 32 byte ngẫu nhiên, sinh mới mỗi lần bật, chỉ nằm trong bộ nhớ của máy chủ. Thiếu một điều thì câu trả lời là mã 403 với thân trống, không nói lý do; đưa khoá sai thì còn bị trả lời chậm lại.
+- Mở từ xa không đổi điều đầu tiên: máy chủ vẫn chỉ nghe ở `127.0.0.1`, và `cloudflared` chạy trên cùng máy đưa yêu cầu từ địa chỉ công khai vào cổng đó. Cloudflare đứng giữa và giải mã đường truyền ở phía họ, nên về kỹ thuật họ thấy được nội dung đi qua. Với Tailscale Funnel, đường truyền được giải mã ngay trên máy chạy app; máy chuyển tiếp của Tailscale không đọc được nội dung.
+- Một yêu cầu từ xa chỉ được trả lời khi mở từ xa đang bật, tên miền nó gọi đúng là tên của đường hầm, và nó có khoá: khoá nằm trong link ở lần mở đầu, từ đó trình duyệt tự gửi kèm. Khoá là 32 byte ngẫu nhiên, sinh mới mỗi lần bật, chỉ nằm trong bộ nhớ của máy chủ. Riêng địa chỉ cố định thì khoá được giữ trong `xa.json` (chỉ người dùng của máy đọc được) cho tới khi đổi khoá, và không có giờ tự tắt. Thiếu một điều thì câu trả lời là mã 403 với thân trống, không nói lý do; đưa khoá sai thì còn bị trả lời chậm lại.
 - Từ xa không bật, tắt hay xem được mở từ xa, không điều khiển được cửa sổ app ở máy, và không hỏi được gì về máy (thư mục dữ liệu, số tiến trình).
 - Yêu cầu do một trang web khác gây ra bị từ chối cả khi trình duyệt đã có khoá. Riêng lần bấm link có khoá từ một trang khác, ví dụ từ khung chat, thì được nhận.
 - Máy chủ chỉ chạy lệnh `cloudflared` nằm ở `PATH` của nó, ở `~/.t3/tools/cloudflared`, hoặc đúng file mà biến `DOCLAB_CLOUDFLARED` của chính nó trỏ tới. Nó không chạy một đường dẫn bất kỳ do yêu cầu gửi tới.
@@ -114,5 +132,5 @@ Hai cửa sổ cùng mở một trang: cửa sổ ghi sau bị dừng lưu và h
 - Nghiệm thu (chấm từng kết quả), video trong trang, bản tóm tắt trong chat.
 - Sửa một trang đã tạo: muốn đổi nội dung thì viết vòng mới.
 - Tìm trong nội dung trang; xoá việc hoặc trang từ trong app.
-- Mở từ xa: tên miền cố định (mỗi lần bật là một địa chỉ mới), dán ảnh từ điện thoại, một trang chung cho nhiều máy.
+- Mở từ xa: dán ảnh từ điện thoại, một trang chung cho nhiều máy. Địa chỉ cố định cần một đường hầm do thứ khác giữ; app không tự dựng đường hầm đó.
 - Trên Windows và macOS chưa thử. Trên điện thoại thật cũng chưa thử: cách bày cho màn hẹp mới chạy trong Chrome giả lập điện thoại.

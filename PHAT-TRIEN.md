@@ -53,6 +53,15 @@ Thử với đường hầm thật thì làm tay, trên một máy chủ thử, 
 - Các file của `ui/` đi qua đường hầm không bị sửa một byte nào.
 - `doc-lab xa tat` và `doc-lab stop`: `cloudflared` thoát trong vòng 0,2 giây; sau đó địa chỉ công khai cũ trả mã 530 của Cloudflare.
 
+Địa chỉ cố định qua Tailscale Funnel được đo ngày 2026-12-05 (Tailscale 1.104.7), lần này trên máy chủ thật ở cổng 8161 vì Funnel của máy chỉ nối tới cổng đó:
+
+- Trên chính máy chạy app, tên `<máy>.<mạng>.ts.net` được tra ra địa chỉ trong mạng Tailscale, nên gọi tên đó không đi qua Internet. Muốn đi đúng đường của một điện thoại ở ngoài: hỏi địa chỉ công khai qua `https://dns.google/resolve?name=<tên>&type=A`, rồi gọi thẳng địa chỉ đó với đúng tên (`curl --resolve`, hoặc Node với `host` là địa chỉ và `servername` là tên). Hỏi DNS thường tới `1.1.1.1` hay `8.8.8.8` thì không ra khỏi được mạng của máy này.
+- Máy chủ nhận `Host` là đúng tên `<máy>.<mạng>.ts.net`, không kèm cổng: yêu cầu có khoá đi qua được phép so tên.
+- Không khoá: 403 thân trống. Khoá sai: 403 sau hơn nửa giây. Link có khoá: 302 kèm cookie. Có cookie: trang, mục lục và `/api/status` trả 200; `/api/xa` vẫn 403.
+- `/api/events` đưa lời chào tới nơi trong vòng 3 giây: Funnel không giữ thân lại như đường hầm tạm của Cloudflare.
+- Mỗi yêu cầu mất khoảng 270 mili giây khi gọi từ chính máy đó vòng qua địa chỉ công khai.
+- Máy chủ khởi động lại (`doc-lab stop` rồi bật, và một lần `kill -9` để systemd bật lại): cùng link đó vào được ngay.
+
 ## Những chỗ dễ sửa sai
 
 - Trang không tự nạp lại khi file đổi. Lần duy nhất nó tự nạp lại là khi việc có vòng mới và trang đang mở trở thành chỉ để đọc. Lỗi cũ của trang thử: hai tab tự nạp lại lẫn nhau, tab đang gõ mất con trỏ và tụt xuống cuối trang.
@@ -71,11 +80,13 @@ Mở từ xa (`app/xa.mjs`, và phần xử lý yêu cầu ở cuối `app/serve
 - Một yêu cầu là "từ xa" khi `Host` không phải địa chỉ tại máy, hoặc khi nó mang một trong ba tiêu đề `cf-connecting-ip`, `cf-ray`, `x-forwarded-for`. Bị coi là từ xa chỉ làm mất quyền, không bao giờ thêm quyền. Đừng thêm đường nào để một yêu cầu từ xa được coi là tại máy, và đừng cho `cloudflared` tham số `--http-host-header`: nó đổi `Host` mà máy chủ thấy.
 - Mọi lời từ chối cho yêu cầu từ xa là cùng một câu trả lời: mã 403, thân trống. Đừng thêm lý do vào đó.
 - Bấm link có khoá từ một site khác (khung chat) là điều hướng `cross-site`. Nếu máy chủ trả 302 thì yêu cầu kế tiếp, tới địa chỉ đã bỏ khoá, vẫn mang `Sec-Fetch-Site: cross-site` (đã đo trong Chrome) và bị chính luật "chỉ nhận same-origin hoặc none" từ chối. Vì vậy ở riêng trường hợp đó máy chủ trả một trang nhỏ tự đi tiếp (`meta refresh`): yêu cầu kế tiếp thành `same-origin`. Đừng gộp lại thành 302, và đừng nới luật cross-site để 302 chạy được. Mở link từ thanh địa chỉ hay từ một app khác thì là `none` và vẫn nhận 302.
-- Khoá chỉ nằm trong bộ nhớ của máy chủ. Không ghi nó ra file hay nhật ký; `/api/status` không có nó; chỉ `GET /api/xa` gọi từ chính máy mới trả link có khoá. `cloudflared` ghi cả địa chỉ của yêu cầu hỏng vào đầu ra của nó, nên mấy dòng cuối của nó được che phần `k=` trước khi vào nhật ký.
+- Khoá của đường hầm tạm chỉ nằm trong bộ nhớ của máy chủ. Không ghi nó ra nhật ký; `/api/status` không có nó; chỉ `GET /api/xa` gọi từ chính máy mới trả link có khoá. Khoá của địa chỉ cố định là ngoại lệ duy nhất được ghi ra đĩa: `xa.json` trong thư mục dữ liệu, quyền 600, ghi bằng file tạm rồi đổi tên. Chỉ máy chủ đọc và ghi file đó; lệnh `doc-lab` chỉ xem file có hay không.
+- Địa chỉ cố định (`"keep": true`) không có giờ rảnh và giờ tối đa. Hai đường tắt phải tách nhau: có người bảo tắt (`tat(lyDo, true)`, từ `DELETE /api/xa`) thì ghi `on: false` vào `xa.json`; máy chủ dừng (`tat(lyDo)`) thì không đụng tới file, nhờ đó máy chủ chạy lại là mở từ xa tự bật (`khoiDong`, gọi sau khi đã giữ được cổng).
+- Cùng một tên thì giữ khoá cũ: lúc bật lại sau khi tắt, lúc máy chủ chạy lại, và cả lúc đang bật tạm ở tên đó rồi mới xin giữ. Khoá chỉ đổi khi đổi tên hoặc khi có `"newKey": true`. Link chủ dự án đang cầm sống nhờ điều này: đừng sinh khoá mới ở bất kỳ lần bật lại nào. `cloudflared` ghi cả địa chỉ của yêu cầu hỏng vào đầu ra của nó, nên mấy dòng cuối của nó được che phần `k=` trước khi vào nhật ký.
 - Máy chủ chỉ chạy `cloudflared` ở những chỗ nó tự tìm ra được (`lenhCloudflared`). Đường dẫn tới trong một yêu cầu HTTP, và thứ gì trên máy với tới cổng cũng gửi được yêu cầu đó, kể cả một chương trình đang bị nhốt trong hộp cát: nhận đường dẫn bất kỳ là cho nó chạy một file ngoài hộp cát.
 - `cloudflared` là tiến trình con: máy chủ tắt nó khi mở từ xa tắt, khi nhận SIGTERM, SIGINT, SIGHUP, và ở sự kiện `exit`. Máy chủ bị giết bằng SIGKILL thì không kịp làm gì: `cloudflared` sống tới lần nó ghi dòng nhật ký kế tiếp (đã đo: nó chết ở yêu cầu đầu tiên sau đó). Việc đó không mở cửa cho ai, vì khoá đã mất theo máy chủ: một máy chủ bật lại từ chối mọi yêu cầu từ xa cho tới khi có người bật mở từ xa, và lần bật đó có tên miền mới.
 - Giờ rảnh tính theo yêu cầu từ xa có khoá đúng. Một luồng sự kiện mở sẵn rồi để đó không tính, để một tab bị bỏ quên trên điện thoại không giữ đường hầm tới hết 12 giờ.
-- `trycloudflare.com` nằm trong danh sách hậu tố công khai, nên mỗi đường hầm là một site riêng: đường hầm của người khác không đặt được cookie cho tên miền này và bị coi là `cross-site`. Sau này dùng tên miền cố định thì điều đó không còn tự có: xem lại tên cookie (tiền tố `__Host-`) trước khi làm.
+- `trycloudflare.com` nằm trong danh sách hậu tố công khai, nên mỗi đường hầm là một site riêng: đường hầm của người khác không đặt được cookie cho tên miền này và bị coi là `cross-site`. Với địa chỉ cố định thì điều đó không còn tự có: các máy khác dưới cùng một tên miền mẹ (ví dụ các máy cùng một mạng Tailscale) có thể là cùng site, và đặt được cookie trùng tên cho tên miền mẹ. Hiện việc đó không cho họ thêm gì: máy chủ chỉ nhận `Sec-Fetch-Site` là `same-origin` hoặc `none`, cookie của app không có `Domain` nên không tới máy khác, và trong các cookie `dl_k` gửi kèm chỉ cần một cái đúng khoá. Đổi một trong ba điều đó thì xem lại tên cookie (tiền tố `__Host-`) trước.
 - Cửa sổ app chỉ vẽ lại danh mục khi mục lục thật sự đổi. Lúc luồng sự kiện chết nó hỏi mục lục 10 giây một lần; vẽ lại mỗi lần hỏi là thay mọi dòng của danh mục, và một lần bấm rơi đúng lúc đó sẽ hụt.
 - Đường hầm miễn phí giữ lại cả thân của `/api/events`: luồng nối được, không báo lỗi, và không đưa gì tới. Vì vậy nhịp của máy chủ là một sự kiện (`nhip`), không phải một dòng chú thích, và cửa sổ app coi luồng là chết khi 45 giây không nghe thấy gì; lúc đó nó hỏi lại `/api/muc-luc` 10 giây một lần, và báo thay cho các trang khi một việc có vòng mới. Đổi nhịp 20 giây của máy chủ thì đổi cả mốc 45 giây trong `ui/app.js`.
 
@@ -96,10 +107,29 @@ Cài ngày 2026-12-05, sau khi chủ dự án chọn "cài đủ bốn thứ" �
 - Biểu tượng riêng trên thanh tác vụ (KDE Plasma, Wayland): Chrome bản Flatpak đặt mọi cửa sổ của nó dưới tên `com.google.Chrome`, kể cả cửa sổ `--app`; `--class` và biến `CHROME_DESKTOP` không đổi được điều đó (đã thử ngày 2026-12-05), nên cửa sổ DOC.LAB bị gộp vào biểu tượng Chrome. Cách chữa trên máy này là một luật cửa sổ của KWin, nhóm `doc-lab-cua-so` trong `~/.config/kwinrulesrc`: cửa sổ có lớp khớp `com\.google\.[Cc]hrome` và tiêu đề khớp `DOC\.LAB$` thì bị ép `desktopfile=doc-lab` (`desktopfilerule=2`). Ghi bằng `kwriteconfig6 --file kwinrulesrc --group doc-lab-cua-so --key …`, rồi `qdbus-qt6 org.kde.KWin /KWin reconfigure`. Vì luật dựa vào tiêu đề, mọi cửa sổ của app phải giữ tiêu đề kết thúc bằng `DOC.LAB`. Mục `applications:doc-lab.desktop` đã được ghim vào thanh tác vụ. Kiểm: `qdbus-qt6 org.kde.KWin /KWin getWindowInfo <mã cửa sổ>` phải ra `desktopFile: doc-lab`.
 - MCP `doc-lab`: Claude Code, hai hồ sơ `~/.claude` và `~/.claude-horus` (scope user), dòng lệnh `~/.local/bin/doc-lab mcp`. Kiểm bằng `claude mcp get doc-lab` cho từng hồ sơ; không dùng `claude mcp list`.
 - Skill `doc-lab`: `~/.claude/skills/doc-lab/SKILL.md`, bản sao của `skill/doc-lab/SKILL.md`. Thư mục skills của hồ sơ Horus là một lối tắt trỏ về thư mục đó, nên cả hai hồ sơ dùng chung một file.
-- Dữ liệu app: `~/DataRam/doc-lab/` (`state.json`, `server.log`, `app.log`).
+- Dữ liệu app: `~/DataRam/doc-lab/` (`state.json`, `server.log`, `app.log`, và `xa.json` khi máy có địa chỉ mở từ xa cố định).
 - Hồ sơ Chrome của cửa sổ app: `~/.var/app/com.google.Chrome/data/doc-lab-app/`.
+- Địa chỉ mở từ xa cố định (2026-12-05, chủ dự án chọn Tailscale Funnel): Funnel và chứng chỉ HTTPS đã được chủ dự án bật cho mạng Tailscale của họ; `sudo tailscale funnel --bg 8161` đã chạy một lần, cấu hình do tailscaled giữ và còn nguyên sau khi máy khởi động lại (xem: `tailscale funnel status`); `doc-lab xa co-dinh <máy>.<mạng>.ts.net` đã đặt địa chỉ. In lại link: `doc-lab xa`.
+- Dịch vụ giữ máy chủ chạy: `~/.config/systemd/user/doc-lab.service`, bật bằng `systemctl --user enable --now doc-lab`. Nội dung:
 
-Gỡ: `doc-lab stop`, `claude mcp remove doc-lab -s user` cho từng hồ sơ, rồi xoá các file trên.
+  ```
+  [Unit]
+  Description=DOC.LAB: máy chủ của app, giữ cho link mở từ xa ở địa chỉ cố định luôn vào được
+  StartLimitIntervalSec=300
+  StartLimitBurst=6
+
+  [Service]
+  ExecStart=%h/.local/bin/doc-lab may-chu
+  Restart=on-failure
+  RestartSec=10
+
+  [Install]
+  WantedBy=default.target
+  ```
+
+  Máy chủ thoát với mã 0 (`doc-lab stop`, tự thoát vì rảnh) thì systemd để yên; chết kiểu khác thì 10 giây sau được bật lại (đã thử bằng `kill -9`). Người dùng của máy có `Linger=yes`, nên dịch vụ chạy từ lúc máy khởi động, chưa cần đăng nhập. Sửa mã trong `app/` xong thì khởi động lại bằng `systemctl --user restart doc-lab`: sau `doc-lab stop`, lệnh `doc-lab` bật máy chủ ngoài dịch vụ này, và máy chủ đó chết thì không ai bật lại.
+
+Gỡ: `systemctl --user disable --now doc-lab` rồi xoá file dịch vụ, `sudo tailscale funnel reset`, `doc-lab stop`, `claude mcp remove doc-lab -s user` cho từng hồ sơ, rồi xoá các file trên.
 
 Chưa làm: đăng ký cho Codex và các AI khác, đưa app vào gói `bo-cai` của kho kinh nghiệm.
 

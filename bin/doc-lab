@@ -5,17 +5,23 @@
 #   doc-lab --no-open       chỉ bật máy chủ
 #   doc-lab status          xem trạng thái, kể cả đang mở từ xa hay không
 #   doc-lab stop            tắt máy chủ (đang mở từ xa thì đường hầm tắt theo)
-#   doc-lab xa              mở từ xa: bật máy chủ nếu chưa chạy (không mở cửa sổ), bật một đường hầm Cloudflare tới nó
-#                           và in ra link có khoá, để đọc và trả lời trên điện thoại hoặc máy khác. Đang bật thì in lại
-#                           link đang có. Cần lệnh cloudflared; không cần tài khoản Cloudflare.
-#   doc-lab xa tat          tắt mở từ xa: link và khoá hết dùng được
+#   doc-lab xa              mở từ xa: bật máy chủ nếu chưa chạy (không mở cửa sổ) và in ra link có khoá, để đọc và trả
+#                           lời trên điện thoại hoặc máy khác. Đang bật thì in lại link đang có. Máy đã đặt địa chỉ cố
+#                           định thì dùng địa chỉ đó; chưa đặt thì bật một đường hầm Cloudflare tạm (cần lệnh
+#                           cloudflared, không cần tài khoản Cloudflare).
+#   doc-lab xa tat          tắt mở từ xa: link hết dùng được. Địa chỉ cố định vẫn được nhớ, doc-lab xa bật lại link cũ.
+#   doc-lab xa co-dinh <tên>  đặt địa chỉ cố định. <tên> là tên công khai của một đường hầm do thứ khác giữ chạy tới
+#                           cổng của app, ví dụ Tailscale Funnel (tailscale funnel --bg 8161) cho tên
+#                           <máy>.<mạng>.ts.net. Link giữ nguyên qua các lần khởi động lại và không tự tắt.
+#   doc-lab xa khoa-moi     đổi khoá của địa chỉ cố định: link cũ hết dùng được, in ra link mới
+#   doc-lab may-chu         chạy máy chủ ngay trong lệnh này, không tách ra (để systemd giữ nó chạy; xem PHAT-TRIEN.md)
 #   doc-lab mcp             chạy máy chủ MCP qua stdio (dòng lệnh để đăng ký với Claude Code, Codex...)
 #   doc-lab goi <tool> ...  gọi một công cụ từ dòng lệnh, cho AI không dùng MCP (doc-lab goi: xem danh sách)
 # Máy chủ tự thoát sau DOCLAB_IDLE_MIN phút (mặc định 20, 0 = không tự thoát) không còn cửa sổ nào mở và
 # không có yêu cầu nào. AI ghi trang qua công cụ thì không cần máy chủ này: nó chỉ để hiển thị và lưu câu trả lời.
-# Mở từ xa tự tắt sau DOCLAB_XA_IDLE_MIN phút (mặc định 120) không có yêu cầu từ xa nào, và sau tối đa
-# DOCLAB_XA_MAX_H giờ (mặc định 12); trong lúc nó đang bật thì máy chủ không tự thoát. Lệnh cloudflared được tìm ở
-# biến DOCLAB_CLOUDFLARED, rồi PATH, rồi bản mới nhất trong ~/.t3/tools/cloudflared.
+# Mở từ xa qua đường hầm tạm tự tắt sau DOCLAB_XA_IDLE_MIN phút (mặc định 120) không có yêu cầu từ xa nào, và sau tối
+# đa DOCLAB_XA_MAX_H giờ (mặc định 12); địa chỉ cố định thì không tự tắt. Trong lúc mở từ xa đang bật thì máy chủ không
+# tự thoát. Lệnh cloudflared được tìm ở biến DOCLAB_CLOUDFLARED, rồi PATH, rồi bản mới nhất trong ~/.t3/tools/cloudflared.
 set -u
 
 # Ba dòng dưới là thiết lập của máy: nơi đặt app, thư mục chứa các dự án, và Node dùng khi PATH không có node
@@ -66,21 +72,30 @@ bat_may_chu() {
   fi
   is_up || { echo "Không bật được DOC.LAB ở $URL (xem $LOG)." >&2; exit 1; }
 }
-# Gọi /api/xa của máy chủ: api_xa GET | DELETE | POST <đường dẫn cloudflared>. In ra thân JSON của câu trả lời.
+# Gọi /api/xa của máy chủ. In ra thân JSON của câu trả lời.
+#   api_xa GET | DELETE
+#   api_xa POST cloudflared <đường dẫn cloudflared>     máy chủ tự bật đường hầm tạm
+#   api_xa POST co-dinh <tên công khai> [khoa-moi]      địa chỉ cố định, đường hầm do thứ khác giữ
 # Mã thoát: 0 = xong, 3 = máy chủ không chịu chạy lệnh cloudflared đó, 4 = máy chủ là bản cũ chưa có /api/xa,
 # 1 = lỗi khác (lý do nằm trong "error").
 api_xa() {
-  "$NODE" -e 'const [url, method, cf] = process.argv.slice(1);
-fetch(url + "api/xa", { method, headers: { "X-DocLab": "1", ...(cf ? { "Content-Type": "application/json" } : {}) }, body: cf ? JSON.stringify({ cloudflared: cf }) : undefined, signal: AbortSignal.timeout(70000) })
+  "$NODE" -e 'const [url, method, kieu, gt, them] = process.argv.slice(1);
+const than = kieu === "cloudflared" ? { cloudflared: gt } : kieu === "co-dinh" ? { host: gt, keep: true, ...(them === "khoa-moi" ? { newKey: true } : {}) } : undefined;
+fetch(url + "api/xa", { method, headers: { "X-DocLab": "1", ...(than ? { "Content-Type": "application/json" } : {}) }, body: than ? JSON.stringify(than) : undefined, signal: AbortSignal.timeout(70000) })
   .then(async (r) => { process.stdout.write(await r.text()); process.exitCode = r.ok ? 0 : r.status === 403 ? 3 : r.status === 404 ? 4 : 1; }, (e) => { process.stdout.write(JSON.stringify({ error: String(e) })); process.exitCode = 1; });' "$URL" "$@"
 }
-# Từ câu trả lời của /api/xa: in đúng hai dòng, dòng một là link có khoá, dòng hai nói link tự tắt khi nào.
+# Từ câu trả lời của /api/xa: in đúng hai dòng, dòng một là link có khoá, dòng hai nói link dùng được tới khi nào.
 # in_link <json> moi: đường hầm vừa mở, dòng hai dặn thêm là link chưa chắc vào được ngay.
 # Câu trả lời có khoá nên đi qua đầu vào chuẩn, không qua tham số dòng lệnh (tham số hiện trong danh sách tiến trình).
 in_link() {
   printf '%s' "$1" | "$NODE" -e 'const x = JSON.parse(require("fs").readFileSync(0, "utf8")), d = new Date(x.closesBy), z = (n) => String(n).padStart(2, "0");
 console.log(x.url);
-console.log(`Link tự tắt sau ${x.idleMin} phút không có yêu cầu từ xa nào, và muộn nhất lúc ${z(d.getHours())}:${z(d.getMinutes())} ngày ${z(d.getDate())}/${z(d.getMonth() + 1)}. Tắt ngay: doc-lab xa tat${process.argv[1] ? ". Đường hầm vừa mở: link có thể cần tới một phút mới vào được" : ""}`);' "${2:-}"
+if (x.kept) console.log("Địa chỉ cố định: link giữ nguyên qua các lần khởi động lại và không tự tắt. Tắt: doc-lab xa tat. Đổi khoá, link cũ hết dùng được: doc-lab xa khoa-moi");
+else console.log(`Link tự tắt sau ${x.idleMin} phút không có yêu cầu từ xa nào, và muộn nhất lúc ${z(d.getHours())}:${z(d.getMinutes())} ngày ${z(d.getDate())}/${z(d.getMonth() + 1)}. Tắt ngay: doc-lab xa tat${process.argv[1] ? ". Đường hầm vừa mở: link có thể cần tới một phút mới vào được" : ""}`);' "${2:-}"
+}
+# Từ câu trả lời của /api/xa: in ra địa chỉ cố định đang bật, hoặc đang tắt mà còn được nhớ. Không có thì in rỗng.
+dia_chi_co_dinh() {
+  printf '%s' "$1" | "$NODE" -e 'let x = {}; try { x = JSON.parse(require("fs").readFileSync(0, "utf8")); } catch {} process.stdout.write(String(x.on ? (x.kept ? x.host : "") : (x.keptHost || "")));'
 }
 # Máy chủ đang chạy được bật từ trước khi app có mở từ xa (ví dụ vừa cập nhật app mà chưa khởi động lại nó).
 ban_cu() {
@@ -113,7 +128,9 @@ case "${1:-}" in
     tt="$(api_status)"
     if printf '%s' "$tt" | grep -q '"app":"DOC.LAB"'; then
       pid="$(printf '%s' "$tt" | grep -o '"pid":[0-9]*' | head -1 | cut -d: -f2)"
-      if [ -n "$pid" ] && tr '\0' ' ' 2>/dev/null < "/proc/$pid/cmdline" | grep -q 'server\.mjs' && kill "$pid"; then echo "Đã tắt máy chủ DOC.LAB."
+      if [ -n "$pid" ] && tr '\0' ' ' 2>/dev/null < "/proc/$pid/cmdline" | grep -q 'server\.mjs' && kill "$pid"; then
+        echo "Đã tắt máy chủ DOC.LAB."
+        case "$tt" in *'"kept":true'*) echo "Link mở từ xa ở địa chỉ cố định không vào được cho tới khi máy chủ chạy lại (bật lại: doc-lab xa)." ;; esac
       else echo "Không tìm được tiến trình của máy chủ ở cổng ${PORT}." >&2; exit 1; fi
     else echo "Máy chủ DOC.LAB không chạy."; fi
     exit 0 ;;
@@ -122,32 +139,71 @@ case "${1:-}" in
     printf '%s\n' "$tt"
     case "$tt" in
       *'"remote":{"on":true'*)
-        echo "Mở từ xa: đang bật ở https://$(printf '%s' "$tt" | grep -o '"remote":{"on":true,"host":"[^"]*"' | cut -d'"' -f8)/ (in lại link có khoá: doc-lab xa; tắt: doc-lab xa tat)" ;;
+        codinh=""; case "$tt" in *'"kept":true'*) codinh="địa chỉ cố định; " ;; esac
+        echo "Mở từ xa: đang bật ở https://$(printf '%s' "$tt" | grep -o '"remote":{"on":true,"host":"[^"]*"' | cut -d'"' -f8)/ (${codinh}in lại link có khoá: doc-lab xa; tắt: doc-lab xa tat)" ;;
       *'"remote":'*) echo "Mở từ xa: tắt." ;;
     esac
     exit 0 ;;
+  may-chu)
+    # Cho systemd: máy chủ chạy ngay trong lệnh này, nên systemd thấy được lúc nó chết và bật lại. Đã có máy chủ chạy thì thôi.
+    co_node
+    if is_up; then echo "Máy chủ DOC.LAB đã chạy ở $URL"; exit 0; fi
+    mkdir -p "$DATA" || { echo "Không tạo được thư mục dữ liệu $DATA" >&2; exit 1; }
+    exec "$NODE" "$DIR/app/server.mjs" >>"$LOG" 2>&1 </dev/null ;;
   xa)
     co_node
     case "${2:-}" in
       tat)
-        is_up || { echo "DOC.LAB không chạy, nên mở từ xa cũng không bật."; exit 0; }
+        if ! is_up; then
+          # Máy chủ là nơi ghi lại rằng địa chỉ cố định đã tắt: có địa chỉ được nhớ thì bật máy chủ lên để nó ghi.
+          [ -f "$DATA/xa.json" ] || { echo "DOC.LAB không chạy, nên mở từ xa cũng không bật."; exit 0; }
+          bat_may_chu
+        fi
         kq="$(api_xa DELETE)"; ma=$?
         [ "$ma" -eq 4 ] && ban_cu
         [ "$ma" -eq 0 ] || { echo "Không tắt được mở từ xa: $(loi_cua "$kq")" >&2; exit 1; }
         case "$kq" in
+          *'"keptHost":'*'"wasOn":true'*) echo "Đã tắt mở từ xa: link hết dùng được. Địa chỉ cố định vẫn được nhớ: doc-lab xa bật lại đúng link cũ." ;;
           *'"wasOn":true'*) echo "Đã tắt mở từ xa: link và khoá cũ hết dùng được." ;;
           *) echo "Mở từ xa không bật." ;;
         esac
         exit 0 ;;
+      co-dinh)
+        [ -n "${3:-}" ] || { echo "Thiếu tên công khai của đường hầm, ví dụ: doc-lab xa co-dinh ten-may.ten-mang.ts.net" >&2; exit 2; }
+        bat_may_chu
+        kq="$(api_xa POST co-dinh "$3")"; ma=$?
+        [ "$ma" -eq 4 ] && ban_cu
+        [ "$ma" -eq 0 ] || { echo "Không đặt được địa chỉ cố định: $(loi_cua "$kq")" >&2; exit 1; }
+        case "$kq" in *'"kept":true'*) ;; *) ban_cu ;; esac   # máy chủ bản trước nhận tên nhưng không giữ
+        in_link "$kq"
+        exit 0 ;;
+      khoa-moi)
+        bat_may_chu
+        kq="$(api_xa GET)"; ma=$?
+        [ "$ma" -eq 4 ] && ban_cu
+        [ "$ma" -eq 0 ] || { echo "Không hỏi được trạng thái mở từ xa: $(loi_cua "$kq")" >&2; exit 1; }
+        ten="$(dia_chi_co_dinh "$kq")"
+        [ -n "$ten" ] || { echo "Máy này chưa đặt địa chỉ cố định. Đặt bằng: doc-lab xa co-dinh <tên công khai của đường hầm>" >&2; exit 1; }
+        kq="$(api_xa POST co-dinh "$ten" khoa-moi)" || { echo "Không đổi được khoá: $(loi_cua "$kq")" >&2; exit 1; }
+        in_link "$kq"
+        exit 0 ;;
       "") ;;
       *) echo "Không hiểu tham số: xa $2 (xem doc-lab --help)" >&2; exit 2 ;;
     esac
-    # Đang bật rồi thì chỉ in lại link đang có.
+    # Máy có địa chỉ cố định được nhớ: máy chủ là nơi đọc nó, nên bật máy chủ trước.
+    [ -f "$DATA/xa.json" ] && bat_may_chu
+    # Đang bật rồi thì chỉ in lại link đang có. Đang tắt mà có địa chỉ cố định thì bật lại ở địa chỉ đó, với khoá cũ.
     if is_up; then
       kq="$(api_xa GET)"; ma=$?
       [ "$ma" -eq 4 ] && ban_cu
       [ "$ma" -eq 0 ] || { echo "Không hỏi được trạng thái mở từ xa: $(loi_cua "$kq")" >&2; exit 1; }
       case "$kq" in *'"on":true'*) in_link "$kq"; exit 0 ;; esac
+      ten="$(dia_chi_co_dinh "$kq")"
+      if [ -n "$ten" ]; then
+        kq="$(api_xa POST co-dinh "$ten")" || { echo "Không bật lại được mở từ xa ở địa chỉ cố định $ten: $(loi_cua "$kq")" >&2; exit 1; }
+        in_link "$kq"
+        exit 0
+      fi
     fi
     CF="$(tim_cloudflared)"
     if [ -z "$CF" ]; then
@@ -163,7 +219,7 @@ case "${1:-}" in
       exit 1
     fi
     bat_may_chu
-    kq="$(api_xa POST "$CF")"; ma=$?
+    kq="$(api_xa POST cloudflared "$CF")"; ma=$?
     if [ "$ma" -eq 3 ]; then
       {
         echo "Máy chủ DOC.LAB đang chạy không chịu chạy $CF: nó chỉ chạy lệnh cloudflared nằm ở PATH của nó, ở"
@@ -184,7 +240,8 @@ case "${1:-}" in
     in_link "$kq" moi
     exit 0 ;;
   -h|--help)
-    sed -n '2,18p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    # Lời đầu file, từ dòng 2 tới ngay trước dòng "set -u".
+    sed -n '2,/^set -u$/p' "$0" | sed '$d' | sed 's/^# \{0,1\}//'; exit 0 ;;
   --no-open|"") ;;
   -*) echo "Không hiểu tham số: $1 (xem doc-lab --help)" >&2; exit 2 ;;
 esac

@@ -1,7 +1,8 @@
 // DOC.LAB remote access ("xa"): lets the owner open the running app from a phone or another machine. The app server keeps
 // listening on 127.0.0.1 only; a tunnel (cloudflared) carries requests from a public address to that port, and every such
 // request has to show a key before it is answered. Used by app/server.mjs only.
-//   state: null (off), or { host, key, since }
+//   state: null (off), or { host, key, since, giu }
+//   giu: a kept address (see "the kept address" below): the same link after every restart, and no time limit
 //   env DOCLAB_XA_IDLE_MIN  minutes with no remote request after which remote access turns itself off (120)
 //   env DOCLAB_XA_MAX_H     hours after which it turns itself off whatever happens (12)
 //   env DOCLAB_CLOUDFLARED  a cloudflared this server may run, besides the ones it finds by itself (see lenhCloudflared)
@@ -10,7 +11,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
-import { DocError, PORT } from './store.mjs';
+import { DATA, DocError, PORT } from './store.mjs';
 
 const duong = (v, macDinh) => (v !== undefined && v.trim() !== '' && isFinite(+v) && +v > 0 ? +v : macDinh);   // no way to turn a limit off
 export const IDLE_MIN = duong(process.env.DOCLAB_XA_IDLE_MIN, 120), MAX_H = duong(process.env.DOCLAB_XA_MAX_H, 12);
@@ -59,12 +60,44 @@ export function xet(req, url) {
   return { den: '/' + url.pathname.replace(/^\/+/, '') + (con ? '?' + con : ''), hop: site === 'cross-site', khoa: xa.key };
 }
 
+/* ───────── the kept address ───────── */
+// A tunnel that something else runs all the time (Tailscale Funnel, a named Cloudflare tunnel) has an address that does not
+// change. Asked to keep it ("keep": true), this server makes the link stay the same too: host and key go into a file only
+// this user can read, remote access comes back on when the server starts, and no time limit applies. It is on until it is
+// turned off; turned off, the address and its key stay in the file, so turning it on again gives the link the owner has.
+const TEP = path.join(DATA, 'xa.json');   // { host, key, on }
+const laHost = h => typeof h === 'string' && h.length <= 253 && /^([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/.test(h);
+const khoaMoi = () => crypto.randomBytes(32).toString('base64url');
+function docTep() {
+  let j; try { j = JSON.parse(fs.readFileSync(TEP, 'utf8')); } catch { return null; }   // no file, or not one this server wrote: no kept address
+  return j && laHost(j.host) && typeof j.key === 'string' && /^[A-Za-z0-9_-]{43}$/.test(j.key) ? { host: j.host, key: j.key, on: j.on === true } : null;
+}
+function ghiTep(v) {
+  fs.mkdirSync(DATA, { recursive: true });
+  const tam = `${TEP}.${process.pid}.tmp`;
+  fs.writeFileSync(tam, JSON.stringify(v, null, 1) + '\n', { mode: 0o600 });
+  fs.renameSync(tam, TEP);
+}
+/** When the server starts: a kept address that was on comes back on, with the key it had. */
+export function khoiDong() {
+  const t = docTep();
+  if (xa || !t || !t.on) return false;
+  lanCuoi = Date.now();
+  xa = { host: t.host, key: t.key, since: lanCuoi, giu: true };
+  log(`remote on, kept address: https://${t.host}/ (from ${TEP}); on until it is turned off`);
+  return true;
+}
+
 /* ───────── on and off ───────── */
 const link = () => `https://${xa.host}/?k=${xa.key}`;
-/** For a request made on this machine: the state with the link (the link holds the key). */
-export const xem = () => (xa ? { on: true, host: xa.host, since: new Date(xa.since).toISOString(), url: link(), tunnel: proc ? 'cloudflared' : 'external', idleMin: IDLE_MIN, maxH: MAX_H, closesBy: new Date(xa.since + MAX_MS).toISOString(), remoteWindows: luong.size } : { on: false });
+/** For a request made on this machine: the state with the link (the link holds the key). Off: "keptHost" names the kept address there is. */
+export function xem() {
+  if (!xa) { const t = docTep(); return { on: false, ...(t ? { keptHost: t.host } : {}) }; }
+  const chung = { on: true, host: xa.host, since: new Date(xa.since).toISOString(), url: link(), tunnel: proc ? 'cloudflared' : 'external', kept: !!xa.giu, remoteWindows: luong.size };
+  return xa.giu ? chung : { ...chung, idleMin: IDLE_MIN, maxH: MAX_H, closesBy: new Date(xa.since + MAX_MS).toISOString() };
+}
 /** The state without the key, for /api/status. */
-export const trangThai = () => (xa ? { on: true, host: xa.host, since: new Date(xa.since).toISOString() } : { on: false, host: null, since: null });
+export const trangThai = () => (xa ? { on: true, host: xa.host, since: new Date(xa.since).toISOString(), kept: !!xa.giu } : { on: false, host: null, since: null });
 
 // The path of the command arrives in an HTTP request, and anything on this machine that can reach the port can send one:
 // also a program kept in a sandbox, which must not get to run a file of its choice outside it. So the server runs only
@@ -112,23 +145,43 @@ function moDuongHam(lenh) {
 }
 async function moi(b) {
   if (!b || typeof b !== 'object' || (b.host === undefined) === (b.cloudflared === undefined)) fail('pass "cloudflared" (the path of the cloudflared command: this server starts the tunnel) or "host" (the public name of a tunnel something else runs), not both');
+  if ((b.keep !== undefined && b.keep !== true) || (b.newKey !== undefined && b.newKey !== true) || (b.keep && b.host === undefined) || (b.newKey && !b.keep)) fail('"keep": true goes with "host", for an address that stays the same (the link is kept between runs of this server, and no time limit applies); "newKey": true goes with "keep" and replaces the key');
   let host, p = null;
   if (b.host !== undefined) {
     host = typeof b.host === 'string' ? b.host.trim().toLowerCase() : '';
-    if (host.length > 253 || !/^([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/.test(host)) fail('host: a public host name such as name.example.com, with no scheme, port or path');
-  } else {
+    if (!laHost(host)) fail('host: a public host name such as name.example.com, with no scheme, port or path');
+  }
+  if (b.keep) {
+    const t = docTep(), cu = xa && xa.host === host ? xa.key : t && t.host === host ? t.key : null;
+    const key = cu && !b.newKey ? cu : khoaMoi();   // the same address keeps its key: the link the owner has goes on working
+    ghiTep({ host, key, on: true });
+    if (xa && (proc || xa.host !== host || xa.key !== key)) tat('a kept address takes its place');
+    if (!xa) { lanCuoi = Date.now(); xa = { host, key, since: lanCuoi }; }
+    if (!xa.giu) log(`remote on, kept address: https://${host}/ (the tunnel is run by something else); on until it is turned off`);
+    xa.giu = true;
+    return xem();
+  }
+  if (b.host === undefined) {
     ({ p, host } = await moDuongHam(lenhCloudflared(b.cloudflared)));
     if (proc !== p) fail('cloudflared stopped right after the tunnel came up');
   }
   lanCuoi = Date.now();
-  xa = { host, key: crypto.randomBytes(32).toString('base64url'), since: lanCuoi };
+  xa = { host, key: khoaMoi(), since: lanCuoi };
   log(`remote on: https://${host}/ (${p ? `cloudflared, pid ${p.pid}` : 'the tunnel is run by something else'}); off after ${IDLE_MIN} min with no remote request, and after ${MAX_H} h at most`);
   return xem();
 }
-/** Turns remote access on. Already on: gives the link it has. */
-export function bat(body) { return xa ? Promise.resolve(xem()) : (dangMo ||= moi(body).finally(() => { dangMo = null; })); }
-/** Turns remote access off: the key stops working, streams opened from far away are closed, the tunnel this server started is stopped. */
-export function tat(lyDo) {
+/** Turns remote access on. Already on: gives the link it has, unless asked to keep an address ("keep"), which takes the place of whatever is on. */
+export function bat(body) {
+  const giu = !!body && typeof body === 'object' && body.keep === true;
+  if (dangMo) return giu ? dangMo.then(() => bat(body), () => bat(body)) : dangMo;   // a start that has not finished comes first
+  if (xa && !giu) return Promise.resolve(xem());
+  return (dangMo = moi(body).finally(() => { dangMo = null; }));
+}
+/** Turns remote access off: the key stops working, streams opened from far away are closed, the tunnel this server started is stopped.
+ *  `nho`: asked to turn it off, so a kept address stays off when the server starts again. Without it (the server is stopping,
+ *  a limit ran out) the file is left alone. */
+export function tat(lyDo, nho = false) {
+  if (nho) { const t = docTep(); if (t && t.on) ghiTep({ ...t, on: false }); }
   if (!xa && !proc) return false;
   const p = proc; proc = null; xa = null;
   for (const res of luong) { try { res.end(); } catch { /* already gone */ } } luong.clear();
@@ -139,7 +192,7 @@ export function tat(lyDo) {
 // An event stream left open far away (a tab forgotten on a phone) is not a new request: it does not keep remote access on.
 // A window that is being looked at asks for the list of pages every 10 s when its stream brings nothing, and saves as the owner works.
 setInterval(() => {
-  if (!xa) return;
+  if (!xa || xa.giu) return;   // a kept address has no time limit
   if (Date.now() - xa.since >= MAX_MS) tat(`it had been on for ${MAX_H} h (DOCLAB_XA_MAX_H)`);
   else if (Date.now() - lanCuoi >= IDLE_MS) tat(`no remote request for ${IDLE_MIN} min (DOCLAB_XA_IDLE_MIN)`);
 }, Math.max(250, Math.min(15000, Math.min(IDLE_MS, MAX_MS) / 4))).unref();

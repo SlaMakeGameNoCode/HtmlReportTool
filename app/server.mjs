@@ -99,7 +99,9 @@ const tro = (res, cham) => { setTimeout(() => send(res, 403, ''), cham ? 500 : 0
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 // The link's key was right: the browser keeps it as a cookie and goes on to the same address without the key.
 function vaoBangLink(req, res, r) {
-  log(`remote: the link was opened from ${req.headers['cf-connecting-ip'] || 'an address the tunnel did not name'}`);
+  // Who opened it, as the tunnel names them (Cloudflare in one header, Tailscale Funnel in another). Kept to what an address looks like.
+  const tu = String(req.headers['cf-connecting-ip'] || String(req.headers['x-forwarded-for'] || '').split(',')[0]).replace(/[^0-9a-fA-F.:]/g, '').slice(0, 45);
+  log(`remote: the link was opened from ${tu || 'an address the tunnel did not name'}`);
   const cookie = { 'Set-Cookie': `dl_k=${r.khoa}; Path=/; HttpOnly; Secure; SameSite=Lax` };
   if (!r.hop) return send(res, 302, '', { ...cookie, Location: r.den });
   const den = esc(r.den);
@@ -129,7 +131,7 @@ async function api(req, res, url, xa) {
     // Remote access is turned on, looked at and turned off from this machine only (X.xet refuses these routes from far away).
     case 'POST /api/xa': return xa ? tro(res) : send(res, 200, await X.bat(await json(req)));
     case 'GET /api/xa': return xa ? tro(res) : send(res, 200, X.xem());
-    case 'DELETE /api/xa': return xa ? tro(res) : send(res, 200, { on: false, wasOn: X.tat('asked to (DELETE /api/xa)') });
+    case 'DELETE /api/xa': { if (xa) return tro(res); const wasOn = X.tat('asked to (DELETE /api/xa)', true); return send(res, 200, { ...X.xem(), wasOn }); }
     case 'GET /api/muc-luc': return send(res, 200, await S.mucLuc());
     case 'POST /api/mo': { const b = await json(req), p = duAnCoTrang(b.duAn); await S.rememberProject(p); await dongBoDuAn(); emit('mo', { duAn: p, viec: b.viec ?? null, vong: b.vong ?? null }); return send(res, 200, { ok: true, windows: soApp() }); }
     case 'GET /api/vong': return send(res, 200, await S.readVong(duAnCoTrang(q.duAn), q.viec, q.vong));
@@ -184,4 +186,7 @@ const server = http.createServer(async (req, res) => {
 for (const sig of ['SIGTERM', 'SIGINT', 'SIGHUP']) process.on(sig, () => { log(`${sig}: exiting`); X.tat('the server is stopping'); S.xaTinh().finally(() => process.exit(0)); setTimeout(() => process.exit(0), 3000).unref(); });
 process.on('exit', () => { X.tat('the server is stopping'); });   // whatever the way out, the tunnel this server started does not outlive it
 server.on('error', e => { console.error(e.code === 'EADDRINUSE' ? `Port ${PORT} is in use. Is DOC.LAB already running? Open http://127.0.0.1:${PORT}/ to see.` : e); process.exit(1); });
-server.listen(PORT, '127.0.0.1', () => log(`DOC.LAB ${S.VERSION} at http://127.0.0.1:${PORT}/  data: ${S.DATA}  auto-stop: ${IDLE_MS > 0 ? IDLE_MIN + ' min' : 'off'}`));
+server.listen(PORT, '127.0.0.1', () => {
+  log(`DOC.LAB ${S.VERSION} at http://127.0.0.1:${PORT}/  data: ${S.DATA}  auto-stop: ${IDLE_MS > 0 ? IDLE_MIN + ' min' : 'off'}`);
+  try { X.khoiDong(); } catch (e) { log('the kept address was not turned on:', e.message || e); }   // only once the port is this server's
+});

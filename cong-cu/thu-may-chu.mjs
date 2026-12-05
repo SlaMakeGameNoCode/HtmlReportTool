@@ -3,6 +3,7 @@
 import fs from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
+import { spawn } from 'node:child_process';
 import { GOC, MAU, PNG, api, batMayChu, chay, cho, docJSON, goi, moiTruong, nghi, soThu } from './chung.mjs';
 
 const { kiem, ket } = soThu('máy chủ và công cụ');
@@ -138,7 +139,7 @@ const KHOA = String(x.j.url || '').split('?k=')[1] || 'chua-co-khoa', CK = { Coo
 kiem('bật xa bằng tên miền: trả link https://<tên miền>/?k=<khoá 43 ký tự base64url>', x.ma === 200 && x.j.on === true && /^https:\/\/thu\.trycloudflare\.com\/\?k=[A-Za-z0-9_-]{43}$/.test(x.j.url) && x.j.tunnel === 'external', x);
 kiem('bật khi đang bật: trả lại đúng link đang có', typeof x.j.url === 'string' && (await dieuKhien('POST', { host: 'khac.example.com' })).j.url === x.j.url && (await dieuKhien('GET')).j.url === x.j.url);
 j = await (await api(mt, 'api/status')).json();
-kiem('/api/status tại máy có remote { on, host, since } và không lộ khoá', j.remote?.on === true && j.remote.host === HX && !isNaN(Date.parse(j.remote.since)) && Object.keys(j.remote).join() === 'on,host,since' && !JSON.stringify(j).includes(KHOA), j);
+kiem('/api/status tại máy có remote { on, host, since, kept } và không lộ khoá', j.remote?.on === true && j.remote.host === HX && !isNaN(Date.parse(j.remote.since)) && j.remote.kept === false && Object.keys(j.remote).join() === 'on,host,since,kept' && !JSON.stringify(j).includes(KHOA), j);
 let k1 = await xa('/'), k2 = await xa('/api/muc-luc', DL);
 kiem('từ xa không có khoá: 403 ngay, thân rỗng, không nói lý do', k1.ma === 403 && k2.ma === 403 && k1.than === '' && k2.than === '' && k1.ms < 300, [k1, k2]);
 kiem('mọi trả lời cho yêu cầu từ xa có Referrer-Policy: no-referrer', k1.dau['referrer-policy'] === 'no-referrer' && k2.dau['referrer-policy'] === 'no-referrer');
@@ -251,6 +252,53 @@ await cho(() => mc3.p.exitCode !== null, 6000, 'máy chủ tự thoát sau khi t
 kiem('tắt xa rồi thì máy chủ lại tự thoát khi rảnh', mc3.p.exitCode === 0, mc3.nhatKy().slice(-200));
 await mc3.tat();
 
+/* 4e) Địa chỉ cố định: đường hầm do thứ khác giữ (ví dụ Tailscale Funnel). Link giữ nguyên qua các lần máy chủ chạy lại, không có giờ tự tắt */
+const HG = 'may-thu.mang-thu.ts.net', TS = { 'X-Forwarded-For': '203.0.113.9', 'X-Forwarded-Host': HG, 'X-Forwarded-Proto': 'https' };   // tiêu đề Tailscale gắn vào; không có tiêu đề nào của Cloudflare
+const xaG = (duong, headers = {}) => tho(duong, { Host: HG, ...TS, ...headers });
+const tepGiu = path.join(mt.env.DOCLAB_DATA, 'xa.json'), khoaCua = u => String(u).split('?k=')[1], ckCua = u => ({ Cookie: `dl_k=${khoaCua(u)}`, ...DL });
+mc3 = await batMayChu(mt, { DOCLAB_XA_IDLE_MIN: '0.02', DOCLAB_IDLE_MIN: '0.03' });   // giờ rảnh: 1,2 giây cho mở từ xa, 1,8 giây cho máy chủ
+const saiGiu = [];
+for (const t of [{ host: HG, keep: 'co' }, { host: HG, newKey: true }, { cloudflared: cfGia, keep: true }, { keep: true }]) saiGiu.push((await dieuKhien('POST', t)).ma);
+kiem('giữ địa chỉ: keep không phải true, newKey thiếu keep, keep đi với cloudflared, keep thiếu host đều bị từ chối và không ghi file', saiGiu.every(m => m === 400) && !fs.existsSync(tepGiu) && (await dieuKhien('GET')).j.on === false, saiGiu);
+x = await dieuKhien('POST', { host: HG, keep: true });
+const linkG = x.j.url;
+kiem('giữ địa chỉ: bật, báo kept, câu trả lời không có giờ tự tắt', x.ma === 200 && x.j.on === true && x.j.kept === true && x.j.tunnel === 'external' && String(linkG).startsWith(`https://${HG}/?k=`) && /^[A-Za-z0-9_-]{43}$/.test(khoaCua(linkG)) && !('closesBy' in x.j) && !('idleMin' in x.j), x);
+kiem('giữ địa chỉ: tên và khoá nằm trong xa.json của thư mục dữ liệu, chỉ người dùng này đọc được', docJSON(tepGiu).host === HG && docJSON(tepGiu).key === khoaCua(linkG) && docJSON(tepGiu).on === true && (fs.statSync(tepGiu).mode & 0o777) === 0o600, (fs.statSync(tepGiu).mode & 0o777).toString(8));
+j = await (await api(mt, 'api/status')).json();
+kiem('/api/status tại máy báo kept và không có khoá', j.remote.on === true && j.remote.kept === true && j.remote.host === HG && !JSON.stringify(j).includes(khoaCua(linkG)), j.remote);
+kiem('địa chỉ cố định: yêu cầu đi qua Tailscale có khoá thì vào được, thiếu khoá thì 403', (await xaG('/api/muc-luc', ckCua(linkG))).ma === 200 && (await xaG('/api/muc-luc', DL)).ma === 403 && (await xaG(`/?k=${khoaCua(linkG)}`, DIEU_HUONG)).ma === 302);
+await nghi(3400);
+kiem('địa chỉ cố định không tự tắt vì rảnh, và giữ cho máy chủ không tự thoát', mc3.p.exitCode === null && (await dieuKhien('GET')).j.url === linkG, mc3.nhatKy().slice(-200));
+kiem('đặt lại đúng địa chỉ đó, hoặc xin bật tạm ở tên khác: vẫn link cũ', (await dieuKhien('POST', { host: HG, keep: true })).j.url === linkG && (await dieuKhien('POST', { host: 'khac.example.com' })).j.url === linkG);
+await mc3.tat();
+kiem('máy chủ tắt: file vẫn ghi là đang bật, khoá còn nguyên', docJSON(tepGiu).on === true && docJSON(tepGiu).key === khoaCua(linkG));
+mc3 = await batMayChu(mt, { DOCLAB_CLOUDFLARED: cfGia });
+x = await dieuKhien('GET');
+kiem('máy chủ chạy lại: mở từ xa tự bật ở địa chỉ cố định với đúng link cũ, cookie cũ vào được', x.j.on === true && x.j.kept === true && x.j.url === linkG && (await xaG('/api/muc-luc', ckCua(linkG))).ma === 200 && /remote on, kept address/.test(mc3.nhatKy()), x.j);
+x = await dieuKhien('POST', { host: HG, keep: true, newKey: true });
+const linkG2 = x.j.url;
+kiem('đổi khoá: link mới, cookie và link cũ hết vào được, file ghi khoá mới', x.ma === 200 && x.j.kept === true && !!khoaCua(linkG2) && khoaCua(linkG2) !== khoaCua(linkG) && (await xaG('/api/muc-luc', ckCua(linkG))).ma === 403 && (await xaG(`/?k=${khoaCua(linkG)}`, DIEU_HUONG)).ma === 403 && (await xaG('/api/muc-luc', ckCua(linkG2))).ma === 200 && docJSON(tepGiu).key === khoaCua(linkG2), x.j);
+x = await dieuKhien('DELETE');
+kiem('tắt địa chỉ cố định: báo tắt kèm tên còn nhớ, khoá hết vào được, file ghi là tắt mà vẫn giữ tên và khoá', x.ma === 200 && x.j.on === false && x.j.wasOn === true && x.j.keptHost === HG && (await xaG('/api/muc-luc', ckCua(linkG2))).ma === 403 && docJSON(tepGiu).on === false && docJSON(tepGiu).key === khoaCua(linkG2) && (await dieuKhien('GET')).j.keptHost === HG, x.j);
+await mc3.tat();
+mc3 = await batMayChu(mt, { DOCLAB_CLOUDFLARED: cfGia });
+kiem('đã tắt thì máy chủ chạy lại cũng không tự bật', (await dieuKhien('GET')).j.on === false && (await xaG('/api/muc-luc', ckCua(linkG2))).ma === 403);
+kiem('bật lại địa chỉ cố định: đúng link trước lúc tắt', (await dieuKhien('POST', { host: HG, keep: true })).j.url === linkG2 && docJSON(tepGiu).on === true);
+x = await dieuKhien('POST', { host: 'may-khac.mang-thu.ts.net', keep: true });
+kiem('đặt địa chỉ cố định khác: tên mới, khoá mới, link của địa chỉ cũ hết vào được', x.j.kept === true && x.j.host === 'may-khac.mang-thu.ts.net' && khoaCua(x.j.url) !== khoaCua(linkG2) && (await xaG('/api/muc-luc', ckCua(linkG2))).ma === 403 && docJSON(tepGiu).host === 'may-khac.mang-thu.ts.net', x.j);
+await dieuKhien('DELETE'); fs.rmSync(tepGiu);
+const linkTam = (await dieuKhien('POST', { host: HG })).j.url;
+x = await dieuKhien('POST', { host: HG, keep: true });
+kiem('đang bật tạm ở một tên rồi xin giữ đúng tên đó: khoá đang dùng được giữ nguyên, thành địa chỉ cố định', !!linkTam && x.j.url === linkTam && x.j.kept === true && docJSON(tepGiu).key === khoaCua(linkTam), x.j);
+await dieuKhien('DELETE');
+fs.rmSync(dauCf, { force: true });
+x = await dieuKhien('POST', { cloudflared: cfGia });
+const pidG = pidCf(), xG = await dieuKhien('POST', { host: HG, keep: true });
+kiem('đang bật bằng đường hầm tạm rồi đặt địa chỉ cố định: đường hầm tạm bị tắt, địa chỉ cố định thay vào với khoá đã nhớ và ở lại', x.j.tunnel === 'cloudflared' && pidG > 0 && xG.j.kept === true && xG.j.url === linkTam && await cho(() => !song(pidG), 3000, 'cloudflared giả đã tắt').then(() => true, () => false) && (await nghi(300), (await dieuKhien('GET')).j.url === linkTam), [x.j, xG.j]);
+await dieuKhien('DELETE');
+await mc3.tat();
+fs.rmSync(tepGiu, { force: true });   // các phần sau thử máy không có địa chỉ cố định
+
 /* 5) Máy chủ tự thoát khi rảnh, và không thoát khi còn cửa sổ */
 const mc2 = await batMayChu(mt, { DOCLAB_IDLE_MIN: '0.03' });   // 1,8 giây
 const ac = new AbortController(), luong = fetch(mt.url + 'api/events?vai=app', { signal: ac.signal }).then(x => x.body.getReader().read());
@@ -316,6 +364,47 @@ kiem('doc-lab stop khi đang mở từ xa: máy chủ tắt và cloudflared ch�
 await cho(() => fetch(mt.url + 'api/status', { headers: { 'X-DocLab': '1' } }).then(() => false, () => true), 4000, 'máy chủ đã tắt').catch(() => {});
 r = await chay(lenh, ['status'], envLenh);
 kiem('sau khi tắt: không còn máy chủ ở cổng thử', /không chạy/.test(r.ra), r.ra);
+// Địa chỉ cố định qua lệnh doc-lab: đặt, in lại, tắt, bật lại, đổi khoá. Không lần nào cần cloudflared.
+const daTat = () => cho(() => fetch(mt.url + 'api/status', { headers: { 'X-DocLab': '1' } }).then(() => false, () => true), 4000, 'máy chủ đã tắt').then(() => true, () => false);
+r = await chay(lenh, ['--help'], envLenh);
+kiem('doc-lab --help: có các lệnh về địa chỉ cố định, và in tới hết lời đầu file', /doc-lab xa co-dinh <tên>/.test(r.ra) && /doc-lab xa khoa-moi/.test(r.ra) && /doc-lab may-chu/.test(r.ra) && r.ra.trim().endsWith('~/.t3/tools/cloudflared.'), r.ra.slice(-200));
+r = await chay(lenh, ['xa', 'co-dinh'], envLenh);
+kiem('doc-lab xa co-dinh thiếu tên: mã thoát 2, không bật máy chủ', r.ma === 2 && /Thiếu tên/.test(r.loi) && await daTat(), r.ra + r.loi);
+r = await chay(lenh, ['xa', 'khoa-moi'], envLenh);
+kiem('doc-lab xa khoa-moi khi máy chưa đặt địa chỉ cố định: nói cách đặt', r.ma === 1 && r.ra === '' && /chưa đặt địa chỉ cố định/.test(r.loi) && /doc-lab xa co-dinh/.test(r.loi), r.ra + r.loi);
+r = await chay(lenh, ['xa', 'co-dinh', 'Ten_Sai'], envLenh);
+kiem('doc-lab xa co-dinh với tên không phải tên máy chủ: báo lỗi, không đặt gì', r.ma === 1 && r.ra === '' && /Không đặt được địa chỉ cố định/.test(r.loi) && !fs.existsSync(tepGiu), r.ra + r.loi);
+r = await chay(lenh, ['xa', 'co-dinh', HG], envLenh);
+const dongG = r.ra.split('\n');
+kiem('doc-lab xa co-dinh <tên>: in đúng hai dòng: link có khoá, rồi dòng nói đây là địa chỉ cố định', r.ma === 0 && dongG.length === 3 && dongG[2] === '' && dongG[0].startsWith(`https://${HG}/?k=`) && dongG[1] === 'Địa chỉ cố định: link giữ nguyên qua các lần khởi động lại và không tự tắt. Tắt: doc-lab xa tat. Đổi khoá, link cũ hết dùng được: doc-lab xa khoa-moi' && r.loi === '', r.ra + r.loi);
+r = await chay(lenh, ['status'], envLenh);
+kiem('doc-lab status với địa chỉ cố định: nói là địa chỉ cố định, không in khoá', r.ra.includes(`Mở từ xa: đang bật ở https://${HG}/ (địa chỉ cố định; `) && !r.ra.includes(khoaCua(dongG[0])), r.ra);
+r = await chay(lenh, ['stop'], envLenh);
+kiem('doc-lab stop khi địa chỉ cố định đang bật: nhắc là link không vào được tới khi máy chủ chạy lại', /Đã tắt/.test(r.ra) && /địa chỉ cố định không vào được/.test(r.ra) && await daTat(), r.ra + r.loi);
+r = await chay(lenh, ['xa'], envKhongCo);
+kiem('doc-lab xa khi máy chủ không chạy mà máy có địa chỉ cố định: bật máy chủ, in lại đúng link cũ', r.ma === 0 && r.ra === `${dongG[0]}\n${dongG[1]}\n` && r.loi === '', r.ra + r.loi);
+r = await chay(lenh, ['xa', 'tat'], envLenh);
+kiem('doc-lab xa tat với địa chỉ cố định: tắt, và nói là địa chỉ vẫn được nhớ', r.ma === 0 && /Địa chỉ cố định vẫn được nhớ/.test(r.ra) && (await (await api(mt, 'api/status')).json()).remote.on === false, r.ra + r.loi);
+r = await chay(lenh, ['xa'], envKhongCo);
+kiem('doc-lab xa sau khi tắt: bật lại ở địa chỉ cố định với đúng link cũ', r.ma === 0 && r.ra === `${dongG[0]}\n${dongG[1]}\n` && r.loi === '', r.ra + r.loi);
+r = await chay(lenh, ['xa', 'khoa-moi'], envLenh);
+const dongG2 = r.ra.split('\n');
+kiem('doc-lab xa khoa-moi: link mới ở cùng địa chỉ, khoá khác', r.ma === 0 && dongG2[0].startsWith(`https://${HG}/?k=`) && dongG2[0] !== dongG[0] && dongG2[1] === dongG[1] && docJSON(tepGiu).key === khoaCua(dongG2[0]), r.ra + r.loi);
+r = await chay(lenh, ['may-chu'], envLenh);
+kiem('doc-lab may-chu khi máy chủ đã chạy: nói là đã chạy, thoát với mã 0', r.ma === 0 && /đã chạy/.test(r.ra), r.ra + r.loi);
+await chay(lenh, ['stop'], envLenh); await daTat();
+r = await chay(lenh, ['xa', 'tat'], envLenh);
+kiem('doc-lab xa tat khi máy chủ không chạy mà địa chỉ cố định còn ghi là bật: bật máy chủ để ghi lại là đã tắt', r.ma === 0 && /Địa chỉ cố định vẫn được nhớ/.test(r.ra) && docJSON(tepGiu).on === false, r.ra + r.loi);
+await chay(lenh, ['stop'], envLenh); await daTat();
+// doc-lab may-chu: máy chủ chạy ngay trong lệnh đó, là cách systemd giữ nó chạy.
+const pMC = spawn(lenh, ['may-chu'], { env: envLenh, stdio: 'ignore' }), maMC = new Promise(xong => pMC.on('close', (ma, th) => xong(ma ?? th)));
+await cho(() => fetch(mt.url + 'api/status', { headers: { 'X-DocLab': '1' } }).then(y => y.ok, () => false), 8000, 'máy chủ chạy trong lệnh may-chu').catch(() => {});
+j = await api(mt, 'api/status').then(y => y.json(), () => ({}));
+kiem('doc-lab may-chu: máy chủ chạy ngay trong lệnh đó (cùng số tiến trình), địa chỉ cố định đã tắt thì không tự bật', j.pid === pMC.pid && j.remote?.on === false, [j.pid, pMC.pid, j.remote]);
+pMC.kill();
+kiem('doc-lab may-chu nhận SIGTERM: thoát với mã 0', await maMC === 0);
+await daTat();
+fs.rmSync(tepGiu, { force: true });
 // Máy chủ đang chạy là bản cũ, chưa có /api/xa (tình trạng ngay sau khi cài lệnh mới mà chưa khởi động lại máy chủ): một máy chủ giả đóng vai nó.
 const mayCu = http.createServer((req, res) => { const st = req.url === '/api/status'; res.writeHead(st ? 200 : 404, { 'Content-Type': 'application/json' }); res.end(JSON.stringify(st ? { app: 'DOC.LAB', version: '0.1.0', pid: 1, windows: 1, pages: 0 } : { error: `no route ${req.method} ${req.url}` })); });
 await new Promise(x => mayCu.listen(mt.cong, '127.0.0.1', x));
