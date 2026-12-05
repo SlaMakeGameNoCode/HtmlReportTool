@@ -1,5 +1,7 @@
 // DOC.LAB, cửa sổ app: cột danh mục (dự án, việc, vòng) và một hoặc hai ô trang. Mỗi ô là một khung chạy ui/trang.html
 // (hoặc một trang HTML lưu sẵn). Một trang cũng mở được ở cửa sổ riêng; đóng cửa sổ đó thì nó trở lại bình thường trong danh mục.
+// Màn hẹp (điện thoại, dưới 720 px): danh mục và trang là hai màn riêng, chỉ một ô trang, không chia đôi, không kéo thả,
+// không cửa sổ riêng. Phần bày biện nằm ở cuối style.css; ở đây chỉ có việc chuyển qua lại giữa hai màn.
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const api = duong => fetch(duong, { headers: { 'X-DocLab': '1' } }).then(async r => { const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(j.error || `máy chủ trả mã ${r.status}`); return j; });
@@ -8,17 +10,23 @@ const NHO = 'doclab:cua-so';
 const boDau = s => String(s).normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/đ/g, 'd').replace(/Đ/g, 'D').toLowerCase();
 const luc = ms => { if (!ms) return ''; const d = new Date(ms), z = n => String(n).padStart(2, '0'); return `${z(d.getDate())}/${z(d.getMonth() + 1)} ${z(d.getHours())}:${z(d.getMinutes())}`; };
 const khoaCua = (duAn, viec, so) => JSON.stringify([duAn, viec, so]);
+const HEP = window.matchMedia('(max-width: 719.98px)');
+const XA = !/^(127\.0\.0\.1|localhost)$/.test(location.hostname);   // app đang được mở từ xa, qua đường hầm
 
 let ML = { duAn: [] }, DS = [];              // mục lục do máy chủ đọc từ các thư mục dự án; DS = mọi vòng của mọi việc
 let xem = 'du-an', tim = '', loc = '', chia = false, hoat = 0;
 const O = [{ khoa: null }, { khoa: null }];  // hai ô trang
 const rieng = new Map();                     // khoá trang → { w: cửa sổ do app này mở (nếu có), luc: lần cuối trang báo tên trên kênh }
 const gap = new Set();                       // các nhóm đang gập lại trong danh mục
+let manTrang = false;                        // màn hẹp: đang ở màn trang (true) hay màn danh mục (false)
 const kenh = new BroadcastChannel('doclab'); // kênh chung của mọi cửa sổ DOC.LAB trong trình duyệt này
 
 function nho() { try { localStorage.setItem(NHO, JSON.stringify({ xem, chia, o: O.map(x => x.khoa), anCot: $('app').classList.contains('an-cot'), gap: [...gap] })); } catch { /* không nhớ được thì thôi */ } }
-let henBao = null;
-function bao(chu) { viecCho = null; $('bao').textContent = chu; clearTimeout(henBao); henBao = setTimeout(() => { $('bao').textContent = ''; }, 6000); }
+let henBao = null, mat = false;   // mat: máy chủ không trả lời lần hỏi mục lục gần nhất
+const LOI_MAT = () => (XA ? 'Mất nối với DOC.LAB. Link mở từ xa có thể đã tắt hoặc hết hạn: nhờ AI bật lại và gửi link mới.' : 'Mất nối với máy chủ DOC.LAB. Mở lại app từ menu để nối lại; chữ đã gõ không mất.');
+// Lời báo nằm ở thanh trên vùng trang; ở màn hẹp nó hiện cả ở màn danh mục (#bao-cot), vì lúc đó vùng trang đang cất đi.
+function datBao(chu) { $('bao').textContent = chu; $('bao-cot').textContent = chu; $('bao-cot').hidden = !chu; }
+function bao(chu) { viecCho = null; datBao(chu); clearTimeout(henBao); henBao = setTimeout(() => datBao(mat ? LOI_MAT() : ''), 6000); }
 let viecCho = null;   // việc sẽ làm khi người dùng bấm nút trong lời báo
 function baoNut(chu, nhan, viec) { clearTimeout(henBao); viecCho = viec; $('bao').innerHTML = `${esc(chu)} <button class="nut nho" id="bao-nut">${esc(nhan)}</button>`; }
 function lapDS() {
@@ -35,7 +43,7 @@ function nutVong(x, phang) {
   const dem = x.v.loai === 'trang' ? `${x.v.daChon}/${x.v.soCau} câu đã chọn · ${x.v.soGhi} ghi chú` : 'chỉ để đọc';
   // Tên vòng đã mở đầu bằng "Vòng 3" thì dòng phụ không nhắc lại số vòng.
   const phu = phang ? `${x.tenDuAn} · ${x.v.ten}` : (new RegExp(`^vòng\\s*${x.v.so}(\\D|$)`, 'i').test(x.v.ten) ? '' : `Vòng ${x.v.so} · `) + dem;
-  return `<button class="vong${dangMo ? ' dang-mo' : ''}" draggable="true" data-mo="${esc(x.khoa)}" title="${esc(x.tenViec + ' · ' + x.v.ten)}">` +
+  return `<button class="vong${dangMo ? ' dang-mo' : ''}" draggable="${!HEP.matches}" data-mo="${esc(x.khoa)}" title="${esc(x.tenViec + ' · ' + x.v.ten)}">` +
     `<span class="v-ten">${esc(phang ? x.tenViec : x.v.ten)}</span>` +
     `<span class="the ${oRieng ? 'rieng' : x.v.tinhTrang}">${oRieng ? 'Cửa sổ riêng' : TEN_TT[x.v.tinhTrang]}</span>` +
     `<span class="v-phu">${esc(phu)}</span><span class="v-luc">${luc(x.v.sua)}</span></button>`;
@@ -71,11 +79,26 @@ function veMucLuc() {
   $('muc-luc').innerHTML = h;
   document.querySelectorAll('.doi-xem button').forEach(b => b.setAttribute('aria-selected', String(b.dataset.xem === xem)));
 }
+// Máy chủ không trả lời lần hỏi mục lục gần nhất: báo rõ và giữ lời báo tới khi nó trả lời lại.
+function baoMat(co) {
+  if (!co && !mat) return;
+  mat = co; clearTimeout(henBao); viecCho = null; datBao(co ? LOI_MAT() : '');
+}
+const soVong = m => new Map(m.duAn.flatMap(d => d.viec.map(v => [JSON.stringify([d.duong, v.id]), v.vong.length])));
 // Đọc lại mục lục. Có tin báo đổi trong lúc đang đọc thì đọc thêm một lần nữa khi xong, để không bỏ sót thay đổi cuối.
-let dangNap = null, canNap = false;
+// Mục lục không đổi thì không vẽ lại gì: vẽ lại là thay mọi dòng của danh mục, và một lần bấm rơi đúng lúc đó sẽ hụt.
+let dangNap = null, canNap = false, chuML = '';
 function napMucLuc() {
   if (dangNap) { canNap = true; return dangNap; }
-  dangNap = api('/api/muc-luc').then(m => { ML = m; lapDS(); veMucLuc(); veO(0); veO(1); }).catch(() => {}).finally(() => { dangNap = null; if (canNap) { canNap = false; napMucLuc(); } });
+  dangNap = api('/api/muc-luc').then(m => {
+    baoMat(false);
+    const chu = JSON.stringify(m);
+    if (chu === chuML) return;
+    chuML = chu;
+    const cu = soVong(ML); ML = m; lapDS(); veMucLuc(); veO(0); veO(1);
+    // Luồng sự kiện không chạy thì các trang không được báo khi việc của chúng có vòng mới: báo thay, để trang vòng cũ tự đóng lại.
+    if (!luongSong()) for (const [k, n] of soVong(m)) if (cu.has(k) && cu.get(k) !== n) { const [duAn, viec] = JSON.parse(k); kenh.postMessage({ ten: 'doi', data: { duAn, tep: `${viec}/viec.json` } }); }
+  }, () => baoMat(true)).catch(() => {}).finally(() => { dangNap = null; if (canNap) { canNap = false; napMucLuc(); } });
   return dangNap;
 }
 
@@ -90,8 +113,8 @@ function veO(i) {
   const tenO = el.querySelector('.o-ten');
   tenO.textContent = x ? `${x.tenViec} · ${x.v.ten}${x.v.loai === 'trang' ? '' : ' (trang lưu, chỉ để đọc)'}` : 'Chưa mở trang nào';
   tenO.title = x ? tenO.textContent : '';
-  el.querySelectorAll('button').forEach(b => { b.hidden = !x; });
-  el.querySelector('.o-dau').draggable = !!x;
+  el.querySelectorAll('[data-rieng], [data-dong]').forEach(b => { b.hidden = !x; });
+  el.querySelector('.o-dau').draggable = !!x && !HEP.matches;
   const src = x ? duongTrang(x) : '', cu = than.querySelector('iframe');
   if (!x) than.innerHTML = `<p class="trong">${chia ? 'Bấm một trang trong danh mục để mở ở ô này.' : 'Bấm một trang trong danh mục để đọc.'}</p>`;
   else if (!cu || cu.dataset.src !== src) {
@@ -100,6 +123,17 @@ function veO(i) {
   }
 }
 function datHoat(i) { hoat = chia ? i : 0; document.querySelectorAll('.o-trang').forEach((el, j) => el.classList.toggle('hoat', j === hoat)); }
+// Màn hẹp: chuyển giữa màn danh mục và màn trang. Sang màn trang thì thêm một bước vào lịch sử của trình duyệt, để nút lùi
+// của điện thoại đưa về danh mục thay vì rời app.
+function datMan(trang) { manTrang = !!trang; $('app').classList.toggle('hep-trang', manTrang); }
+function vaoTrang() {
+  if (!HEP.matches) return;
+  if (!(history.state && history.state.man === 'trang')) history.pushState({ man: 'trang' }, '');
+  datMan(true);
+}
+function veDanhMuc() { if (history.state && history.state.man === 'trang') history.back(); else datMan(false); }
+window.addEventListener('popstate', e => datMan(!!(e.state && e.state.man === 'trang' && O[hoat].khoa)));
+HEP.addEventListener('change', () => { veMucLuc(); veO(0); veO(1); });
 function mo(khoa, i = hoat) {
   const r = rieng.get(khoa);
   if (r && conRieng(r)) {   // trang đang ở cửa sổ riêng: đưa cửa sổ đó lên, không mở bản thứ hai
@@ -107,8 +141,8 @@ function mo(khoa, i = hoat) {
     bao('Trang này đang mở ở một cửa sổ riêng.'); return;
   }
   const khac = O.findIndex((o, j) => o.khoa === khoa && j !== i && (j === 0 || chia));
-  if (khac >= 0) { datHoat(khac); return; }   // trang đã mở ở ô kia: chuyển sang ô đó, không mở hai lần
-  O[i].khoa = khoa; datHoat(i); veO(i); veMucLuc(); nho();
+  if (khac >= 0) { datHoat(khac); vaoTrang(); return; }   // trang đã mở ở ô kia: chuyển sang ô đó, không mở hai lần
+  O[i].khoa = khoa; datHoat(i); veO(i); veMucLuc(); nho(); vaoTrang();
 }
 function dong(i) { O[i].khoa = null; veO(i); veMucLuc(); nho(); }
 // Bật chia đôi: ô mới (bên phải) thành ô đang dùng, trang bấm tiếp theo mở ở đó. Tắt: giữ lại trang của ô đang dùng.
@@ -166,6 +200,7 @@ function nguonKeo(e) {
 document.addEventListener('dragstart', e => {
   const khoa = nguonKeo(e);
   if (!khoa || !tim1(khoa)) return;
+  if (HEP.matches) { e.preventDefault(); return; }   // màn hẹp không kéo thả
   keo = { khoa, ngoai: false };
   e.dataTransfer.effectAllowed = 'move';
   e.dataTransfer.setData('application/x-doclab', khoa);   // kiểu riêng: thả nhầm vào app khác thì app đó không nhận gì
@@ -208,6 +243,7 @@ document.addEventListener('click', e => {
   if (d.mo) mo(d.mo);
   else if (b.id === 'bao-nut') { const viec = viecCho; viecCho = null; $('bao').textContent = ''; if (viec) viec(); }
   else if (d.xem) { xem = d.xem; veMucLuc(); nho(); }
+  else if (b.classList.contains('ve-ml')) veDanhMuc();
   else if (d.rieng) tach(+d.rieng);
   else if (d.dong) dong(+d.dong);
   else if (b.id === 'chia') datChia(!chia);
@@ -227,13 +263,21 @@ kenh.onmessage = e => {
   else if (d.dong) { const r = rieng.get(d.dong); if (r && !(r.w && !r.w.closed)) { rieng.delete(d.dong); veMucLuc(); } }
 };
 // Cửa sổ app là nơi duy nhất nối tới luồng sự kiện của máy chủ; nó phát lại cho các trang qua kênh chung.
-let henNap = null;
+// Luồng có thể không dùng được: không nối được, bị đứt, hoặc nối được mà không đưa gì tới (đường hầm miễn phí của Cloudflare giữ
+// cả luồng lại). Máy chủ gửi một nhịp mỗi 20 giây; quá 45 giây không nghe thấy gì thì coi như luồng chết, và app tự hỏi lại
+// mục lục 10 giây một lần cho tới khi luồng sống lại. Lưu câu trả lời không đi qua luồng này nên vẫn chạy.
+let henNap = null, ngheLuc = 0;
+function luongSong() { return Date.now() - ngheLuc < 45000; }
+const nghe = () => { ngheLuc = Date.now(); };
 const es = new EventSource('/api/events?vai=app');
-es.addEventListener('doi', ev => { kenh.postMessage({ ten: 'doi', data: JSON.parse(ev.data) }); clearTimeout(henNap); henNap = setTimeout(napMucLuc, 250); });
-// Mất nối (máy chủ bị tắt): báo rõ và giữ lời báo tới khi nối lại; trình duyệt tự thử nối lại.
-es.onerror = () => { clearTimeout(henBao); $('bao').textContent = 'Mất nối với máy chủ DOC.LAB. Mở lại app từ menu để nối lại; chữ đã gõ không mất.'; };
-es.onopen = () => { if ($('bao').textContent.startsWith('Mất nối')) { $('bao').textContent = ''; napMucLuc(); } };
-es.addEventListener('mo', ev => { const d = JSON.parse(ev.data); napMucLuc().then(() => moTheo(d)); });
+es.addEventListener('hello', () => { nghe(); if (mat) napMucLuc(); });
+es.addEventListener('nhip', nghe);
+es.addEventListener('doi', ev => { nghe(); kenh.postMessage({ ten: 'doi', data: JSON.parse(ev.data) }); clearTimeout(henNap); henNap = setTimeout(napMucLuc, 250); });
+es.addEventListener('mo', ev => { nghe(); const d = JSON.parse(ev.data); napMucLuc().then(() => moTheo(d)); });
+// Luồng vừa đứt: hỏi mục lục ngay một lần. Máy chủ còn trả lời thì chỉ luồng hỏng; không thì báo mất nối (baoMat). Trình duyệt tự thử nối lại luồng.
+es.onerror = () => { const vuaDut = luongSong(); ngheLuc = 0; if (vuaDut) napMucLuc(); };
+setInterval(() => { if (!luongSong() && !document.hidden) napMucLuc(); }, 10000);
+document.addEventListener('visibilitychange', () => { if (!document.hidden && !luongSong()) napMucLuc(); });
 
 /* ───────── khởi động ───────── */
 (async () => {
@@ -248,5 +292,7 @@ es.addEventListener('mo', ev => { const d = JSON.parse(ev.data); napMucLuc().the
   if (cu.chia && co(cu.o?.[1]) && cu.o[1] !== O[0].khoa) O[1].khoa = cu.o[1];
   datChia(!!(cu.chia && O[1].khoa));
   if (q.get('duAn')) moTheo({ duAn: q.get('duAn'), viec: q.get('viec'), vong: q.get('vong') });
-  else if (!O[0].khoa) { const cho = DS.filter(x => x.v.tinhTrang === 'cho-ban').sort((a, b) => b.v.sua - a.v.sua)[0]; if (cho) mo(cho.khoa, 0); }
+  // Màn hẹp mở ra ở danh mục (trang đang chờ nằm trên cùng), không tự mở trang nào.
+  else if (!O[0].khoa && !HEP.matches) { const cho = DS.filter(x => x.v.tinhTrang === 'cho-ban').sort((a, b) => b.v.sua - a.v.sua)[0]; if (cho) mo(cho.khoa, 0); }
+  datMan(manTrang || !!(history.state && history.state.man === 'trang' && O[hoat].khoa));   // nạp lại khi đang ở màn trang: ở lại màn trang
 })();

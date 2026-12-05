@@ -173,3 +173,17 @@ figure{margin:0}
 /* Trang nằm trong một ô của cửa sổ app: tên trang đã ghi ở đầu ô, không nhắc lại */
 html.trong-khung #ten-trang{display:none}
 html.trong-khung .tt{flex:1 1 260px}
+
+/* Màn hẹp (điện thoại): trang.js đặt lớp man-hep lên <html> khi cả màn rộng dưới 720 px. Đầu trang không dính: các tab xếp thành
+   nhiều hàng, dính thì che mất nửa màn; cuối mỗi phần có nút sang phần sau. Nút và ô gõ đủ lớn cho ngón tay. Thanh Hỏi / Góp ý
+   nằm sát đáy màn hình. Ghi chú nằm ngay dưới đoạn của nó: đó là kiểu sẵn có của tờ hẹp (phần "Tờ hẹp, một cột" ở trên). */
+html.man-hep body{padding:0 8px 32px}
+html.man-hep .dau{position:static;box-shadow:none;padding:10px 12px}
+html.man-hep .nut,html.man-hep .tab{min-height:46px}
+html.man-hep .tab{padding:6px 12px 6px 9px;font-size:.95em}
+html.man-hep .nut-chu{min-height:44px;padding:8px 10px}
+html.man-hep .pa .nut{justify-self:stretch;width:100%;min-height:50px}
+html.man-hep .chung .nut,html.man-hep .cuoi-to .nut{flex:1 1 auto}
+html.man-hep .nhap .hang .nho,html.man-hep .chi-rong,html:not(.man-hep) .chi-hep{display:none}
+html.man-hep #noi{position:fixed;left:8px;right:8px;top:auto;bottom:calc(8px + env(safe-area-inset-bottom,0px));padding:6px;gap:6px}
+html.man-hep #noi button{flex:1 1 0;min-height:50px;white-space:normal}

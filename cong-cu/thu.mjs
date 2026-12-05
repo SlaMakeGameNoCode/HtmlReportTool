@@ -1,10 +1,10 @@
-// Chạy mọi phép thử của DOC.LAB, lần lượt từng bộ. Mọi bộ chạy trên dự án giả ở ~/DataRam/doc-lab-thu, cổng 8163 tới 8167.
+// Chạy mọi phép thử của DOC.LAB, lần lượt từng bộ. Mọi bộ chạy trên dự án giả ở ~/DataRam/doc-lab-thu, cổng 8163 tới 8168.
 //   node cong-cu/thu.mjs            mã thoát 0 khi mọi bộ đạt
 import { spawnSync } from 'node:child_process';
 import path from 'node:path';
 import { GOC } from './chung.mjs';
 
-const BO = ['thu-kho.mjs', 'thu-may-chu.mjs', 'thu-trang.mjs', 'thu-cua-so.mjs', 'thu-keo-tha.mjs'];
+const BO = ['thu-kho.mjs', 'thu-may-chu.mjs', 'thu-trang.mjs', 'thu-cua-so.mjs', 'thu-keo-tha.mjs', 'thu-man-hep.mjs'];
 let hong = 0;
 for (const b of BO) {
   const r = spawnSync(process.execPath, [path.join(GOC, 'cong-cu', b)], { stdio: 'inherit', timeout: 240000 });

@@ -1,4 +1,5 @@
-// Chụp ảnh cửa sổ app và trang làm việc trên một dự án giả, để người làm app nhìn lại giao diện sau khi sửa.
+// Chụp ảnh cửa sổ app và trang làm việc trên một dự án giả, để người làm app nhìn lại giao diện sau khi sửa: màn rộng, rồi màn
+// điện thoại 390 px (ba ảnh cuối).
 //   node cong-cu/chup.mjs            ảnh nằm ở ~/DataRam/doc-lab-thu/chup/anh/
 import fs from 'node:fs';
 import path from 'node:path';
@@ -38,4 +39,14 @@ try {
   const p = await cr.moTrang(`${mt.url}trang.html?${q}`, 1500, 1100); await p.co("document.querySelectorAll('.to').length === 4");
   await chup(p, '5-trang-rieng');
   await p.rong(620, 1100); await chup(p, '6-trang-hep');
+  // Điện thoại 390 px: màn danh mục, một trang có câu hỏi, và một ghi chú nằm ngay dưới đoạn của nó.
+  await p.dongLai(); await t.dongLai();   // trang còn mở ở cửa sổ riêng thì app không mở nó lần thứ hai
+  const dt = await cr.moTrang(mt.url, 390, 844, true), FR = '.o-trang.hoat iframe';
+  await dt.co("document.querySelectorAll('.vong').length >= 4");
+  await dt.bam('[data-xem="du-an"]');   // cửa sổ rộng ở trên đã để lại cách xem "Mới nhất"
+  await chup(dt, '8-dien-thoai-danh-muc');
+  await dt.co(`(${nut(2)}).querySelector('.the').textContent !== 'Cửa sổ riêng'`);
+  await dt.js(`(${nut(2)}).id = 'dong-vong-2'`); await dt.bam('#dong-vong-2'); await dt.co("document.getElementById('app').classList.contains('hep-trang')"); await dt.co("document.querySelectorAll('.to').length === 4", FR);
+  await dt.bam('[data-tab="1"]', FR); await chup(dt, '9-dien-thoai-cau-hoi');
+  await dt.js("document.querySelector('[data-cho=\"mau-nen/pa1/hq\"] .ghi').scrollIntoView({ block: 'center' })", FR); await chup(dt, '10-dien-thoai-ghi-chu');
 } finally { await cr.dong(); await mc.tat(); }

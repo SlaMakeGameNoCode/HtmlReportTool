@@ -3,12 +3,19 @@
 #   doc-lab                 bật máy chủ nếu chưa chạy và mở cửa sổ app (Chrome --app)
 #   doc-lab <thư mục>       như trên, và mở luôn trang mới nhất của dự án ở thư mục đó
 #   doc-lab --no-open       chỉ bật máy chủ
-#   doc-lab status          xem trạng thái
-#   doc-lab stop            tắt máy chủ
+#   doc-lab status          xem trạng thái, kể cả đang mở từ xa hay không
+#   doc-lab stop            tắt máy chủ (đang mở từ xa thì đường hầm tắt theo)
+#   doc-lab xa              mở từ xa: bật máy chủ nếu chưa chạy (không mở cửa sổ), bật một đường hầm Cloudflare tới nó
+#                           và in ra link có khoá, để đọc và trả lời trên điện thoại hoặc máy khác. Đang bật thì in lại
+#                           link đang có. Cần lệnh cloudflared; không cần tài khoản Cloudflare.
+#   doc-lab xa tat          tắt mở từ xa: link và khoá hết dùng được
 #   doc-lab mcp             chạy máy chủ MCP qua stdio (dòng lệnh để đăng ký với Claude Code, Codex...)
 #   doc-lab goi <tool> ...  gọi một công cụ từ dòng lệnh, cho AI không dùng MCP (doc-lab goi: xem danh sách)
 # Máy chủ tự thoát sau DOCLAB_IDLE_MIN phút (mặc định 20, 0 = không tự thoát) không còn cửa sổ nào mở và
 # không có yêu cầu nào. AI ghi trang qua công cụ thì không cần máy chủ này: nó chỉ để hiển thị và lưu câu trả lời.
+# Mở từ xa tự tắt sau DOCLAB_XA_IDLE_MIN phút (mặc định 120) không có yêu cầu từ xa nào, và sau tối đa
+# DOCLAB_XA_MAX_H giờ (mặc định 12); trong lúc nó đang bật thì máy chủ không tự thoát. Lệnh cloudflared được tìm ở
+# biến DOCLAB_CLOUDFLARED, rồi PATH, rồi bản mới nhất trong ~/.t3/tools/cloudflared.
 set -u
 
 # Ba dòng dưới là thiết lập của máy: nơi đặt app, thư mục chứa các dự án, và Node dùng khi PATH không có node
@@ -42,6 +49,57 @@ api_status() {
   fi
 }
 is_up() { api_status | grep -q '"app":"DOC.LAB"'; }
+# Bật máy chủ nếu chưa chạy. Không mở cửa sổ nào.
+bat_may_chu() {
+  [ -f "$DIR/app/server.mjs" ] || { echo "Không thấy $DIR/app/server.mjs" >&2; exit 1; }
+  mkdir -p "$DATA" || { echo "Không tạo được thư mục dữ liệu $DATA" >&2; exit 1; }
+  if ! is_up; then
+    # Máy chủ chạy trong scope riêng của systemd khi máy có: phiên AI gọi lệnh này mà bị dừng thì máy chủ vẫn sống
+    # cho cửa sổ đang mở. Nó vẫn tự thoát khi rảnh (DOCLAB_IDLE_MIN). Máy không tạo được scope thì chạy tách bằng setsid.
+    if systemd-run --user --scope --quiet true 2>/dev/null; then
+      setsid -f systemd-run --user --scope --quiet --collect --description="DOC.LAB: máy chủ" \
+        "$NODE" "$DIR/app/server.mjs" >>"$LOG" 2>&1 </dev/null
+    else
+      setsid -f "$NODE" "$DIR/app/server.mjs" >>"$LOG" 2>&1 </dev/null
+    fi
+    for _ in $(seq 1 40); do is_up && break; sleep 0.2; done
+  fi
+  is_up || { echo "Không bật được DOC.LAB ở $URL (xem $LOG)." >&2; exit 1; }
+}
+# Gọi /api/xa của máy chủ: api_xa GET | DELETE | POST <đường dẫn cloudflared>. In ra thân JSON của câu trả lời.
+# Mã thoát: 0 = xong, 3 = máy chủ không chịu chạy lệnh cloudflared đó, 4 = máy chủ là bản cũ chưa có /api/xa,
+# 1 = lỗi khác (lý do nằm trong "error").
+api_xa() {
+  "$NODE" -e 'const [url, method, cf] = process.argv.slice(1);
+fetch(url + "api/xa", { method, headers: { "X-DocLab": "1", ...(cf ? { "Content-Type": "application/json" } : {}) }, body: cf ? JSON.stringify({ cloudflared: cf }) : undefined, signal: AbortSignal.timeout(70000) })
+  .then(async (r) => { process.stdout.write(await r.text()); process.exitCode = r.ok ? 0 : r.status === 403 ? 3 : r.status === 404 ? 4 : 1; }, (e) => { process.stdout.write(JSON.stringify({ error: String(e) })); process.exitCode = 1; });' "$URL" "$@"
+}
+# Từ câu trả lời của /api/xa: in đúng hai dòng, dòng một là link có khoá, dòng hai nói link tự tắt khi nào.
+# in_link <json> moi: đường hầm vừa mở, dòng hai dặn thêm là link chưa chắc vào được ngay.
+# Câu trả lời có khoá nên đi qua đầu vào chuẩn, không qua tham số dòng lệnh (tham số hiện trong danh sách tiến trình).
+in_link() {
+  printf '%s' "$1" | "$NODE" -e 'const x = JSON.parse(require("fs").readFileSync(0, "utf8")), d = new Date(x.closesBy), z = (n) => String(n).padStart(2, "0");
+console.log(x.url);
+console.log(`Link tự tắt sau ${x.idleMin} phút không có yêu cầu từ xa nào, và muộn nhất lúc ${z(d.getHours())}:${z(d.getMinutes())} ngày ${z(d.getDate())}/${z(d.getMonth() + 1)}. Tắt ngay: doc-lab xa tat${process.argv[1] ? ". Đường hầm vừa mở: link có thể cần tới một phút mới vào được" : ""}`);' "${2:-}"
+}
+# Máy chủ đang chạy được bật từ trước khi app có mở từ xa (ví dụ vừa cập nhật app mà chưa khởi động lại nó).
+ban_cu() {
+  echo "Máy chủ DOC.LAB đang chạy ở $URL là bản cũ, chưa có mở từ xa. Tắt nó (doc-lab stop) rồi chạy lại lệnh này:" >&2
+  echo "máy chủ mới sẽ được bật, và các cửa sổ đang mở tự nối lại với nó." >&2
+  exit 1
+}
+loi_cua() { "$NODE" -e 'let e = ""; try { e = JSON.parse(process.argv[1]).error || ""; } catch { e = process.argv[1]; } console.log(e);' "$1"; }
+# Tìm lệnh cloudflared: biến DOCLAB_CLOUDFLARED, rồi PATH, rồi bản mới nhất T3 Code đã tải về. Không thấy thì in ra rỗng.
+tim_cloudflared() {
+  if [ -n "${DOCLAB_CLOUDFLARED:-}" ]; then
+    [ -x "$DOCLAB_CLOUDFLARED" ] && realpath -s -- "$DOCLAB_CLOUDFLARED"
+    return
+  fi
+  command -v cloudflared 2>/dev/null && return
+  local kieu="linux-x64"
+  [ "$(uname -m)" = "aarch64" ] && kieu="linux-arm64"
+  ls -1 "$HOME"/.t3/tools/cloudflared/*/"$kieu"/cloudflared 2>/dev/null | sort -V | tail -1
+}
 
 case "${1:-}" in
   mcp)
@@ -60,29 +118,78 @@ case "${1:-}" in
     else echo "Máy chủ DOC.LAB không chạy."; fi
     exit 0 ;;
   status)
-    api_status || echo "DOC.LAB không chạy."; echo; exit 0 ;;
+    tt="$(api_status)" || { echo "DOC.LAB không chạy."; exit 0; }
+    printf '%s\n' "$tt"
+    case "$tt" in
+      *'"remote":{"on":true'*)
+        echo "Mở từ xa: đang bật ở https://$(printf '%s' "$tt" | grep -o '"remote":{"on":true,"host":"[^"]*"' | cut -d'"' -f8)/ (in lại link có khoá: doc-lab xa; tắt: doc-lab xa tat)" ;;
+      *'"remote":'*) echo "Mở từ xa: tắt." ;;
+    esac
+    exit 0 ;;
+  xa)
+    co_node
+    case "${2:-}" in
+      tat)
+        is_up || { echo "DOC.LAB không chạy, nên mở từ xa cũng không bật."; exit 0; }
+        kq="$(api_xa DELETE)"; ma=$?
+        [ "$ma" -eq 4 ] && ban_cu
+        [ "$ma" -eq 0 ] || { echo "Không tắt được mở từ xa: $(loi_cua "$kq")" >&2; exit 1; }
+        case "$kq" in
+          *'"wasOn":true'*) echo "Đã tắt mở từ xa: link và khoá cũ hết dùng được." ;;
+          *) echo "Mở từ xa không bật." ;;
+        esac
+        exit 0 ;;
+      "") ;;
+      *) echo "Không hiểu tham số: xa $2 (xem doc-lab --help)" >&2; exit 2 ;;
+    esac
+    # Đang bật rồi thì chỉ in lại link đang có.
+    if is_up; then
+      kq="$(api_xa GET)"; ma=$?
+      [ "$ma" -eq 4 ] && ban_cu
+      [ "$ma" -eq 0 ] || { echo "Không hỏi được trạng thái mở từ xa: $(loi_cua "$kq")" >&2; exit 1; }
+      case "$kq" in *'"on":true'*) in_link "$kq"; exit 0 ;; esac
+    fi
+    CF="$(tim_cloudflared)"
+    if [ -z "$CF" ]; then
+      {
+        if [ -n "${DOCLAB_CLOUDFLARED:-}" ]; then echo "Biến DOCLAB_CLOUDFLARED trỏ tới $DOCLAB_CLOUDFLARED, nhưng đó không phải một file chạy được."
+        else echo "Không thấy lệnh cloudflared (đã tìm ở PATH và ở ~/.t3/tools/cloudflared)."; fi
+        echo "Mở từ xa cần cloudflared, chương trình đường hầm của Cloudflare; không cần tài khoản Cloudflare. Cài bằng một trong các cách:"
+        echo "  - trình quản lý gói của máy, ví dụ: brew install cloudflared"
+        echo "  - tải file cho máy này ở https://github.com/cloudflare/cloudflared/releases, đặt tên là cloudflared,"
+        echo "    để vào ~/.local/bin rồi chạy: chmod +x ~/.local/bin/cloudflared"
+        echo "Đã có sẵn ở chỗ khác thì đặt biến DOCLAB_CLOUDFLARED trỏ tới file đó rồi chạy lại: doc-lab xa"
+      } >&2
+      exit 1
+    fi
+    bat_may_chu
+    kq="$(api_xa POST "$CF")"; ma=$?
+    if [ "$ma" -eq 3 ]; then
+      {
+        echo "Máy chủ DOC.LAB đang chạy không chịu chạy $CF: nó chỉ chạy lệnh cloudflared nằm ở PATH của nó, ở"
+        echo "~/.t3/tools/cloudflared, hoặc đúng file mà biến DOCLAB_CLOUDFLARED của chính nó trỏ tới. Tắt máy chủ"
+        echo "(doc-lab stop) rồi chạy lại doc-lab xa với biến DOCLAB_CLOUDFLARED: máy chủ mới sẽ nhận biến đó."
+      } >&2
+      exit 1
+    fi
+    if [ "$ma" -ne 0 ]; then
+      loi="$(loi_cua "$kq")"
+      case "$loi" in
+        # Cloudflare giới hạn số lần mở đường hầm miễn phí từ một mạng trong một khoảng thời gian.
+        *'status 429'*) echo "Cloudflare tạm từ chối mở thêm đường hầm miễn phí từ mạng này (mã 429): đã có quá nhiều lần mở trong thời gian ngắn. Chờ ít phút rồi chạy lại: doc-lab xa" >&2 ;;
+        *) echo "Không bật được mở từ xa: $loi" >&2 ;;
+      esac
+      exit 1
+    fi
+    in_link "$kq" moi
+    exit 0 ;;
   -h|--help)
-    sed -n '2,11p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    sed -n '2,18p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
   --no-open|"") ;;
   -*) echo "Không hiểu tham số: $1 (xem doc-lab --help)" >&2; exit 2 ;;
 esac
 co_node
-
-[ -f "$DIR/app/server.mjs" ] || { echo "Không thấy $DIR/app/server.mjs" >&2; exit 1; }
-mkdir -p "$DATA" || { echo "Không tạo được thư mục dữ liệu $DATA" >&2; exit 1; }
-
-if ! is_up; then
-  # Máy chủ chạy trong scope riêng của systemd khi máy có: phiên AI gọi lệnh này mà bị dừng thì máy chủ vẫn sống
-  # cho cửa sổ đang mở. Nó vẫn tự thoát khi rảnh (DOCLAB_IDLE_MIN). Máy không tạo được scope thì chạy tách bằng setsid.
-  if systemd-run --user --scope --quiet true 2>/dev/null; then
-    setsid -f systemd-run --user --scope --quiet --collect --description="DOC.LAB: máy chủ" \
-      "$NODE" "$DIR/app/server.mjs" >>"$LOG" 2>&1 </dev/null
-  else
-    setsid -f "$NODE" "$DIR/app/server.mjs" >>"$LOG" 2>&1 </dev/null
-  fi
-  for _ in $(seq 1 40); do is_up && break; sleep 0.2; done
-fi
-is_up || { echo "Không bật được DOC.LAB ở $URL (xem $LOG)." >&2; exit 1; }
+bat_may_chu
 echo "DOC.LAB đang chạy ở $URL"
 
 MO="$URL"

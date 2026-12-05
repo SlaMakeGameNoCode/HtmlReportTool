@@ -25,7 +25,7 @@ const NEW = { ...P,
   title: { type: 'string', description: 'Title of this page, e.g. "Vòng 2: trả lời ghi chú, còn một câu mở".' } };
 
 export const TOOLS = [
-  { name: 'status', description: 'What DOC.LAB knows right now: whether its window is open, the projects it has shown, the pages waiting for the owner, and the pages the owner sent back that have no newer round yet. Starts nothing.', inputSchema: { type: 'object', properties: {} } },
+  { name: 'status', description: 'What DOC.LAB knows right now: whether its window is open, the projects it has shown, the pages waiting for the owner, and the pages the owner sent back that have no newer round yet. "viewer.remote": whether remote access is on, and then "url", the link the owner opens from a phone or another machine. Starts nothing.', inputSchema: { type: 'object', properties: {} } },
   { name: 'get_guide', description: 'The rules for writing a work page (the page format, what every option must say, how a round follows a round, what belongs to the owner). Read once before your first page.', inputSchema: { type: 'object', properties: { section: { type: 'string', description: 'Only the sections whose heading contains this.' } } } },
   { name: 'list_jobs', description: 'The jobs of a project and the rounds of each, with status: waiting for the owner, sent by the owner, closed (an older round), or read-only (a stored HTML page).', inputSchema: { type: 'object', properties: P } },
   { name: 'create_round', description: 'Writes a new page for the owner to read and answer: the next round of a job, or the first round of a new job. Earlier rounds of that job become read-only. Give the page as "content" or, for a long page, as "content_file".', inputSchema: { type: 'object', properties: { ...NEW, content: { type: 'object', description: 'The page: { "tab": [ ... ] }. The format is in get_guide.' }, content_file: { type: 'string', description: 'Path of a JSON file that holds the page (absolute, or relative to the project folder).' } } } },
@@ -86,8 +86,9 @@ async function pageOf(args, project) {
 export const IMPL = {
   async status() {
     const [s, ml] = await Promise.all([viewer(), S.mucLuc()]);
+    const xa = s?.remote?.on ? await server('GET', '/api/xa') : null;   // the link holds the key: the server gives it to requests made on this machine only
     const pick = tt => ml.duAn.flatMap(d => d.viec.flatMap(v => v.vong.filter(g => g.tinhTrang === tt).map(g => ({ project: d.duong, job: v.id, jobTitle: v.ten, round: g.so, title: g.ten, changedAt: iso(g.sua) }))));
-    return { app: 'DOC.LAB', version: S.VERSION, viewer: s ? { running: true, url: s.url, windows: s.windows, pageWindows: s.pages } : { running: false, start: 'open_viewer' },
+    return { app: 'DOC.LAB', version: S.VERSION, viewer: s ? { running: true, url: s.url, windows: s.windows, pageWindows: s.pages, remote: xa?.on ? { on: true, url: xa.url } : { on: false } } : { running: false, start: 'open_viewer' },
       projects: ml.duAn.map(d => d.duong), waitingForOwner: pick('cho-ban'), sentByOwner: pick('cho-ai'), mayUse: S.ROOTS };
   },
   async get_guide({ section }) {

@@ -4,11 +4,14 @@
 //   node app/server.mjs            (port 8161, or DOCLAB_PORT)
 // Listens on 127.0.0.1 only. Exits by itself after DOCLAB_IDLE_MIN minutes (default 20) with no window open and no
 // request, so a forgotten server does not keep running. 0 turns that off.
+// Remote access (app/xa.mjs) does not change where it listens: a tunnel brings requests to the same port, and those
+// requests follow rules of their own (see the request handler at the end).
 import http from 'node:http';
 import fs from 'node:fs';
 import fsp from 'node:fs/promises';
 import path from 'node:path';
 import * as S from './trang.mjs';
+import * as X from './xa.mjs';
 import './tinh.mjs';
 
 const PORT = S.PORT, UI = path.join(S.APP_ROOT, 'ui');
@@ -19,8 +22,9 @@ const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; cha
 const log = (...a) => console.log(new Date().toLocaleString('sv-SE'), ...a);
 
 /* ───────── open windows (server-sent events) and file watching ───────── */
-const clients = new Map();   // open event streams: response → 'app' (an app window) or 'trang' (a page open in a window of its own, with no app window to relay events)
-const soApp = () => [...clients.values()].filter(v => v === 'app').length;
+const clients = new Map();   // open event streams: response → 'app' (an app window), 'trang' (a page open in a window of its own, with no app window to relay events) or 'xa' (opened from far away)
+const dem = vai => [...clients.values()].filter(v => v === vai).length;
+const soApp = () => dem('app');   // windows on this machine: one opened from far away is not a window an agent can show a page in
 const watchers = new Map();  // project → close()
 let lastUse = Date.now();
 function emit(event, data) { for (const res of clients.keys()) res.write(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`); }
@@ -56,7 +60,7 @@ async function dongBoDuAn() {
 setInterval(() => dongBoDuAn().catch(() => {}), 2500);
 
 if (IDLE_MS > 0) setInterval(() => {
-  if (clients.size) { lastUse = Date.now(); return; }
+  if (clients.size || X.dangBat()) { lastUse = Date.now(); return; }   // remote access keeps the server up; it has limits of its own
   if (Date.now() - lastUse < IDLE_MS) return;
   log(`no window and no request for ${IDLE_MIN} min: exiting (DOCLAB_IDLE_MIN)`);
   S.xaTinh().finally(() => process.exit(0));
@@ -77,6 +81,9 @@ const json = async req => { const b = await readBody(req, 8 << 20); try { return
 // Only this app's own pages (and local tools that send the header) may talk to the server. A web page open in the
 // same browser can't: it is another site, can't set the header, and can't pass the Host check. A stored HTML page
 // shown by /api/html runs without an origin of its own, so its requests are refused here too.
+// These are the rules for a request made on this machine. One that comes from far away is judged by X.xet instead
+// (the tunnel's host name, the key, its own Origin), and by thieuDau like any other.
+const thieuDau = (req, url) => !(req.method === 'GET' && (!url.pathname.startsWith('/api/') || ['/api/file', '/api/html', '/api/events'].includes(url.pathname))) && req.headers['x-doclab'] !== '1';
 function allowed(req, url) {
   const host = req.headers.host || '';
   if (host !== `127.0.0.1:${PORT}` && host !== `localhost:${PORT}`) return 'wrong Host';
@@ -84,9 +91,20 @@ function allowed(req, url) {
   if (site && site !== 'same-origin' && site !== 'none') return 'request from another site';
   const origin = req.headers.origin;
   if (origin && origin !== `http://127.0.0.1:${PORT}` && origin !== `http://localhost:${PORT}`) return 'request from another origin';
-  const open = req.method === 'GET' && (!url.pathname.startsWith('/api/') || ['/api/file', '/api/html', '/api/events'].includes(url.pathname));
-  if (!open && req.headers['x-doclab'] !== '1') return 'missing X-DocLab header';
+  if (thieuDau(req, url)) return 'missing X-DocLab header';
   return null;
+}
+// A remote request that is refused learns nothing: the same empty 403 whatever the reason, late when it showed a wrong key.
+const tro = (res, cham) => { setTimeout(() => send(res, 403, ''), cham ? 500 : 0); };
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+// The link's key was right: the browser keeps it as a cookie and goes on to the same address without the key.
+function vaoBangLink(req, res, r) {
+  log(`remote: the link was opened from ${req.headers['cf-connecting-ip'] || 'an address the tunnel did not name'}`);
+  const cookie = { 'Set-Cookie': `dl_k=${r.khoa}; Path=/; HttpOnly; Secure; SameSite=Lax` };
+  if (!r.hop) return send(res, 302, '', { ...cookie, Location: r.den });
+  const den = esc(r.den);
+  return send(res, 200, `<!doctype html><html lang="vi"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="refresh" content="0;url=${den}"><title>DOC.LAB</title><p><a href="${den}">Mở DOC.LAB</a></p>`,
+    { ...cookie, 'Content-Type': 'text/html; charset=utf-8', 'Content-Security-Policy': "default-src 'none'; frame-ancestors 'none'" });
 }
 async function serveFile(res, abs, extraHeaders = {}) {
   let st; try { st = await fsp.stat(abs); } catch { return send(res, 404, 'not found'); }
@@ -100,10 +118,18 @@ async function serveFile(res, abs, extraHeaders = {}) {
 // docs/trang of a project that has pages, and no hidden names.
 function duAnCoTrang(p) { const project = S.checkProject(p); if (!fs.existsSync(S.trangDir(project))) throw new S.DocError(`${project} has no docs/trang yet`, 'NOT_FOUND'); return project; }
 const KHUNG_TINH = "sandbox allow-scripts; default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; media-src data: blob:; font-src data:";
-async function api(req, res, url) {
+async function api(req, res, url, xa) {
   const q = Object.fromEntries(url.searchParams), route = `${req.method} ${url.pathname}`;
   switch (route) {
-    case 'GET /api/status': return send(res, 200, { app: 'DOC.LAB', version: S.VERSION, pid: process.pid, url: `http://127.0.0.1:${PORT}/`, windows: soApp(), pages: clients.size - soApp(), data: S.DATA, roots: S.ROOTS, autoStop: IDLE_MS > 0 ? `after ${IDLE_MIN} min with no window and no request` : 'off' });
+    case 'GET /api/status': {
+      const chung = { app: 'DOC.LAB', version: S.VERSION }, cuaSo = { windows: soApp(), pages: dem('trang') };
+      if (xa) return send(res, 200, { ...chung, ...cuaSo });   // from far away: nothing about this machine
+      return send(res, 200, { ...chung, pid: process.pid, url: `http://127.0.0.1:${PORT}/`, ...cuaSo, data: S.DATA, roots: S.ROOTS, autoStop: IDLE_MS > 0 ? `after ${IDLE_MIN} min with no window and no request` : 'off', remote: X.trangThai() });
+    }
+    // Remote access is turned on, looked at and turned off from this machine only (X.xet refuses these routes from far away).
+    case 'POST /api/xa': return xa ? tro(res) : send(res, 200, await X.bat(await json(req)));
+    case 'GET /api/xa': return xa ? tro(res) : send(res, 200, X.xem());
+    case 'DELETE /api/xa': return xa ? tro(res) : send(res, 200, { on: false, wasOn: X.tat('asked to (DELETE /api/xa)') });
     case 'GET /api/muc-luc': return send(res, 200, await S.mucLuc());
     case 'POST /api/mo': { const b = await json(req), p = duAnCoTrang(b.duAn); await S.rememberProject(p); await dongBoDuAn(); emit('mo', { duAn: p, viec: b.viec ?? null, vong: b.vong ?? null }); return send(res, 200, { ok: true, windows: soApp() }); }
     case 'GET /api/vong': return send(res, 200, await S.readVong(duAnCoTrang(q.duAn), q.viec, q.vong));
@@ -115,10 +141,12 @@ async function api(req, res, url) {
     case 'GET /api/html': { const p = duAnCoTrang(q.duAn), r = await S.readVong(p, q.viec, q.vong); return serveFile(res, S.vongFile(p, r.viec.id, r.vong.so, 'html'), { 'Content-Type': 'text/html; charset=utf-8', 'Content-Security-Policy': KHUNG_TINH }); }
     case 'GET /api/events': {
       res.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-store', Connection: 'keep-alive', 'X-Accel-Buffering': 'no' });
-      clients.set(res, q.vai === 'trang' ? 'trang' : 'app'); dongBoDuAn().catch(() => {});
+      clients.set(res, xa ? 'xa' : q.vai === 'trang' ? 'trang' : 'app'); dongBoDuAn().catch(() => {});
+      if (xa) X.luong.add(res);
       res.write(`event: hello\ndata: ${JSON.stringify({ version: S.VERSION })}\n\n`);
-      const beat = setInterval(() => res.write(': .\n\n'), 20000);
-      req.on('close', () => { clearInterval(beat); clients.delete(res); lastUse = Date.now(); });
+      // The beat is an event, not a comment: a window can tell a stream that is open but delivers nothing (some tunnels hold it back).
+      const beat = setInterval(() => res.write('event: nhip\ndata: 1\n\n'), 20000);
+      req.on('close', () => { clearInterval(beat); clients.delete(res); X.luong.delete(res); lastUse = Date.now(); });
       return;
     }
     default: return send(res, 404, { error: `no route ${route}` });
@@ -127,11 +155,19 @@ async function api(req, res, url) {
 
 const CSP_UI = "default-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; connect-src 'self'; frame-src 'self'; frame-ancestors 'self'; base-uri 'none'; form-action 'none'";
 const server = http.createServer(async (req, res) => {
-  let url; try { url = new URL(req.url, `http://127.0.0.1:${PORT}`); } catch { return send(res, 400, 'bad url'); }
-  const why = allowed(req, url);
-  if (why) return send(res, 403, { error: `refused: ${why}` });
+  const xa = X.tuXa(req);   // from far away (through the tunnel, or made to look like it): its own rules, and no reason given when refused
+  if (xa) res.setHeader('Referrer-Policy', 'no-referrer');
+  let url; try { url = new URL(req.url, `http://127.0.0.1:${PORT}`); } catch { return xa ? tro(res) : send(res, 400, 'bad url'); }
+  if (xa) {
+    const r = X.xet(req, url);
+    if (r.tuChoi || thieuDau(req, url)) return tro(res, r.cham);
+    if (r.den) return vaoBangLink(req, res, r);
+  } else {
+    const why = allowed(req, url);
+    if (why) return send(res, 403, { error: `refused: ${why}` });
+  }
   try {
-    if (url.pathname.startsWith('/api/')) { if (url.pathname !== '/api/status') lastUse = Date.now(); return await api(req, res, url); }
+    if (url.pathname.startsWith('/api/')) { if (url.pathname !== '/api/status') lastUse = Date.now(); return await api(req, res, url, xa); }
     if (req.method !== 'GET') return send(res, 405, 'method not allowed');
     const rel = url.pathname === '/' ? 'index.html' : decodeURIComponent(url.pathname.slice(1));
     const abs = path.resolve(UI, rel);
@@ -144,7 +180,8 @@ const server = http.createServer(async (req, res) => {
     return send(res, 500, { error: String(e.message || e) });
   }
 });
-// Asked to stop (doc-lab stop, Ctrl+C): finish the .html copies that were waiting, then go.
-for (const sig of ['SIGTERM', 'SIGINT']) process.on(sig, () => { log(`${sig}: exiting`); S.xaTinh().finally(() => process.exit(0)); setTimeout(() => process.exit(0), 3000).unref(); });
+// Asked to stop (doc-lab stop, Ctrl+C): close the tunnel first, finish the .html copies that were waiting, then go.
+for (const sig of ['SIGTERM', 'SIGINT', 'SIGHUP']) process.on(sig, () => { log(`${sig}: exiting`); X.tat('the server is stopping'); S.xaTinh().finally(() => process.exit(0)); setTimeout(() => process.exit(0), 3000).unref(); });
+process.on('exit', () => { X.tat('the server is stopping'); });   // whatever the way out, the tunnel this server started does not outlive it
 server.on('error', e => { console.error(e.code === 'EADDRINUSE' ? `Port ${PORT} is in use. Is DOC.LAB already running? Open http://127.0.0.1:${PORT}/ to see.` : e); process.exit(1); });
 server.listen(PORT, '127.0.0.1', () => log(`DOC.LAB ${S.VERSION} at http://127.0.0.1:${PORT}/  data: ${S.DATA}  auto-stop: ${IDLE_MS > 0 ? IDLE_MIN + ' min' : 'off'}`));

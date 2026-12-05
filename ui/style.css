@@ -78,3 +78,27 @@ button{cursor:pointer}
 .nua span{pointer-events:none;background:#fff;border-radius:999px;padding:7px 16px;box-shadow:0 1px 5px rgba(23,35,59,.22)}
 .tha-ngoai{position:absolute;left:12px;right:12px;bottom:16px;margin:0;text-align:center;color:var(--chi);pointer-events:none}
 @media (max-width:900px){#app{grid-template-columns:260px minmax(0,1fr)}}
+
+/* Màn hẹp (điện thoại, dưới 720 px). Danh mục và trang là hai màn riêng: #app.hep-trang là màn trang, không có lớp đó là màn danh mục.
+   Chỉ một ô trang (ô đang dùng), không chia đôi, không kéo thả, không cửa sổ riêng. Nút và ô gõ đủ lớn cho ngón tay; ô gõ 16 px
+   để trình duyệt điện thoại không tự phóng to trang khi gõ. Màn rộng không dùng tới phần này. */
+.ve-ml,#bao-cot{display:none}
+@media (max-width:719.98px){
+  body{font-size:16px}
+  #app,#app.an-cot{grid-template-columns:minmax(0,1fr)}
+  #app:not(.hep-trang) #cot{display:flex;border-right:0}
+  #app.hep-trang #cot,#app:not(.hep-trang) #vung{display:none}
+  #an-cot,#chia,#tha,.o-dau [data-rieng],.o-dau [data-dong]{display:none!important}
+  .thanh:has(#bao:empty){display:none}
+  .gian{white-space:normal;text-align:left}
+  #cac-o.hai{grid-template-columns:minmax(0,1fr)}
+  .o-trang:not(.hoat){display:none}
+  #cac-o.hai .o-trang.hoat .o-dau{box-shadow:none}
+  .o-dau{min-height:52px;padding:4px 8px;background:var(--giay)}
+  .o-dau .ve-ml{display:inline-block;flex:none;min-height:44px;padding:4px 12px;font-size:1em;font-weight:600}
+  #bao-cot:not([hidden]){display:block;margin:0;padding:8px 10px;border-left:4px solid var(--do);background:var(--da-nen);border-radius:0 var(--bo-nho) var(--bo-nho) 0}
+  .doi-xem button,#tim,#loc{min-height:44px;font-size:16px}
+  .nhom>summary{min-height:44px;padding:6px 8px}
+  .ds-vong{margin-left:8px;gap:4px}
+  .vong{min-height:56px;padding:9px 10px}
+}

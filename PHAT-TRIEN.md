@@ -19,22 +19,39 @@ PHAT-TRIEN.md               file này
 ## Thử
 
 ```
-node cong-cu/thu.mjs           chạy cả năm bộ
+node cong-cu/thu.mjs           chạy cả sáu bộ
 node cong-cu/thu-kho.mjs       phần ghi file
-node cong-cu/thu-may-chu.mjs   máy chủ, các chốt chặn, công cụ qua dòng lệnh và MCP, lệnh doc-lab
+node cong-cu/thu-may-chu.mjs   máy chủ, các chốt chặn, mở từ xa, công cụ qua dòng lệnh và MCP, lệnh doc-lab
 node cong-cu/thu-trang.mjs     trang làm việc, trong Chrome không màn hình
 node cong-cu/thu-cua-so.mjs    cửa sổ app, trong Chrome không màn hình
 node cong-cu/thu-keo-tha.mjs   kéo thả trong cửa sổ app
-node cong-cu/chup.mjs          chụp ảnh giao diện trên một dự án giả, để nhìn lại sau khi sửa
+node cong-cu/thu-man-hep.mjs   màn điện thoại 390 px, đi qua đường từ xa (một đường hầm giả tại máy); cần lệnh openssl
+node cong-cu/chup.mjs          chụp ảnh giao diện trên một dự án giả, để nhìn lại sau khi sửa; ba ảnh cuối là màn điện thoại
 node cong-cu/trang-cho-chat.mjs <vong-<n>.json> <file .html>
                                dựng bản chỉ để đọc của một trang cho khung chat của T3 Code (chưa có phép thử riêng)
 ```
 
-Mọi bộ chạy trên dự án giả trong `~/DataRam/doc-lab-thu/`, cổng 8163 tới 8167, thư mục dữ liệu riêng. Không thử trên dự án thật và không dùng cổng 8161. Chrome không màn hình lấy ở `~/.t3/tools/chrome-headless-shell/`; máy khác thì đặt biến `DOCLAB_CHROME`.
+Mọi bộ chạy trên dự án giả trong `~/DataRam/doc-lab-thu/`, cổng 8163 tới 8168, thư mục dữ liệu riêng. Không thử trên dự án thật và không dùng cổng 8161. Chrome không màn hình lấy ở `~/.t3/tools/chrome-headless-shell/`; máy khác thì đặt biến `DOCLAB_CHROME`.
 
 Các phép thử thao tác như người dùng (bấm chuột, kéo chuột bôi đen, gõ phím, dán ảnh) rồi đọc file trong dự án giả để xem thứ vừa làm đã lưu đúng chưa. `ui/trang.js` và `ui/app.js` là module nên phép thử không đọc được biến bên trong; nó chỉ nhìn DOM và file.
 
 Chưa có phép thử cho: gõ tiếng Việt qua bộ gõ của hệ điều hành, cửa sổ Chrome thật ở chế độ app, danh mục có hàng trăm trang, và cử chỉ thật của việc kéo một trang ra ngoài cửa sổ (Chrome không màn hình không có "ngoài cửa sổ"; phép thử chỉ phát lại chuỗi sự kiện bắt đầu kéo, rời cửa sổ, kết thúc kéo).
+
+Phép thử mở từ xa không bao giờ chạy `cloudflared` thật và không gửi gì ra khỏi máy:
+
+- `thu-may-chu.mjs` bật mở từ xa bằng thân `{ "host": "thu.trycloudflare.com" }` rồi tự gửi yêu cầu mang tên miền đó cùng các tiêu đề Cloudflare thêm vào. Phần máy chủ tự chạy đường hầm thì dùng một `cloudflared` giả: một file lệnh in ra đúng những dòng `cloudflared` thật in. Lệnh `doc-lab xa` trong phép thử luôn được chỉ tới file giả đó bằng `DOCLAB_CLOUDFLARED`.
+- `thu-man-hep.mjs` dựng một đường hầm giả tại máy: một máy chủ HTTPS (chứng chỉ tự ký do `openssl` dựng lúc chạy) chuyển yêu cầu tới máy chủ thử, thêm `cf-ray`, `cf-connecting-ip`, `x-forwarded-for`, và giữ lại cả thân của `/api/events` như đường hầm miễn phí vẫn làm. Chrome được dặn coi `thu.trycloudflare.com` là địa chỉ của máy chủ đó (`--host-resolver-rules`) và bỏ qua lỗi chứng chỉ. Nhờ vậy trình duyệt đi đúng đường của một điện thoại ở xa: bấm link có khoá từ một site khác, nhận cookie, gọi API với `Origin` là `https://<tên miền>`.
+
+Chưa thử được bằng máy: nhấn giữ bằng ngón tay để bôi đen. Chrome không màn hình không biến một lần nhấn giữ thành vùng chọn, nên phép thử đặt vùng chọn bằng lệnh rồi để trình duyệt tự báo `selectionchange`. Chưa thử trên điện thoại thật, và chưa thử Safari của iOS.
+
+Thử với đường hầm thật thì làm tay, trên một máy chủ thử, không bao giờ trên cổng 8161: đặt `DOCLAB_PORT=8169` cùng `DOCLAB_DATA` và `DOCLAB_ROOTS` trỏ vào một thư mục chỉ có dự án giả, chạy `bin/doc-lab xa`, gọi vào link bằng `curl` (tên miền mới có thể chưa tra được ngay: hỏi DNS qua `https://cloudflare-dns.com/dns-query` rồi dùng `curl --resolve`), xong thì `bin/doc-lab stop`. Mọi thứ máy chủ thử đưa ra đều đi qua Cloudflare, kể cả đường dẫn của dự án giả. Lần thử ngày 2026-12-05 (cloudflared 2026.10.4) đo được:
+
+- Cloudflare giới hạn số lần mở đường hầm miễn phí từ một mạng: sau các lần mở của buổi thử, lần `doc-lab xa` đầu tiên trên máy chủ thật bị từ chối với `quick tunnel provisioning failed with status 429`. Mỗi buổi thử chỉ mở đường hầm thật một hai lần, và không thử ngay trước lúc cần đường hầm thật. Lệnh in một câu riêng cho lỗi này (chưa có phép thử cho câu đó).
+- `doc-lab xa` trả link sau khoảng 7 giây. Tên miền mới đã tra được ở lần hỏi đầu tiên, 14 giây sau đó. Ở một lần đo khác, hỏi ngay lúc đường hầm vừa mở thì bộ phân giải của máy trả "không có" và nhớ câu trả lời đó hơn nửa phút.
+- Máy chủ nhận `Host` là đúng tên `<tên>.trycloudflare.com`, không kèm cổng, và mọi yêu cầu đều có `cf-connecting-ip`, `cf-ray`, `x-forwarded-for`.
+- `/api/events` trả mã 200 và tiêu đề ngay, nhưng trong 50 giây không một byte nào của thân tới nơi, dù máy chủ đã gửi lời chào và hai nhịp. Khi bên gọi thôi thì máy chủ thấy luồng đóng trong vòng 2 giây.
+- Các file của `ui/` đi qua đường hầm không bị sửa một byte nào.
+- `doc-lab xa tat` và `doc-lab stop`: `cloudflared` thoát trong vòng 0,2 giây; sau đó địa chỉ công khai cũ trả mã 530 của Cloudflare.
 
 ## Những chỗ dễ sửa sai
 
@@ -47,6 +64,28 @@ Chưa có phép thử cho: gõ tiếng Việt qua bộ gõ của hệ điều h�
 - Kéo ra ngoài cửa sổ được nhận ra bằng thứ tự sự kiện, không bằng toạ độ: một `dragleave` không có nơi đến mà sau đó không còn `dragover` nào. Cửa sổ app chạy kiểu Wayland, ở đó toạ độ lúc nhả chuột ngoài cửa sổ không tin được.
 - Trong lúc đang kéo, danh mục không được vẽ lại: vẽ lại sẽ gỡ chính dòng đang kéo khỏi trang và sự kiện kết thúc kéo không tới nơi nữa.
 - Thêm một kiểu khối: sửa `checkNoiDung` (app/store.mjs), `lapKhoi` (ui/khoi.mjs), `veVan` (ui/trang.js), mục 3 của `rules/doc-rules.md`, và trang mẫu `cong-cu/mau-trang.json`.
+- Máy chủ đọc file trong `ui/` từ đĩa ở mỗi yêu cầu, còn mã trong `app/` thì nó nạp một lần lúc bật. Máy chủ thật chạy ngay từ thư mục nguồn này, nên sửa `ui/` là đổi giao diện của các cửa sổ đang mở ở lần nạp lại kế tiếp, trong khi máy chủ vẫn là bản cũ. Sửa `ui/` sao cho nó vẫn chạy được với máy chủ bản trước, hoặc khởi động lại máy chủ ngay sau khi sửa.
+
+Mở từ xa (`app/xa.mjs`, và phần xử lý yêu cầu ở cuối `app/server.mjs`):
+
+- Một yêu cầu là "từ xa" khi `Host` không phải địa chỉ tại máy, hoặc khi nó mang một trong ba tiêu đề `cf-connecting-ip`, `cf-ray`, `x-forwarded-for`. Bị coi là từ xa chỉ làm mất quyền, không bao giờ thêm quyền. Đừng thêm đường nào để một yêu cầu từ xa được coi là tại máy, và đừng cho `cloudflared` tham số `--http-host-header`: nó đổi `Host` mà máy chủ thấy.
+- Mọi lời từ chối cho yêu cầu từ xa là cùng một câu trả lời: mã 403, thân trống. Đừng thêm lý do vào đó.
+- Bấm link có khoá từ một site khác (khung chat) là điều hướng `cross-site`. Nếu máy chủ trả 302 thì yêu cầu kế tiếp, tới địa chỉ đã bỏ khoá, vẫn mang `Sec-Fetch-Site: cross-site` (đã đo trong Chrome) và bị chính luật "chỉ nhận same-origin hoặc none" từ chối. Vì vậy ở riêng trường hợp đó máy chủ trả một trang nhỏ tự đi tiếp (`meta refresh`): yêu cầu kế tiếp thành `same-origin`. Đừng gộp lại thành 302, và đừng nới luật cross-site để 302 chạy được. Mở link từ thanh địa chỉ hay từ một app khác thì là `none` và vẫn nhận 302.
+- Khoá chỉ nằm trong bộ nhớ của máy chủ. Không ghi nó ra file hay nhật ký; `/api/status` không có nó; chỉ `GET /api/xa` gọi từ chính máy mới trả link có khoá. `cloudflared` ghi cả địa chỉ của yêu cầu hỏng vào đầu ra của nó, nên mấy dòng cuối của nó được che phần `k=` trước khi vào nhật ký.
+- Máy chủ chỉ chạy `cloudflared` ở những chỗ nó tự tìm ra được (`lenhCloudflared`). Đường dẫn tới trong một yêu cầu HTTP, và thứ gì trên máy với tới cổng cũng gửi được yêu cầu đó, kể cả một chương trình đang bị nhốt trong hộp cát: nhận đường dẫn bất kỳ là cho nó chạy một file ngoài hộp cát.
+- `cloudflared` là tiến trình con: máy chủ tắt nó khi mở từ xa tắt, khi nhận SIGTERM, SIGINT, SIGHUP, và ở sự kiện `exit`. Máy chủ bị giết bằng SIGKILL thì không kịp làm gì: `cloudflared` sống tới lần nó ghi dòng nhật ký kế tiếp (đã đo: nó chết ở yêu cầu đầu tiên sau đó). Việc đó không mở cửa cho ai, vì khoá đã mất theo máy chủ: một máy chủ bật lại từ chối mọi yêu cầu từ xa cho tới khi có người bật mở từ xa, và lần bật đó có tên miền mới.
+- Giờ rảnh tính theo yêu cầu từ xa có khoá đúng. Một luồng sự kiện mở sẵn rồi để đó không tính, để một tab bị bỏ quên trên điện thoại không giữ đường hầm tới hết 12 giờ.
+- `trycloudflare.com` nằm trong danh sách hậu tố công khai, nên mỗi đường hầm là một site riêng: đường hầm của người khác không đặt được cookie cho tên miền này và bị coi là `cross-site`. Sau này dùng tên miền cố định thì điều đó không còn tự có: xem lại tên cookie (tiền tố `__Host-`) trước khi làm.
+- Cửa sổ app chỉ vẽ lại danh mục khi mục lục thật sự đổi. Lúc luồng sự kiện chết nó hỏi mục lục 10 giây một lần; vẽ lại mỗi lần hỏi là thay mọi dòng của danh mục, và một lần bấm rơi đúng lúc đó sẽ hụt.
+- Đường hầm miễn phí giữ lại cả thân của `/api/events`: luồng nối được, không báo lỗi, và không đưa gì tới. Vì vậy nhịp của máy chủ là một sự kiện (`nhip`), không phải một dòng chú thích, và cửa sổ app coi luồng là chết khi 45 giây không nghe thấy gì; lúc đó nó hỏi lại `/api/muc-luc` 10 giây một lần, và báo thay cho các trang khi một việc có vòng mới. Đổi nhịp 20 giây của máy chủ thì đổi cả mốc 45 giây trong `ui/app.js`.
+
+Màn hẹp (điện thoại):
+
+- Cửa sổ app: mọi thứ nằm trong một khối `@media (max-width:719.98px)` ở cuối `ui/style.css`; `ui/app.js` chỉ giữ việc đang ở màn nào (lớp `hep-trang` trên `#app`) và một bước trong lịch sử trình duyệt để nút lùi đưa về danh mục. Trạng thái chia đôi đã nhớ không bị đụng tới: màn hẹp chỉ cất ô không dùng đi.
+- Trang làm việc: "màn hẹp" tính theo bề rộng của cửa sổ ngoài cùng, không theo bề rộng của ô chứa trang. `ui/trang.js` đặt lớp `man-hep` lên `<html>`, và phần bày biện nằm dưới `html.man-hep` ở cuối `ui/trang.css`. Dùng `@media` ở đó là sai: một ô hẹp của màn rộng chia đôi cũng sẽ đổi kiểu.
+- Bôi đen bằng ngón tay được nghe qua `selectionchange`, và chỉ ở màn hẹp; màn rộng vẫn nghe `mouseup` như cũ. Chạm vào thanh Hỏi / Góp ý làm điện thoại bỏ vùng chọn trước khi lần bấm tới nơi, nên đoạn đã bôi đen được giữ lại 1,5 giây kể từ lúc chạm (`bamNoi`).
+- Đổi chữ trong một đoạn mà màn rộng cũng hiện thì dựng hai phần tử riêng, một cho màn rộng và một cho màn hẹp (lớp `chi-rong`, `chi-hep`), đừng chen `<span>` vào giữa câu: chen vào là chữ ở màn rộng bị tô lại khác đi vài điểm ảnh.
+- Muốn biết màn rộng có đổi không: chụp cùng các màn bằng `ui/` cũ và `ui/` mới trên cùng dữ liệu rồi so điểm ảnh. Hai lần chụp của cùng một giao diện vẫn lệch nhau 1 đến 2 mức màu ở vài chục điểm ảnh quanh các góc bo, nên chỉ tính những điểm lệch hơn thế.
 
 ## Đã cài gì lên máy
 

@@ -15,9 +15,9 @@ Công cụ đến qua MCP `doc-lab`. Phiên không có MCP đó thì gọi cùng
 2. `list_jobs`: việc sắp trao đổi đã có chưa. Có rồi thì vòng mới dùng `job`; chưa có thì `job_title`. Xong bước này khi biết chắc trang sắp viết thuộc việc nào.
 3. Tiếp một việc cũ: `get_answers` trước khi viết. Xong khi mỗi lựa chọn, câu hỏi và góp ý của chủ dự án ở vòng trước đã có chỗ trong trang mới: một câu trả lời, một dòng "Đã chốt", hoặc một câu còn mở.
 4. Viết trang. Trang ngắn thì đưa thẳng qua `content`; trang dài thì viết ra một file JSON tạm của phiên rồi đưa qua `content_file`. Gọi `create_round`. Công cụ từ chối thì sửa đúng chỗ lời báo nêu rồi gọi lại. Xong khi công cụ trả về `round`.
-5. Báo trong chat: trang để làm gì và có mấy câu cần chọn. Chủ dự án đang chờ trang thì `open_viewer`.
+5. Báo trong chat: trang để làm gì và có mấy câu cần chọn. Chủ dự án đang chờ trang thì `open_viewer`. Họ không ngồi ở máy (dùng điện thoại, máy khác) thì chạy lệnh `doc-lab xa` và gửi họ link nó in ra thay cho `open_viewer`; link mang khoá, chỉ gửi trong chat với chủ dự án.
 6. Họ nhắn đã trả lời: `get_answers`. `status` là `cho-ai` thì làm theo; là `cho-ban` thì hỏi họ đã trả lời xong chưa. Trong báo cáo, mỗi việc đã làm ghi rõ làm theo câu trả lời nào.
-7. Trước khi báo xong phiên: `status`. `viewer.windows` hoặc `viewer.pageWindows` lớn hơn 0 thì để nguyên và ghi trong báo cáo là DOC.LAB còn mở. Cả hai bằng 0 mà `viewer.running` là true thì chạy `doc-lab stop` thành một lệnh riêng.
+7. Trước khi báo xong phiên: `status`. `viewer.windows` hoặc `viewer.pageWindows` lớn hơn 0 thì để nguyên và ghi trong báo cáo là DOC.LAB còn mở. `viewer.remote.on` là true thì cũng để nguyên: chủ dự án đang đọc từ xa, và nó tự tắt khi hết người dùng. Cả ba đều không thì chạy `doc-lab stop` thành một lệnh riêng nếu `viewer.running` là true.
 
 Lựa chọn, câu hỏi, góp ý và ảnh dán là của chủ dự án: AI viết trang rồi chờ họ.
 

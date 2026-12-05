@@ -13,13 +13,20 @@ let R = null, DL = [], KHOI = {};
 let S = { chon: {}, loi: {}, ghi: [], nhap: null, stt: 0, sua: 0, gui: null };   // mọi thứ chủ dự án làm trên trang
 let rev = 0, tab = 0, khoa = false, lech = false, chonTam = null;
 let hen = null, dangLuu = false, canLuu = false, luuLuc = 0, loiLuu = '', suaSauGui = false;
+// Màn hẹp (điện thoại): tính theo bề rộng của cả màn (cửa sổ ngoài cùng), không theo bề rộng của ô chứa trang, nên một ô hẹp trên
+// màn rộng vẫn giữ kiểu màn rộng. Phần bày biện nằm dưới html.man-hep trong trang.css.
+const MAN = (() => { try { return window.top.matchMedia('(max-width: 719.98px)'); } catch { return window.matchMedia('(max-width: 719.98px)'); } })();
+const hep = () => MAN.matches;
+const datManHep = () => document.documentElement.classList.toggle('man-hep', hep());
+datManHep(); window.addEventListener('resize', datManHep);
+const XA = !TINH && !/^(127\.0\.0\.1|localhost)$/.test(location.hostname);   // trang đang được mở từ xa, qua đường hầm
 
 /* ───────── máy chủ ───────── */
 const thamSo = () => `duAn=${encodeURIComponent(NOI.duAn)}&viec=${encodeURIComponent(NOI.viec)}&vong=${encodeURIComponent(NOI.vong)}`;
 async function api(duong, opt = {}) {
   const r = await fetch(duong, { ...opt, headers: { 'X-DocLab': '1', ...(typeof opt.body === 'string' ? { 'Content-Type': 'application/json' } : {}) } });
   const j = await r.json().catch(() => ({}));
-  if (!r.ok) { const e = new Error(j.error || `máy chủ trả mã ${r.status}`); e.code = j.code; throw e; }
+  if (!r.ok) { const e = new Error(j.error || (XA && r.status === 403 ? 'link mở từ xa đã tắt hoặc hết hạn, cần mở link mới' : `máy chủ trả mã ${r.status}`)); e.code = j.code; throw e; }
   return j;
 }
 // Lưu: gom các thay đổi sát nhau thành một lần ghi; mỗi lúc chỉ một lần ghi đang chạy. giuGui = true khi chính nút "Gửi cho AI" gọi.
@@ -115,7 +122,8 @@ function veTo(t, i) {
   return `<section class="hop to" role="tabpanel" aria-label="${esc(t.nhan)}" data-to="${t.id}" hidden>` +
     `<div class="dong"><div class="nd"><h2>${o(t.id + '/ten', 'span')}</h2></div><div class="le-dau an-khi-xem"><b>Câu hỏi và góp ý của bạn</b></div></div>${dong('', t.id + '/ten')}` +
     (t.pa ? veCau(t) : veVan(t)) +
-    dong('<p class="nho mo an-khi-xem goi-y">Muốn hỏi hoặc góp ý vào một đoạn cụ thể: bôi đen đoạn đó, rồi bấm Hỏi hoặc Góp ý. Hai nút dưới đây để ghi chung cho cả phần.</p>' +
+    dong('<p class="nho mo an-khi-xem goi-y chi-rong">Muốn hỏi hoặc góp ý vào một đoạn cụ thể: bôi đen đoạn đó, rồi bấm Hỏi hoặc Góp ý. Hai nút dưới đây để ghi chung cho cả phần.</p>' +
+      '<p class="nho mo an-khi-xem goi-y chi-hep">Muốn hỏi hoặc góp ý vào một đoạn cụ thể: nhấn giữ vào chữ để bôi đen đoạn đó, rồi bấm Hỏi hoặc Góp ý ở cuối màn hình. Hai nút dưới đây để ghi chung cho cả phần.</p>' +
       '<div class="hang an-khi-xem chung"><button class="nut nhe" data-chung="hoi">Hỏi chung về phần này</button><button class="nut nhe" data-chung="gopy">Góp ý chung cho phần này</button></div>', t.id + '/chung') +
     `<div class="hang cuoi-to">${i > 0 ? '<button class="nut nhe" data-di="-1">Phần trước</button>' : '<span></span>'}` +
     `${i < DL.length - 1 ? '<button class="nut" data-di="1">Sang phần sau</button>' : '<button class="nut chinh an-khi-xem" data-gui="1">Gửi cho AI</button>'}</div></section>`;
@@ -125,7 +133,7 @@ const veAnhNhap = () => S.nhap.anh.map((a, i) => `<span><img alt="Ảnh vừa d�
 function veNhap() {
   const n = S.nhap, ten = n.loai === 'hoi' ? 'Câu hỏi của bạn' : 'Góp ý của bạn';
   return `<div class="nhap ${n.loai}"><b>${ten}</b>${n.doan ? `<div class="ghi-doan">Về đoạn: “${esc(rutGon(n.doan, 140))}”</div>` : ''}` +
-    `<textarea id="o-nhap" aria-label="${ten}" placeholder="Gõ vào đây. Dán ảnh bằng Ctrl+V.">${esc(n.chu)}</textarea><div class="anh" id="anh-nhap">${veAnhNhap()}</div>` +
+    `<textarea id="o-nhap" aria-label="${ten}" placeholder="${hep() ? 'Gõ vào đây.' : 'Gõ vào đây. Dán ảnh bằng Ctrl+V.'}">${esc(n.chu)}</textarea><div class="anh" id="anh-nhap">${veAnhNhap()}</div>` +
     `<div class="hang"><button class="nut chinh" data-luu="1">${n.loai === 'hoi' ? 'Lưu câu hỏi' : 'Lưu góp ý'}</button><button class="nut nhe" data-bo="1">Bỏ</button><span class="nho mo">Ctrl+Enter để lưu</span></div></div>`;
 }
 const veGhi = g => `<div class="ghi ${g.loai}"><div class="ghi-ten">${TEN_LOAI[g.loai]}</div>${g.doan ? `<div class="ghi-doan">Về đoạn: “${esc(rutGon(g.doan, 140))}”</div>` : ''}` +
@@ -176,7 +184,8 @@ function moTab(i, cuon) {
   document.querySelectorAll('.to').forEach((k, j) => { k.hidden = j !== tab; });
   veMucLuc();
   if (!TINH) try { localStorage.setItem(KHOA_TAB(), String(tab)); } catch { /* không nhớ được tab thì thôi */ }
-  if (cuon) window.scrollTo(0, 0);
+  // Màn hẹp: đầu trang không dính, nên sang phần khác thì cuộn tới đầu phần đó, không cuộn về các tab.
+  if (cuon) window.scrollTo(0, hep() ? Math.max(0, document.querySelector('.to:not([hidden])').offsetTop - 8) : 0);
 }
 function ve() {
   $('than').innerHTML = DL.map(veTo).join('');
@@ -268,7 +277,10 @@ async function khiDan(e) {
 
 // Thanh nổi "Hỏi về đoạn này / Góp ý đoạn này" khi chủ dự án bôi đen chữ trong một khối.
 const phanTu = n => n && (n.nodeType === 1 ? n : n.parentElement);
+let bamNoi = 0;   // lúc ngón tay vừa chạm vào thanh nổi
 function xetBoiDen() {
+  // Chạm vào thanh nổi làm điện thoại bỏ vùng đang bôi đen trước khi lần bấm tới nơi: giữ nguyên thanh và đoạn đã ghi nhận cho lần bấm đó.
+  if (chonTam && Date.now() - bamNoi < 1500) return;
   const noi = $('noi'), sel = window.getSelection();
   const an = () => { noi.style.display = 'none'; chonTam = null; };
   const dangGo = document.activeElement && /^(TEXTAREA|INPUT)$/.test(document.activeElement.tagName);
@@ -284,6 +296,8 @@ function xetBoiDen() {
   chonTam = { khoi: kh.dataset.k, doan: chu.slice(0, 600) };
   const k = sel.getRangeAt(0).getBoundingClientRect();
   noi.style.display = 'flex';
+  // Màn hẹp: thanh nằm sát đáy màn hình (trang.css), không chen với bảng chọn mà điện thoại tự hiện cạnh vùng bôi đen.
+  if (hep()) { noi.style.top = noi.style.left = ''; return; }
   let tren = k.top + window.scrollY - noi.offsetHeight - 8;
   if (k.top < noi.offsetHeight + 130) tren = k.bottom + window.scrollY + 8;  // sát mép trên thì đặt thanh ở dưới đoạn
   noi.style.top = Math.max(4, tren) + 'px';
@@ -365,13 +379,19 @@ function ganSuKien() {
   document.addEventListener('mouseup', () => setTimeout(xetBoiDen, 10));
   document.addEventListener('touchend', () => setTimeout(xetBoiDen, 10));
   document.addEventListener('keyup', e => { if (e.shiftKey || e.key === 'Shift') xetBoiDen(); });
+  // Màn hẹp: bôi đen bằng ngón tay (nhấn giữ, rồi kéo hai mốc) không báo qua mouseup hay touchend một cách đáng tin, nên nghe
+  // thẳng việc vùng chọn đổi, chờ nó đứng yên rồi mới xét.
+  let henChon = null;
+  document.addEventListener('selectionchange', () => { if (!hep()) return; clearTimeout(henChon); henChon = setTimeout(xetBoiDen, 300); });
   const noi = $('noi');
+  noi.addEventListener('touchstart', () => { bamNoi = Date.now(); }, { passive: true });
   noi.addEventListener('mousedown', e => e.preventDefault());  // giữ nguyên vùng đang bôi đen
   noi.addEventListener('click', e => {
     const b = e.target.closest('button');
     if (!b || !chonTam) return;
     e.stopPropagation();
     const c = chonTam;
+    bamNoi = 0; chonTam = null;
     noi.style.display = 'none'; window.getSelection().removeAllRanges();
     moNhap(c.khoi, b.dataset.loai, c.doan);
   });

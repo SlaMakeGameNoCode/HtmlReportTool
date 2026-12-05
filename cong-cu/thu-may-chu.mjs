@@ -7,10 +7,11 @@ import { GOC, MAU, PNG, api, batMayChu, chay, cho, docJSON, goi, moiTruong, nghi
 
 const { kiem, ket } = soThu('máy chủ và công cụ');
 const mt = moiTruong('may-chu', 8163);
-// Yêu cầu thô, đặt được cả Host (fetch không cho đặt).
-const tho = (duong, headers = {}, method = 'GET') => new Promise(xong => {
-  const req = http.request({ host: '127.0.0.1', port: mt.cong, path: duong, method, headers: { Host: `127.0.0.1:${mt.cong}`, ...headers } }, res => { let d = ''; res.on('data', c => { d += c; }); res.on('end', () => xong({ ma: res.statusCode, than: d, dau: res.headers })); });
-  req.on('error', () => xong({ ma: 0, than: '' })); req.end();
+// Yêu cầu thô, đặt được cả Host (fetch không cho đặt). `than` là thân của yêu cầu (chuỗi); kết quả có `ms` là thời gian chờ trả lời.
+const tho = (duong, headers = {}, method = 'GET', than) => new Promise(xong => {
+  const luc = Date.now();
+  const req = http.request({ host: '127.0.0.1', port: mt.cong, path: duong, method, headers: { Host: `127.0.0.1:${mt.cong}`, ...(than === undefined ? {} : { 'Content-Type': 'application/json', 'Content-Length': Buffer.byteLength(than) }), ...headers } }, res => { let d = ''; res.on('data', c => { d += c; }); res.on('end', () => xong({ ma: res.statusCode, than: d, dau: res.headers, ms: Date.now() - luc })); });
+  req.on('error', () => xong({ ma: 0, than: '', dau: {}, ms: Date.now() - luc })); req.end(than);
 });
 
 /* 1) Công cụ qua dòng lệnh, chưa có máy chủ nào chạy */
@@ -121,7 +122,134 @@ const mauLuat = JSON.parse(String(r.kq).match(/```json\n([\s\S]*?)\n```/)?.[1] |
 fs.mkdirSync(duAnMau);
 r = await goi(mt, 'create_round', { project: duAnMau, job_title: 'Trang mẫu trong luật', content: mauLuat });
 kiem('trang mẫu in trong luật (get_guide) tạo được thành trang thật', r.ma === 0 && r.kq.tabs === 2 && r.kq.questions === 1, r.loi || r.kq);
+
+/* 4b) Mở từ xa: bật bằng tên miền (không chạy đường hầm nào), rồi gọi như đường hầm sẽ gọi: Host là tên miền đó, kèm tiêu đề của Cloudflare */
+const HX = 'thu.trycloudflare.com', CF = { 'Cf-Ray': 'thu-1', 'Cf-Connecting-Ip': '203.0.113.7', 'X-Forwarded-For': '203.0.113.7' };
+const xa = (duong, headers = {}, method = 'GET', than) => tho(duong, { Host: HX, ...CF, ...headers }, method, than);
+const dieuKhien = async (method, than) => { try { const x = await api(mt, 'api/xa', { method, ...(than ? { body: JSON.stringify(than) } : {}) }); return { ma: x.status, j: await x.json() }; } catch (e) { return { ma: 0, j: { error: String(e) } }; } };
+const DL = { 'X-DocLab': '1' }, DIEU_HUONG = { 'Sec-Fetch-Mode': 'navigate', 'Sec-Fetch-Dest': 'document' };
+let x = await dieuKhien('GET');
+j = await (await api(mt, 'api/status')).json();
+kiem('xa lúc chưa bật: /api/xa và /api/status đều báo tắt', x.ma === 200 && x.j.on === false && j.remote && j.remote.on === false && j.remote.host === null, [x, j.remote]);
+kiem('xa chưa bật: yêu cầu mang tên miền của đường hầm bị 403', (await xa('/')).ma === 403 && (await xa('/api/muc-luc', DL)).ma === 403);
+kiem('bật xa: thân thiếu, thân có cả hai, tên miền là địa chỉ tại máy đều bị từ chối', (await dieuKhien('POST', {})).ma === 400 && (await dieuKhien('POST', { host: HX, cloudflared: '/usr/bin/cloudflared' })).ma === 400 && (await dieuKhien('POST', { host: `127.0.0.1:${mt.cong}` })).ma === 400 && (await dieuKhien('POST', { host: 'localhost' })).ma === 400 && (await dieuKhien('GET')).j.on === false);
+x = await dieuKhien('POST', { host: HX });
+const KHOA = String(x.j.url || '').split('?k=')[1] || 'chua-co-khoa', CK = { Cookie: `dl_k=${KHOA}` };
+kiem('bật xa bằng tên miền: trả link https://<tên miền>/?k=<khoá 43 ký tự base64url>', x.ma === 200 && x.j.on === true && /^https:\/\/thu\.trycloudflare\.com\/\?k=[A-Za-z0-9_-]{43}$/.test(x.j.url) && x.j.tunnel === 'external', x);
+kiem('bật khi đang bật: trả lại đúng link đang có', typeof x.j.url === 'string' && (await dieuKhien('POST', { host: 'khac.example.com' })).j.url === x.j.url && (await dieuKhien('GET')).j.url === x.j.url);
+j = await (await api(mt, 'api/status')).json();
+kiem('/api/status tại máy có remote { on, host, since } và không lộ khoá', j.remote?.on === true && j.remote.host === HX && !isNaN(Date.parse(j.remote.since)) && Object.keys(j.remote).join() === 'on,host,since' && !JSON.stringify(j).includes(KHOA), j);
+let k1 = await xa('/'), k2 = await xa('/api/muc-luc', DL);
+kiem('từ xa không có khoá: 403 ngay, thân rỗng, không nói lý do', k1.ma === 403 && k2.ma === 403 && k1.than === '' && k2.than === '' && k1.ms < 300, [k1, k2]);
+kiem('mọi trả lời cho yêu cầu từ xa có Referrer-Policy: no-referrer', k1.dau['referrer-policy'] === 'no-referrer' && k2.dau['referrer-policy'] === 'no-referrer');
+k1 = await xa('/?k=khoa-sai', DIEU_HUONG); k2 = await xa('/', { Cookie: 'dl_k=khoa-sai' });
+kiem('khoá sai (trong link hoặc trong cookie): 403 và trả chậm khoảng nửa giây', k1.ma === 403 && k2.ma === 403 && k1.ms >= 450 && k2.ms >= 450 && k1.than === '', [k1.ms, k2.ms]);
+k1 = await xa(`/?k=${KHOA}`, DIEU_HUONG);
+kiem('link có khoá đúng: 302 về đường dẫn đã bỏ khoá, kèm cookie dl_k đủ thuộc tính', k1.ma === 302 && k1.dau.location === '/' && JSON.stringify(k1.dau['set-cookie']) === JSON.stringify([`dl_k=${KHOA}; Path=/; HttpOnly; Secure; SameSite=Lax`]) && k1.dau['referrer-policy'] === 'no-referrer', k1);
+k1 = await xa(`/trang.html?duAn=%2Fa%20b&k=${KHOA}&viec=x`); k2 = await xa(`/.//evil.example/?k=${KHOA}`); const k3 = await xa(`//evil.example/?k=${KHOA}`);
+kiem('302 giữ các tham số khác, chỉ bỏ khoá; không bao giờ dẫn sang máy khác', k1.dau.location === '/trang.html?duAn=%2Fa+b&viec=x' && k2.ma === 302 && /^\/[^/]/.test(k2.dau.location) && k3.ma === 302 && k3.dau.location === '/', [k1.dau.location, k2.dau.location, k3.dau.location]);
+kiem('khoá trong link không được nhận ở /api/, ở yêu cầu không phải GET, ở yêu cầu không phải mở trang, ở trang nằm trong khung', (await xa(`/api/muc-luc?k=${KHOA}`, DL)).ma === 403 && (await xa(`/?k=${KHOA}`, {}, 'POST')).ma === 403 && (await xa(`/?k=${KHOA}`, { 'Sec-Fetch-Mode': 'cors', 'Sec-Fetch-Dest': 'empty' })).ma === 403 && (await xa(`/?k=${KHOA}`, { 'Sec-Fetch-Mode': 'navigate', 'Sec-Fetch-Dest': 'iframe' })).ma === 403);
+k1 = await xa(`/trang.html?k=${KHOA}&viec=a%22b`, { ...DIEU_HUONG, 'Sec-Fetch-Site': 'cross-site' });
+kiem('mở link từ site khác (bấm trong chat): nhận cookie, và một trang nhỏ tự đi tiếp tới đường dẫn đã bỏ khoá', k1.ma === 200 && /^text\/html/.test(k1.dau['content-type']) && k1.dau['set-cookie']?.[0].startsWith(`dl_k=${KHOA};`) && k1.than.includes('http-equiv="refresh" content="0;url=/trang.html?viec=a%22b"') && !k1.than.includes(KHOA) && /<title>DOC\.LAB<\/title>/.test(k1.than), k1);
+kiem('từ site khác mà không phải bước mở link có khoá đúng: bị từ chối dù có cookie', (await xa('/', { ...CK, ...DIEU_HUONG, 'Sec-Fetch-Site': 'cross-site' })).ma === 403 && (await xa('/api/muc-luc', { ...CK, ...DL, 'Sec-Fetch-Site': 'cross-site' })).ma === 403 && (await xa('/?k=khoa-sai', { ...CK, ...DIEU_HUONG, 'Sec-Fetch-Site': 'cross-site' })).ma === 403 && (await xa(`/?k=${KHOA}`, { ...DIEU_HUONG, 'Sec-Fetch-Site': 'same-site' })).ma === 403);
+k1 = await xa('/', CK); k2 = await xa('/trang.js', { ...CK, 'Sec-Fetch-Site': 'same-origin' });
+kiem('có cookie: trang của app tải được qua tên miền của đường hầm', k1.ma === 200 && k1.than.includes('<title>DOC.LAB</title>') && /frame-ancestors 'self'/.test(k1.dau['content-security-policy']) && k2.ma === 200 && k1.dau['referrer-policy'] === 'no-referrer');
+k1 = await xa('/api/muc-luc', { ...CK, ...DL });
+kiem('có cookie: đọc được mục lục; thiếu tiêu đề riêng thì vẫn bị từ chối như tại máy', k1.ma === 200 && JSON.parse(k1.than).duAn.length === 2 && (await xa('/api/muc-luc', CK)).ma === 403, k1.than.slice(0, 120));
+k1 = await xa('/api/status', { ...CK, ...DL });
+kiem('/api/status từ xa chỉ có app, version, windows, pages', k1.ma === 200 && Object.keys(JSON.parse(k1.than)).join() === 'app,version,windows,pages', k1.than);
+const qXa = `/api/tra-loi?duAn=${encodeURIComponent(mt.duAn)}&viec=${viec}&vong=2`, tlXa = JSON.stringify({ rev: 0, traLoi: { chon: { 'do-kho': 2 }, loi: { 'do-kho': 'trả lời từ điện thoại' }, ghi: [], stt: 0 } }), tepXa = path.join(thuMuc, 'vong-2.tra-loi.json');
+const GOC_XA = { ...CK, ...DL, 'Sec-Fetch-Site': 'same-origin' };
+const laGoc = [];
+for (const o of ['https://evil.example', 'null', `http://${HX}`, `http://127.0.0.1:${mt.cong}`, `https://${HX}.evil.example`]) laGoc.push((await xa(qXa, { ...GOC_XA, Origin: o }, 'PUT', tlXa)).ma);
+kiem('Origin lạ (site khác, null, http, địa chỉ tại máy, tên miền nhái) đều bị 403 và không ghi gì', laGoc.every(m => m === 403) && !fs.existsSync(tepXa), laGoc);
+k1 = await xa(qXa, { ...GOC_XA, Origin: `https://${HX}` }, 'PUT', tlXa);
+kiem('có cookie và Origin đúng: lưu được câu trả lời, file trên đĩa đúng', k1.ma === 200 && JSON.parse(k1.than).rev === 1 && docJSON(tepXa).chon['do-kho'] === 2 && docJSON(tepXa).loi['do-kho'] === 'trả lời từ điện thoại', k1);
+const hostLa = [];
+for (const h of ['khac.trycloudflare.com', `${HX}:443`, `${HX}.`, `127.0.0.1:${mt.cong}`, `localhost:${mt.cong}`]) hostLa.push((await tho('/api/muc-luc', { Host: h, ...CF, ...CK, ...DL })).ma);
+kiem('Host không đúng tên miền đã ghi: 403 dù có cookie đúng (kể cả địa chỉ tại máy kèm tiêu đề của đường hầm)', hostLa.every(m => m === 403), hostLa);
+kiem('địa chỉ tại máy mà mang một tiêu đề của đường hầm thì bị coi là từ xa', (await tho('/api/muc-luc', { ...DL, 'X-Forwarded-For': '1.2.3.4' })).ma === 403 && (await tho('/api/muc-luc', { ...DL, 'Cf-Ray': 'x' })).ma === 403 && (await tho('/', { 'Cf-Connecting-Ip': '1.2.3.4' })).ma === 403);
+const cam = [];
+for (const [m, d, t] of [['GET', '/api/xa'], ['POST', '/api/xa', JSON.stringify({ host: 'evil.example.com' })], ['DELETE', '/api/xa'], ['GET', '/api/xa/'], ['POST', '/api/mo', JSON.stringify({ duAn: mt.duAn })]]) cam.push(await xa(d, { ...GOC_XA, Origin: `https://${HX}` }, m, t));
+kiem('từ xa không gọi được /api/xa (xem, bật, tắt) và POST /api/mo, dù có cookie đúng; xa vẫn bật với khoá cũ', cam.every(c => c.ma === 403 && c.than === '') && (await dieuKhien('GET')).j.url === x.j.url, cam.map(c => c.ma));
+// Luồng sự kiện mở từ xa: nhận được lời chào; tắt xa thì máy chủ đóng luồng.
+const luongXa = await new Promise(xong => {
+  const kq = { ma: 0, chu: '', dong: false }, yc = http.request({ host: '127.0.0.1', port: mt.cong, path: '/api/events?vai=app', headers: { Host: HX, ...CF, ...CK, 'Sec-Fetch-Site': 'same-origin' } }, res => { kq.ma = res.statusCode; res.on('data', c => { kq.chu += c; xong(kq); }); res.on('end', () => { kq.dong = true; }); res.on('error', () => { kq.dong = true; }); });
+  yc.on('error', () => xong(kq)); yc.end(); setTimeout(() => xong(kq), 3000);
+});
+j = await (await api(mt, 'api/status')).json();
+kiem('luồng sự kiện mở từ xa nhận được lời chào; cửa sổ ở xa không tính vào số cửa sổ tại máy', luongXa.ma === 200 && luongXa.chu.includes('event: hello') && j.windows === 0 && (await dieuKhien('GET')).j.remoteWindows === 1, [luongXa, j]);
+k1 = await tho('/'); k2 = await tho('/api/muc-luc', DL);
+kiem('đang bật xa: yêu cầu tại máy vẫn chạy như cũ, không thêm tiêu đề nào', k1.ma === 200 && k2.ma === 200 && !('referrer-policy' in k1.dau) && (await tho('/api/muc-luc')).ma === 403 && JSON.parse((await tho('/api/muc-luc')).than).error === 'refused: missing X-DocLab header');
+x = await dieuKhien('DELETE');
+await cho(() => luongXa.dong, 3000, 'luồng từ xa bị đóng').catch(() => {});
+kiem('tắt xa: cookie cũ hết dùng được, luồng mở từ xa bị đóng, /api/xa báo tắt', x.ma === 200 && x.j.on === false && (await xa('/api/muc-luc', { ...CK, ...DL })).ma === 403 && (await xa('/', CK)).ma === 403 && luongXa.dong && (await dieuKhien('GET')).j.on === false && (await (await api(mt, 'api/status')).json()).remote.on === false, x);
+x = await dieuKhien('POST', { host: HX });
+const KHOA2 = String(x.j.url || '').split('?k=')[1];
+kiem('bật lại: khoá mới; cookie và link của lần trước không vào được', !!KHOA2 && KHOA2 !== KHOA && (await xa('/api/muc-luc', { ...CK, ...DL })).ma === 403 && (await xa(`/?k=${KHOA}`, DIEU_HUONG)).ma === 403 && (await xa('/api/muc-luc', { Cookie: `dl_k=${KHOA2}`, ...DL })).ma === 200);
+kiem('gửi kèm cả cookie cũ lẫn cookie mới: vào được', (await xa('/api/muc-luc', { Cookie: `a=1; dl_k=${KHOA}; dl_k=${KHOA2}; b=2`, ...DL })).ma === 200);
+await dieuKhien('DELETE');
 await mc.tat();
+
+/* 4c) Máy chủ tự chạy cloudflared: một cloudflared giả in ra những dòng cloudflared thật in rồi chờ tới khi bị tắt */
+const cfGia = path.join(mt.goc, 'cf-gia', 'cloudflared-gia'), dauCf = path.join(mt.goc, 'cf-da-chay');
+fs.mkdirSync(path.dirname(cfGia));
+fs.writeFileSync(cfGia, `#!/bin/sh\necho "$$ $*" > "${dauCf}"\necho "2026-01-01T00:00:00Z INF Requesting new quick Tunnel on trycloudflare.com... (https://api.trycloudflare.com/tunnel)" >&2\necho "2026-01-01T00:00:00Z INF |  https://gia-lap-thu.trycloudflare.com  |" >&2\nsleep 0.3\necho "2026-01-01T00:00:00Z INF Registered tunnel connection connIndex=0" >&2\ntrap 'exit 0' TERM INT\nwhile :; do sleep 0.1; done\n`, { mode: 0o755 });
+const cfLa = path.join(mt.goc, 'cf-la', 'cloudflared'), cfHong = path.join(mt.goc, 'cf-gia', 'cloudflared-hong');
+fs.mkdirSync(path.dirname(cfLa)); fs.copyFileSync(cfGia, cfLa); fs.chmodSync(cfLa, 0o755);
+const song = pid => { if (!(pid > 0)) return false; try { process.kill(pid, 0); return true; } catch { return false; } };   // pid 0 là cả nhóm tiến trình của chính phép thử: không bao giờ gửi tín hiệu tới nó
+const pidCf = () => { try { return +fs.readFileSync(dauCf, 'utf8').split(' ')[0]; } catch { return 0; } };
+let mc3 = await batMayChu(mt, { DOCLAB_CLOUDFLARED: cfGia });
+const tuChoiLenh = [];
+for (const l of ['/bin/sh', cfLa, 'cloudflared', path.join(mt.goc, 'khong-co', 'cloudflared')]) tuChoiLenh.push((await dieuKhien('POST', { cloudflared: l })).ma);
+kiem('lệnh không phải cloudflared của máy (lệnh khác, file tên cloudflared ở thư mục lạ, đường dẫn tương đối): từ chối và không chạy gì', JSON.stringify(tuChoiLenh) === '[403,403,400,403]' && !fs.existsSync(dauCf) && (await dieuKhien('GET')).j.on === false, tuChoiLenh);
+x = await dieuKhien('POST', { cloudflared: cfGia });
+kiem('bật xa bằng cloudflared: máy chủ chạy lệnh với đúng tham số và đọc tên miền từ đầu ra của nó', x.ma === 200 && x.j.on === true && x.j.host === 'gia-lap-thu.trycloudflare.com' && x.j.tunnel === 'cloudflared' && fs.readFileSync(dauCf, 'utf8').trim().endsWith(` tunnel --url http://127.0.0.1:${mt.cong} --no-autoupdate`) && song(pidCf()), [x, fs.existsSync(dauCf) && fs.readFileSync(dauCf, 'utf8')]);
+let pid1 = pidCf();
+await dieuKhien('DELETE');
+kiem('tắt xa: tiến trình cloudflared bị tắt theo', pid1 > 0 && await cho(() => !song(pid1), 3000, 'cloudflared giả đã tắt').then(() => true, () => false));
+fs.rmSync(dauCf, { force: true }); await dieuKhien('POST', { cloudflared: cfGia }); pid1 = pidCf();
+if (pid1 > 0) process.kill(pid1);
+kiem('cloudflared tự chết: xa tự tắt, khoá hết dùng được', pid1 > 0 && await cho(async () => (await dieuKhien('GET')).j.on === false, 3000, 'xa tự tắt').then(() => true, () => false));
+fs.rmSync(dauCf, { force: true }); x = await dieuKhien('POST', { cloudflared: cfGia }); pid1 = pidCf();
+await mc3.tat();
+kiem('máy chủ nhận SIGTERM: cloudflared chết theo', x.j.on === true && pid1 > 0 && await cho(() => !song(pid1), 3000, 'cloudflared giả chết theo máy chủ').then(() => true, () => false), mc3.nhatKy().slice(-300));
+fs.writeFileSync(cfHong, '#!/bin/sh\necho "2026-01-01T00:00:00Z ERR failed to request quick Tunnel: 429 Too Many Requests" >&2\nexit 1\n', { mode: 0o755 });
+mc3 = await batMayChu(mt, { DOCLAB_CLOUDFLARED: cfHong });
+x = await dieuKhien('POST', { cloudflared: cfHong });
+kiem('cloudflared thoát trước khi có đường hầm: báo lỗi kèm dòng cuối của nó, xa vẫn tắt', x.ma === 400 && /429 Too Many Requests/.test(x.j.error) && (await dieuKhien('GET')).j.on === false, x);
+await mc3.tat();
+
+/* 4d) Xa tự tắt: hết giờ rảnh, hết giờ tối đa; và máy chủ không tự thoát khi xa đang bật */
+const batXa = async () => { const y = await dieuKhien('POST', { host: HX }); return { Cookie: `dl_k=${String(y.j.url).split('?k=')[1]}`, ...DL }; };
+const goiDeu = async (ms, headers) => { const het = Date.now() + ms; let ma = 0; while (Date.now() < het) { ma = (await xa('/api/status', headers)).ma; await nghi(250); } return ma; };
+mc3 = await batMayChu(mt, { DOCLAB_XA_IDLE_MIN: '0.02' });   // 1,2 giây
+let ckT = await batXa();
+kiem('còn yêu cầu từ xa có khoá thì xa không tắt vì rảnh', await goiDeu(2600, ckT) === 200 && (await dieuKhien('GET')).j.on === true);
+await nghi(400); await api(mt, 'api/muc-luc');   // yêu cầu tại máy không tính là dùng từ xa
+kiem('hết giờ rảnh (DOCLAB_XA_IDLE_MIN) mà không có yêu cầu từ xa: xa tự tắt', await cho(async () => (await dieuKhien('GET')).j.on === false, 3000, 'xa tắt vì rảnh').then(() => true, () => false) && /remote off: no remote request/.test(mc3.nhatKy()), mc3.nhatKy().slice(-200));
+await batXa();
+kiem('yêu cầu từ xa không có khoá không giữ cho xa bật', await goiDeu(2600, DL) === 403 && (await dieuKhien('GET')).j.on === false);
+// Một luồng sự kiện mở từ xa rồi để đó (một tab bị bỏ quên trên điện thoại) không phải là yêu cầu mới: xa vẫn tắt khi hết giờ rảnh.
+ckT = await batXa();
+const boQuen = await new Promise(xong => {
+  const kq = { ma: 0, dong: false }, yc = http.request({ host: '127.0.0.1', port: mt.cong, path: '/api/events?vai=app', headers: { Host: HX, ...CF, Cookie: ckT.Cookie } }, res => { kq.ma = res.statusCode; res.on('data', () => xong(kq)); res.on('end', () => { kq.dong = true; }); res.on('error', () => { kq.dong = true; }); });
+  yc.on('error', () => xong(kq)); yc.end(); setTimeout(() => xong(kq), 3000);
+});
+await nghi(2600);
+kiem('một luồng sự kiện mở từ xa rồi bỏ đó không giữ cho xa bật: hết giờ rảnh thì xa tắt và luồng bị đóng', boQuen.ma === 200 && (await dieuKhien('GET')).j.on === false && boQuen.dong, boQuen);
+await mc3.tat();
+mc3 = await batMayChu(mt, { DOCLAB_XA_MAX_H: '0.0005' });   // 1,8 giây
+ckT = await batXa();
+kiem('hết giờ tối đa (DOCLAB_XA_MAX_H): xa tắt dù vẫn đang có yêu cầu', await goiDeu(2800, ckT) === 403 && (await dieuKhien('GET')).j.on === false && /remote off: it had been on for/.test(mc3.nhatKy()), mc3.nhatKy().slice(-200));
+await mc3.tat();
+mc3 = await batMayChu(mt, { DOCLAB_IDLE_MIN: '0.03' });   // máy chủ tự thoát sau 1,8 giây rảnh
+await batXa(); await nghi(3400);
+kiem('xa đang bật thì máy chủ không tự thoát vì rảnh', mc3.p.exitCode === null);
+await dieuKhien('DELETE');
+await cho(() => mc3.p.exitCode !== null, 6000, 'máy chủ tự thoát sau khi tắt xa').catch(() => {});
+kiem('tắt xa rồi thì máy chủ lại tự thoát khi rảnh', mc3.p.exitCode === 0, mc3.nhatKy().slice(-200));
+await mc3.tat();
 
 /* 5) Máy chủ tự thoát khi rảnh, và không thoát khi còn cửa sổ */
 const mc2 = await batMayChu(mt, { DOCLAB_IDLE_MIN: '0.03' });   // 1,8 giây
@@ -143,9 +271,59 @@ r = await chay(lenh, ['status'], envLenh);
 kiem('doc-lab status khi đang chạy', /"app":"DOC.LAB"/.test(r.ra) && /"windows":0/.test(r.ra), r.ra);
 r = await chay(lenh, ['goi', 'list_jobs', JSON.stringify({ project: mt.duAn })], envLenh);
 kiem('doc-lab goi gọi được công cụ', r.ma === 0 && JSON.parse(r.ra).jobs.length === 2, r.loi);
+kiem('doc-lab status khi chưa mở từ xa: có dòng "Mở từ xa: tắt."', (await chay(lenh, ['status'], envLenh)).ra.includes('\nMở từ xa: tắt.\n'));
+r = await chay(lenh, ['--help'], envLenh);
+kiem('doc-lab --help: có lệnh xa, và không in lẫn dòng mã nào', /doc-lab xa tat/.test(r.ra) && /DOCLAB_XA_IDLE_MIN/.test(r.ra) && !/^set -u/m.test(r.ra) && r.ra.trim().split('\n').every(d => !d.startsWith('#')), r.ra);
+// doc-lab xa: không bao giờ để phép thử chạy cloudflared thật. Lệnh luôn được chỉ tới cloudflared giả, trừ một lần cố ý để nó
+// không tìm thấy gì (thư mục nhà giả, PATH đã bỏ mọi thư mục có cloudflared).
+const envXa = { ...envLenh, DOCLAB_CLOUDFLARED: cfGia };
+const nhaGia = path.join(mt.goc, 'nha-gia'); fs.mkdirSync(nhaGia);
+const envKhongCo = { ...envLenh, HOME: nhaGia, PATH: process.env.PATH.split(path.delimiter).filter(d => !fs.existsSync(path.join(d, 'cloudflared'))).join(path.delimiter) };
+fs.rmSync(dauCf, { force: true });
+r = await chay(lenh, ['xa'], envKhongCo);
+kiem('doc-lab xa khi máy không có cloudflared: báo cách cài, không chạy gì, không bật mở từ xa', r.ma === 1 && r.ra === '' && /Không thấy lệnh cloudflared/.test(r.loi) && /DOCLAB_CLOUDFLARED/.test(r.loi) && !fs.existsSync(dauCf) && (await dieuKhien('GET')).j.on === false, r.loi);
+r = await chay(lenh, ['xa'], envXa);
+kiem('doc-lab xa khi máy chủ đang chạy không biết lệnh đó: máy chủ từ chối, lệnh nói cách làm', r.ma === 1 && r.ra === '' && /không chịu chạy/.test(r.loi) && /doc-lab stop/.test(r.loi) && !fs.existsSync(dauCf) && (await dieuKhien('GET')).j.on === false, r.ra + r.loi);
 r = await chay(lenh, ['stop'], envLenh);
 kiem('doc-lab stop tắt máy chủ', /Đã tắt/.test(r.ra), r.ra + r.loi);
 await cho(() => fetch(mt.url + 'api/status', { headers: { 'X-DocLab': '1' } }).then(() => false, () => true), 4000, 'máy chủ đã tắt').catch(() => {});
+r = await chay(lenh, ['xa', 'tat'], envXa);
+kiem('doc-lab xa tat khi máy chủ không chạy: nói rõ, không bật gì', r.ma === 0 && /không chạy/.test(r.ra) && await fetch(mt.url + 'api/status', { headers: { 'X-DocLab': '1' } }).then(() => false, () => true), r.ra + r.loi);
+r = await chay(lenh, ['xa'], envXa);
+const dongXa = r.ra.split('\n');
+kiem('doc-lab xa: tự bật máy chủ, in đúng hai dòng: link có khoá, rồi dòng nói link tự tắt khi nào', r.ma === 0 && dongXa.length === 3 && dongXa[2] === '' && /^https:\/\/gia-lap-thu\.trycloudflare\.com\/\?k=[A-Za-z0-9_-]{43}$/.test(dongXa[0]) && /^Link tự tắt sau 120 phút không có yêu cầu từ xa nào, và muộn nhất lúc \d\d:\d\d ngày \d\d\/\d\d\. Tắt ngay: doc-lab xa tat\. Đường hầm vừa mở: link có thể cần tới một phút mới vào được$/.test(dongXa[1]) && r.loi === '', r.ra + r.loi);
+const pidXa = pidCf();
+j = await (await api(mt, 'api/status')).json();
+kiem('sau doc-lab xa: máy chủ chạy, không có cửa sổ nào, cloudflared là con của máy chủ', j.windows === 0 && j.remote.on === true && song(pidXa) && fs.readFileSync(`/proc/${pidXa}/stat`, 'utf8').split(') ')[1].split(' ')[1] === String(j.pid), j);
+r = await chay(lenh, ['xa'], envKhongCo);
+kiem('doc-lab xa khi đang bật: in lại đúng link đang có (hai dòng, không còn lời dặn chờ), không cần tìm cloudflared', r.ma === 0 && r.ra === `${dongXa[0]}\n${dongXa[1].split('. Đường hầm vừa mở')[0]}\n` && r.loi === '' && pidCf() === pidXa, r.ra + r.loi);
+r = await chay(lenh, ['status'], envLenh);
+kiem('doc-lab status khi đang mở từ xa: nói đang bật ở tên miền nào, không in khoá', r.ra.includes('Mở từ xa: đang bật ở https://gia-lap-thu.trycloudflare.com/ ') && !r.ra.includes(dongXa[0].split('?k=')[1]), r.ra);
+r = await goi(mt, 'status');
+kiem('công cụ status: viewer.remote có on và url có khoá', r.ma === 0 && r.kq.viewer.remote?.on === true && r.kq.viewer.remote.url === dongXa[0], r.loi || r.kq?.viewer);
+r = await chay(lenh, ['xa', 'tat'], envLenh);
+kiem('doc-lab xa tat: tắt, cloudflared chết, máy chủ vẫn chạy', r.ma === 0 && /Đã tắt mở từ xa/.test(r.ra) && await cho(() => !song(pidXa), 3000, 'cloudflared giả đã tắt').then(() => true, () => false) && (await (await api(mt, 'api/status')).json()).remote.on === false, r.ra + r.loi);
+r = await chay(lenh, ['xa', 'tat'], envLenh);
+kiem('doc-lab xa tat lần nữa: báo là không bật', r.ma === 0 && /Mở từ xa không bật/.test(r.ra), r.ra + r.loi);
+r = await goi(mt, 'status');
+kiem('công cụ status khi xa tắt: viewer.remote chỉ có on = false', r.ma === 0 && JSON.stringify(r.kq.viewer.remote) === '{"on":false}', r.kq?.viewer);
+r = await chay(lenh, ['xa', 'lạ'], envXa);
+kiem('doc-lab xa với tham số lạ: mã thoát 2, không bật gì', r.ma === 2 && (await (await api(mt, 'api/status')).json()).remote.on === false);
+fs.rmSync(dauCf, { force: true }); await chay(lenh, ['xa'], envXa);
+const pidXa2 = pidCf();
+r = await chay(lenh, ['stop'], envLenh);
+kiem('doc-lab stop khi đang mở từ xa: máy chủ tắt và cloudflared chết theo', /Đã tắt/.test(r.ra) && pidXa2 > 0 && await cho(() => !song(pidXa2), 4000, 'cloudflared giả chết theo máy chủ').then(() => true, () => false), r.ra + r.loi);
+await cho(() => fetch(mt.url + 'api/status', { headers: { 'X-DocLab': '1' } }).then(() => false, () => true), 4000, 'máy chủ đã tắt').catch(() => {});
 r = await chay(lenh, ['status'], envLenh);
 kiem('sau khi tắt: không còn máy chủ ở cổng thử', /không chạy/.test(r.ra), r.ra);
+// Máy chủ đang chạy là bản cũ, chưa có /api/xa (tình trạng ngay sau khi cài lệnh mới mà chưa khởi động lại máy chủ): một máy chủ giả đóng vai nó.
+const mayCu = http.createServer((req, res) => { const st = req.url === '/api/status'; res.writeHead(st ? 200 : 404, { 'Content-Type': 'application/json' }); res.end(JSON.stringify(st ? { app: 'DOC.LAB', version: '0.1.0', pid: 1, windows: 1, pages: 0 } : { error: `no route ${req.method} ${req.url}` })); });
+await new Promise(x => mayCu.listen(mt.cong, '127.0.0.1', x));
+fs.rmSync(dauCf, { force: true });
+r = await chay(lenh, ['xa'], envXa);
+const r2 = await chay(lenh, ['xa', 'tat'], envXa);
+kiem('doc-lab xa và doc-lab xa tat khi máy chủ đang chạy là bản cũ: nói rõ là bản cũ và cách làm, không chạy cloudflared', r.ma === 1 && r.ra === '' && /bản cũ/.test(r.loi) && /doc-lab stop/.test(r.loi) && r2.ma === 1 && /bản cũ/.test(r2.loi) && !fs.existsSync(dauCf), [r, r2]);
+r = await chay(lenh, ['status'], envLenh);
+kiem('doc-lab status với máy chủ bản cũ: in trạng thái như trước, không thêm dòng mở từ xa', r.ma === 0 && /"app":"DOC.LAB"/.test(r.ra) && !/Mở từ xa/.test(r.ra), r.ra);
+await new Promise(x => { mayCu.closeAllConnections(); mayCu.close(x); });
 process.exit(ket());

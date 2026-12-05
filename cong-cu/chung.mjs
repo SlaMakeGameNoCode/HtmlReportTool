@@ -64,8 +64,9 @@ function timChrome() {
   try { for (const v of fs.readdirSync(goc).sort().reverse()) { const f = path.join(goc, v, 'chrome-headless-shell'); if (fs.existsSync(f)) return f; } } catch { /* không có */ }
   throw new Error('Không thấy chrome-headless-shell. Đặt biến DOCLAB_CHROME trỏ tới một Chrome chạy được không màn hình.');
 }
-export async function moChrome(mt) {
-  const cr = spawn(timChrome(), ['--remote-debugging-port=0', `--user-data-dir=${path.join(mt.goc, 'chrome')}`, '--window-size=1680,1000', '--no-first-run', 'about:blank']);
+// `co`: tham số thêm cho Chrome (ví dụ dặn nó coi một tên miền là một địa chỉ tại máy).
+export async function moChrome(mt, co = []) {
+  const cr = spawn(timChrome(), ['--remote-debugging-port=0', `--user-data-dir=${path.join(mt.goc, 'chrome')}`, '--window-size=1680,1000', '--no-first-run', ...co, 'about:blank']);
   const ws = await new Promise((ok, hong) => {
     let dem = ''; const t = setTimeout(() => hong(new Error('Chrome không mở cổng điều khiển')), 20000);
     cr.stderr.on('data', d => { dem += d; const m = dem.match(/ws:\/\/[^\s]+/); if (m) { clearTimeout(t); ok(new WebSocket(m[0])); } });
@@ -86,22 +87,28 @@ export async function moChrome(mt) {
   });
   const lenh = (method, params = {}, sessionId) => new Promise((ok, hong) => { const id = ++stt; doi.set(id, [ok, hong]); ws.send(JSON.stringify({ id, method, params, sessionId })); });
   await lenh('Browser.grantPermissions', { permissions: ['clipboardReadWrite', 'clipboardSanitizedWrite'], origin: mt.url.replace(/\/$/, '') }).catch(() => {});
-  const gan = async (targetId, rong, cao) => {
+  // `diDong`: giả lập điện thoại (màn cảm ứng, kiểu bày của trình duyệt di động). `tach`: mở trang trong một hồ sơ trình duyệt riêng,
+  // không chung cookie với các trang khác.
+  const gan = async (targetId, rong, cao, diDong = false) => {
     const { sessionId: s } = await lenh('Target.attachToTarget', { targetId, flatten: true });
     await lenh('Page.enable', {}, s); await lenh('Runtime.enable', {}, s);
     await lenh('Emulation.setFocusEmulationEnabled', { enabled: true }, s);
-    if (rong) await lenh('Emulation.setDeviceMetricsOverride', { width: rong, height: cao, deviceScaleFactor: 1, mobile: false }, s);
-    return trang(lenh, s, targetId, choSuKien);
+    if (rong) await lenh('Emulation.setDeviceMetricsOverride', { width: rong, height: cao, deviceScaleFactor: 1, mobile: diDong }, s);
+    if (diDong) await lenh('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 1 }, s);
+    return trang(lenh, s, targetId, choSuKien, diDong);
   };
   return {
     lenh, loiTrang, gan,
-    moTrang: async (url, rong = 1500, cao = 1000) => { const { targetId } = await lenh('Target.createTarget', { url: 'about:blank' }); const t = await gan(targetId, rong, cao); await t.den(url); return t; },
+    moTrang: async (url, rong = 1500, cao = 1000, diDong = false, tach = false) => {
+      const browserContextId = tach ? (await lenh('Target.createBrowserContext')).browserContextId : undefined;
+      const { targetId } = await lenh('Target.createTarget', { url: 'about:blank', browserContextId }); const t = await gan(targetId, rong, cao, diDong); await t.den(url); return t;
+    },
     cacTrang: async () => (await lenh('Target.getTargets')).targetInfos.filter(t => t.type === 'page'),
     dong: () => new Promise(x => { cr.on('close', x); cr.kill(); }),
   };
 }
 // Một trang đang điều khiển. `khung` là bộ chọn CSS của một khung (iframe) cùng nguồn gốc: có thì mọi thao tác diễn ra trong khung đó.
-function trang(lenh, s, targetId, choSuKien) {
+function trang(lenh, s, targetId, choSuKien, diDong = false) {
   const js = async (b, khung) => {
     const than = khung ? `(async () => { const W = globalThis.document.querySelector(${JSON.stringify(khung)}).contentWindow, document = W.document, window = W, innerHeight = W.innerHeight, getComputedStyle = W.getComputedStyle.bind(W); return (${b}); })()` : b;
     const r = await lenh('Runtime.evaluate', { expression: than, returnByValue: true, awaitPromise: true }, s);
@@ -110,11 +117,23 @@ function trang(lenh, s, targetId, choSuKien) {
   };
   const lech = khung => (khung ? js(`(() => { const r = document.querySelector(${JSON.stringify(khung)}).getBoundingClientRect(); return { x: r.left, y: r.top }; })()`) : { x: 0, y: 0 });
   const chuot = (type, x, y, them = {}) => lenh('Input.dispatchMouseEvent', { type, x, y, button: 'left', clickCount: 1, ...them }, s);
-  const bam = async (sel, khung) => {
+  const tam = async (sel, khung) => {   // tâm của một phần tử trong khung nhìn; cuộn tới nó nếu nó nằm ngoài
     const p = await js(`(() => { const e = document.querySelector(${JSON.stringify(sel)}); if (!e) return null; const r0 = e.getBoundingClientRect(); if (r0.top < 150 || r0.bottom > innerHeight - 10) e.scrollIntoView({ block: 'center' }); const r = e.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2, w: r.width }; })()`, khung);
     if (!p || !(p.w > 0)) throw new Error('không thấy nút: ' + sel);
     const d = await lech(khung);
-    await chuot('mousePressed', p.x + d.x, p.y + d.y); await chuot('mouseReleased', p.x + d.x, p.y + d.y); await nghi(60);
+    return { x: p.x + d.x, y: p.y + d.y };
+  };
+  // Bấm chuột; ở trang giả lập điện thoại thì chạm bằng ngón tay.
+  const bam = async (sel, khung) => {
+    const p = await tam(sel, khung);
+    if (diDong) return cham(p.x, p.y);
+    await chuot('mousePressed', p.x, p.y); await chuot('mouseReleased', p.x, p.y); await nghi(60);
+  };
+  // Ngón tay chạm vào một điểm rồi nhả; `giu` > 0: nhấn giữ chừng đó mili giây rồi mới nhả.
+  const cham = async (x, y, giu = 0) => {
+    await lenh('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: Math.round(x), y: Math.round(y) }] }, s);
+    if (giu) await nghi(giu);
+    await lenh('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }, s); await nghi(120);
   };
   // Bôi đen một cụm chữ trong khối có mã `ma` bằng cách kéo chuột từ đầu tới cuối cụm.
   const boiDen = async (ma, doan, khung) => {
@@ -145,7 +164,7 @@ function trang(lenh, s, targetId, choSuKien) {
     await nghi(200);
   };
   return {
-    s, targetId, js, bam, boiDen, keoChuot,
+    s, targetId, js, bam, cham, boiDen, keoChuot,
     den: url => lenh('Page.navigate', { url }, s),
     go: chu => lenh('Input.insertText', { text: chu }, s),
     phim: async chu => { for (const ch of chu) { await lenh('Input.dispatchKeyEvent', { type: 'keyDown', key: ch, text: ch }, s); await lenh('Input.dispatchKeyEvent', { type: 'keyUp', key: ch }, s); } },
