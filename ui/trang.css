@@ -21,7 +21,7 @@ h2{font-size:1.36em;font-weight:700;line-height:1.3;max-width:30em}
 h3{font-size:1.06em;font-weight:700;margin-top:12px}
 .to>h3{margin:22px 0 10px}
 p{max-width:44em}
-button,textarea{font:inherit;color:inherit}
+button,textarea,input{font:inherit;color:inherit}
 button{cursor:pointer}
 :focus-visible{outline:2px solid var(--but);outline-offset:2px}
 .nho{font-size:.88em} .mo{color:var(--chi)}
@@ -51,6 +51,9 @@ button{cursor:pointer}
 .so-ghi{background:var(--da);color:var(--muc);border-radius:9px;padding:0 6px;font-size:.82em;font-weight:700}
 .cham{width:9px;height:9px;border-radius:50%;background:var(--but);flex:none}
 .tab[aria-selected="true"] .cham{background:#fff}
+/* Dấu "mới" trên nút tab: câu đó có phương án AI vừa thêm mà người đọc chưa nhìn thấy */
+.tab-moi{background:var(--but);color:#fff;border-radius:9px;padding:0 7px;font-size:.82em;font-weight:700}
+.tab[aria-selected="true"] .tab-moi{background:#fff;color:var(--muc)}
 
 /* Tờ nội dung. Mỗi hàng: nội dung bên trái, ô ghi chú bên phải. Tờ hẹp thì ô ghi chú xuống dưới nội dung. */
 .to{padding:22px 24px 20px;container:to/inline-size;position:relative}
@@ -112,6 +115,18 @@ ul.ds,ol.ds{padding-left:1.4em;margin-bottom:4px}
 @container to (max-width:560px){.truong{grid-template-columns:1fr}}
 .pa .nut{margin:4px 0 6px;justify-self:start}
 .pa.chon .nut{background:var(--dau);border-color:var(--dau);color:#fff}
+/* Phương án AI thêm vào sau khi trang đã viết mang nhãn "Mới thêm". Phương án chủ dự án tự thêm: nút thêm, khung viết, rồi một thẻ
+   nằm sau các phương án của AI, mang tên "Phương án của bạn". */
+.moi-them{font-size:.82em;font-weight:700;color:#fff;background:var(--but);border-radius:8px;padding:0 8px}
+.cho-rieng{min-width:0}
+.cho-rieng:empty{display:none}
+.cho-rieng>.dong{margin-bottom:0}
+.cho-rieng>.dong .nut{justify-self:start}
+.pr-la{white-space:pre-wrap;overflow-wrap:anywhere}
+.pr-khung{border:2px solid var(--dau);border-radius:var(--bo-nho);background:var(--giay);padding:10px 12px 12px;min-width:0}
+.pr-khung label{display:block;font-size:.88em;font-weight:600;color:var(--chi);margin:8px 0 4px}
+.pr-khung input,.pr-khung textarea{width:100%;max-width:none;display:block;background:#fff;border:1px solid var(--chi);border-radius:var(--bo-nho);padding:9px 11px;line-height:1.5}
+.pr-khung .hang{margin-top:10px}
 label.o{display:block;font-weight:700;margin:14px 0 6px}
 textarea{width:100%;max-width:44em;min-height:84px;display:block;background:#fff;border:1px solid var(--chi);border-radius:var(--bo-nho);padding:9px 11px;resize:vertical;line-height:1.5}
 .hang{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
@@ -183,6 +198,9 @@ html.man-hep .nut,html.man-hep .tab{min-height:46px}
 html.man-hep .tab{padding:6px 12px 6px 9px;font-size:.95em}
 html.man-hep .nut-chu{min-height:44px;padding:8px 10px}
 html.man-hep .pa .nut{justify-self:stretch;width:100%;min-height:50px}
+html.man-hep .cho-rieng>.dong .nut{justify-self:stretch;width:100%;min-height:50px}
+html.man-hep .pr-khung input{min-height:46px}
+html.man-hep .pr-khung .hang .nut{flex:1 1 auto;width:auto;min-height:46px}
 html.man-hep .chung .nut,html.man-hep .cuoi-to .nut{flex:1 1 auto}
 html.man-hep .nhap .hang .nho,html.man-hep .chi-rong,html:not(.man-hep) .chi-hep{display:none}
 html.man-hep #noi{position:fixed;left:8px;right:8px;top:auto;bottom:calc(8px + env(safe-area-inset-bottom,0px));padding:6px;gap:6px}

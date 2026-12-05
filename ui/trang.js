@@ -2,7 +2,7 @@
 // Mọi thay đổi tự lưu vào thư mục dự án qua máy chủ của app (PUT /api/tra-loi). Trang chạy trong một khung của cửa sổ app,
 // hoặc một mình trong cửa sổ riêng. File này cũng được nhúng vào bản lưu .html của từng vòng (app/tinh.mjs): khi đó dữ liệu
 // nằm sẵn trong trang (thẻ #du-lieu) và trang chỉ để đọc.
-import { NHAN, lapKhoi, tenPA, tron } from './khoi.mjs';
+import { NHAN, lapKhoi, soGoc, tenPA, tron } from './khoi.mjs';
 
 const $ = id => document.getElementById(id);
 const TINH = $('du-lieu') ? JSON.parse($('du-lieu').textContent) : null;
@@ -10,8 +10,11 @@ const Q = new URLSearchParams(location.search);
 const NOI = { duAn: Q.get('duAn'), viec: Q.get('viec'), vong: Q.get('vong') };
 const TEN_LOAI = { hoi: 'Bạn hỏi', gopy: 'Bạn góp ý' };
 let R = null, DL = [], KHOI = {};
-let S = { chon: {}, loi: {}, ghi: [], nhap: null, stt: 0, sua: 0, gui: null };   // mọi thứ chủ dự án làm trên trang
+// Mọi thứ chủ dự án làm trên trang. chon[<câu>] là số thứ tự của phương án được chọn, hoặc 'rieng' khi đó là phương án họ tự thêm
+// (rieng[<câu>] = { ten, la }; mỗi câu một cái).
+let S = { chon: {}, rieng: {}, loi: {}, ghi: [], nhap: null, stt: 0, sua: 0, gui: null };
 let rev = 0, tab = 0, khoa = false, lech = false, chonTam = null;
+let coRieng = true;   // máy chủ đang chạy biết lưu phương án tự thêm; máy chủ bản trước 0.2.0 thì bỏ nó đi không báo, nên khi đó không mời thêm
 let hen = null, dangLuu = false, canLuu = false, luuLuc = 0, loiLuu = '', suaSauGui = false;
 // Màn hẹp (điện thoại): tính theo bề rộng của cả màn (cửa sổ ngoài cùng), không theo bề rộng của ô chứa trang, nên một ô hẹp trên
 // màn rộng vẫn giữ kiểu màn rộng. Phần bày biện nằm dưới html.man-hep trong trang.css.
@@ -102,21 +105,43 @@ function veVan(t) {
     return `<${b.k} class="ds">${b.c.map((_, j) => `<li>${dong(o(`${k}/${j}`, 'span'), `${k}/${j}`)}</li>`).join('')}</${b.k}>`;
   }).join('');
 }
+// Thẻ của một phương án AI viết. Phương án AI thêm vào sau khi trang đã viết (p.moi) mang nhãn "Mới thêm" ở mọi nơi nó hiện.
 function vePA(t, k) {
   const p = t.pa[k], g = `${t.id}/pa${k}`;
-  const bac = t.thang === true && t.pa.length === 3 ? `<span class="bac m${k}" aria-hidden="true"><i></i><i></i><i></i></span>` : '';
-  const dau = `<div class="pa-dau">${bac}<span class="muc-ten">${tenPA(t, k)}</span>${t.nghieng === k ? '<span class="nghieng">AI nghiêng về phương án này</span>' : ''}<span class="dau-chon">Đã chọn</span><h4>${o(g + '/ten', 'span')}</h4></div>`;
+  const bac = t.thang === true && soGoc(t) === 3 && k < 3 ? `<span class="bac m${k}" aria-hidden="true"><i></i><i></i><i></i></span>` : '';
+  const dau = `<div class="pa-dau">${bac}<span class="muc-ten">${tenPA(t, k)}</span>${p.moi ? '<span class="moi-them">Mới thêm</span>' : ''}${t.nghieng === k ? '<span class="nghieng">AI nghiêng về phương án này</span>' : ''}<span class="dau-chon">Đã chọn</span><h4>${o(g + '/ten', 'span')}</h4></div>`;
   const truong = NHAN.filter(n => p[n[0]]).map(n => dong(`<div class="truong"><div class="nhan">${n[1]}</div><div>${o(`${g}/${n[0]}`, 'span')}</div></div>`, `${g}/${n[0]}`)).join('');
   return `<article class="pa" data-pa="${k}">${dong(dau, g + '/ten')}${truong}${dong(`<button class="nut an-khi-xem" data-chon="${k}">Chọn phương án này</button>`)}</article>`;
 }
+// Dòng đề trên các phương án của một câu. Một thang có phương án thêm vào sau thì chỉ các mức gốc mới xếp từ thấp đến cao.
+function tenSoPA(t) {
+  const SO = ['', 'một', 'hai', 'ba', 'bốn'], goc = soGoc(t), them = t.pa.length - goc, hoa = s => s.charAt(0).toUpperCase() + s.slice(1);
+  return `${hoa(SO[t.pa.length])} phương án${t.thang !== true ? '' : them ? `: ${SO[goc]} mức từ thấp đến cao và ${SO[them]} phương án thêm` : ', từ thấp đến cao'}`;
+}
 function veCau(t) {
-  const id = t.id, so = { 2: 'Hai', 3: 'Ba', 4: 'Bốn' }[t.pa.length];
+  const id = t.id;
   let h = '';
   if (t.loi) h += dong(`<p class="loi"><span class="dan">Bạn viết</span>${o(id + '/loi', 'span', 'trich')}</p>`, id + '/loi');
   h += dong(`<p class="lo${t.nhanLo ? ' thuong' : ''}"><b class="dan-do">${esc(t.nhanLo || 'Điều tôi lo.')}</b> ${o(id + '/lo', 'span')}</p>`, id + '/lo');
-  h += `<h3>${so} phương án${t.thang === true ? ', từ thấp đến cao' : ''}</h3><div class="ds-pa">${t.pa.map((_, k) => vePA(t, k)).join('')}</div>`;
+  // Sau các phương án của AI là chỗ của phương án chủ dự án tự thêm (veRieng). Phương án AI thêm vào sau được chèn ngay trước chỗ đó.
+  h += `<h3 data-so-pa>${tenSoPA(t)}</h3><div class="ds-pa">${t.pa.map((_, k) => vePA(t, k)).join('')}<div class="cho-rieng" data-pa-rieng="${id}"></div></div>`;
   if (t.vi) h += dong(`<p class="vi"><b>Vì sao tôi nghiêng về ${thuong(tenPA(t, t.nghieng))}:</b> ${o(id + '/vi', 'span')}</p>`, id + '/vi');
   return h + dong(`<div class="an-khi-xem"><label class="o" for="loi-${id}">Ý của bạn cho câu này</label><textarea id="loi-${id}" data-loi="${id}" placeholder="Không bắt buộc. Ví dụ: chọn phương án này nhưng bỏ ý ..."></textarea></div>`);
+}
+// Phương án của chủ dự án cho một câu, mỗi câu một cái: nút "Thêm phương án của tôi", khung viết (khung = true: thêm mới hoặc sửa),
+// hoặc thẻ đã lưu. Nó nằm trong file câu trả lời (S.rieng), không nằm trong trang của AI: không có mã khối, không có phần hệ quả.
+function veRieng(id, khung) {
+  const el = document.querySelector(`[data-pa-rieng="${id}"]`), r = S.rieng[id];
+  if (!el) return;
+  if (khung) el.innerHTML = dong('<div class="pr-khung"><b>Phương án của bạn</b>' +
+    `<label for="pr-ten-${id}">Tên phương án</label><input type="text" id="pr-ten-${id}" maxlength="300" autocomplete="off" value="${esc(r ? r.ten : '')}" placeholder="Tên ngắn gọn của phương án">` +
+    `<label for="pr-la-${id}">Mô tả</label><textarea id="pr-la-${id}" placeholder="Không bắt buộc. Vài dòng nói phương án này là gì.">${esc(r ? r.la || '' : '')}</textarea>` +
+    '<div class="hang"><button class="nut chinh" data-pr="luu">Lưu phương án</button><button class="nut nhe" data-pr="bo">Bỏ</button></div></div>');
+  else if (r) el.innerHTML = '<article class="pa pa-rieng" data-pa="rieng">' +
+    dong(`<div class="pa-dau"><span class="muc-ten">Phương án của bạn</span><span class="dau-chon">Đã chọn</span><h4>${esc(r.ten)}</h4></div>`) + (r.la ? dong(`<div class="truong"><div class="nhan">Mô tả</div><div class="pr-la">${esc(r.la)}</div></div>`) : '') +
+    dong('<div class="hang an-khi-xem"><button class="nut" data-chon="rieng">Chọn phương án này</button><button class="nut-chu nho" data-pr="sua">Sửa</button><button class="nut-chu nho" data-pr="xoa">Xoá</button></div>') + '</article>';
+  else el.innerHTML = coRieng && !khoa ? dong('<button class="nut nhe" data-pr="them">Thêm phương án của tôi</button>') : '';
+  toChon(timTab(id));
 }
 function veTo(t, i) {
   return `<section class="hop to" role="tabpanel" aria-label="${esc(t.nhan)}" data-to="${t.id}" hidden>` +
@@ -148,11 +173,47 @@ function veCho(ma) {
   if (to) to.classList.toggle('co-le', ghiCuaTab(id).length > 0 || !!(S.nhap && S.nhap.tab === id));
 }
 const toLai = ma => { const el = document.querySelector(`[data-k="${ma}"]`); if (el) el.innerHTML = htmlKhoi(ma); };
+// Phương án AI thêm vào sau mà chủ dự án chưa nhìn thấy: nút tab của câu đó mang dấu "mới" cho tới khi thẻ của phương án hiện ra
+// giữa màn hình. Thẻ nào đã thấy thì nhớ trong trình duyệt (localStorage), để lần mở sau không báo lại. chuaXem giữ mã "<câu>/pa<k>".
+const chuaXem = new Set(), KHOA_XEM = () => `doclab:pa-xem:${NOI.duAn}|${NOI.viec}|${NOI.vong}`;
+const DAU_MOI = '<span class="tab-moi" title="AI vừa thêm một phương án vào câu này">mới<span class="sr">: có phương án vừa thêm</span></span>';
+const coMoi = t => !!t.pa && t.pa.some((_, k) => chuaXem.has(`${t.id}/pa${k}`));
+const docXem = () => { try { const d = JSON.parse(localStorage.getItem(KHOA_XEM()) || '[]'); return Array.isArray(d) ? d : []; } catch { return []; } };
+// Đặt hoặc gỡ dấu "mới" trên đúng một nút tab. Không vẽ lại cả hàng tab: việc này xảy ra lúc AI thêm phương án hoặc lúc trang cuộn,
+// không phải lúc người đọc bấm, và vẽ lại cả hàng đúng lúc họ đang bấm một tab thì lần bấm đó hụt. Nút tab rộng ra có thể làm hàng
+// tab xuống dòng và đầu trang cao thêm, đẩy cả trang đi một dòng: giữ chỗ đang đọc đứng yên (giuChoNhin).
+function dauTab(id) {
+  const i = DL.findIndex(t => t.id === id), nut = i < 0 ? null : document.querySelector(`[data-tab="${i}"]`);
+  if (!nut) return;
+  const co = coMoi(DL[i]), dau = nut.querySelector('.tab-moi');
+  if (co !== !!dau) giuChoNhin(() => { if (co) nut.insertAdjacentHTML('beforeend', DAU_MOI); else dau.remove(); });
+}
+function daXem(ma) {
+  if (!chuaXem.delete(ma) && docXem().includes(ma)) return;
+  try { localStorage.setItem(KHOA_XEM(), JSON.stringify([...new Set([...docXem(), ma])])); } catch { /* không nhớ được thì lần mở sau báo lại */ }
+  dauTab(ma.split('/pa')[0]);
+}
+const nhin = typeof IntersectionObserver !== 'function' ? null : new IntersectionObserver(ds => {
+  for (const e of ds) {
+    const ma = `${e.target.closest('.to').dataset.to}/pa${e.target.dataset.pa}`;
+    if (e.isIntersecting) { nhin.unobserve(e.target); daXem(ma); }
+    else if (!chuaXem.has(ma)) { chuaXem.add(ma); dauTab(ma.split('/pa')[0]); }
+  }
+}, { rootMargin: '-20% 0px -20% 0px' });
+// Theo dõi thẻ của một phương án thêm vào sau. Trình duyệt báo ngay lần đầu thẻ đang hiện hay không: đang hiện thì coi như đã thấy,
+// không thì nút tab mang dấu "mới". Trình duyệt không có cách theo dõi đó: tab đang mở coi như đã thấy, tab khác thì chờ tới khi mở.
+function theoDoiMoi(t, k) {
+  const ma = `${t.id}/pa${k}`, el = document.querySelector(`[data-to="${t.id}"] [data-pa="${k}"]`);
+  if (TINH || khoa || !el) return;
+  if (nhin) nhin.observe(el);
+  else if (DL[tab] === t) daXem(ma);
+  else { chuaXem.add(ma); dauTab(t.id); }
+}
 function veMucLuc() {
   $('tabs').innerHTML = DL.map((t, i) => {
     const n = ghiCuaTab(t.id).length, xong = t.pa && S.chon[t.id] != null;
     return `<button class="tab${xong ? ' xong' : ''}${t.pa ? '' : ' van'}" role="tab" data-tab="${i}" aria-selected="${i === tab}"><span class="o-dau" aria-hidden="true"></span>${esc(t.nhan)}` +
-      `${xong ? '<span class="sr">, đã chọn</span>' : ''}${n ? `<span class="so-ghi" title="Số câu hỏi và góp ý của bạn ở phần này">${n}<span class="sr"> ghi chú</span></span>` : ''}</button>`;
+      `${xong ? '<span class="sr">, đã chọn</span>' : ''}${n ? `<span class="so-ghi" title="Số câu hỏi và góp ý của bạn ở phần này">${n}<span class="sr"> ghi chú</span></span>` : ''}${coMoi(t) ? DAU_MOI : ''}</button>`;
   }).join('');
 }
 function veTrangThai() {
@@ -171,9 +232,10 @@ function veTrangThai() {
   tt.innerHTML = dau + esc(l); tt.classList.toggle('loi', !!loiLuu);
   if (!TINH) { $('sau-gui').hidden = !S.gui || khoa; $('gui').textContent = S.gui ? 'Đã gửi cho AI' : 'Gửi cho AI'; }
 }
+// Đánh dấu thẻ đang được chọn của một câu. Thẻ mang data-pa là số thứ tự của phương án, hoặc 'rieng' với phương án của chủ dự án.
 function toChon(t) {
-  document.querySelectorAll(`[data-to="${t.id}"] .pa`).forEach((el, k) => {
-    const c = S.chon[t.id] === k;
+  document.querySelectorAll(`[data-to="${t.id}"] .pa`).forEach(el => {
+    const c = String(S.chon[t.id]) === el.dataset.pa;
     el.classList.toggle('chon', c);
     el.querySelector('[data-chon]').textContent = c ? 'Bỏ chọn phương án này' : 'Chọn phương án này';
   });
@@ -182,6 +244,7 @@ const KHOA_TAB = () => `doclab:tab:${NOI.duAn}|${NOI.viec}|${NOI.vong}`;
 function moTab(i, cuon) {
   tab = Math.max(0, Math.min(DL.length - 1, i));
   document.querySelectorAll('.to').forEach((k, j) => { k.hidden = j !== tab; });
+  if (!nhin) for (const ma of [...chuaXem]) if (ma.startsWith(DL[tab].id + '/pa')) daXem(ma);   // không theo dõi được thẻ: mở tab là coi như đã thấy
   veMucLuc();
   if (!TINH) try { localStorage.setItem(KHOA_TAB(), String(tab)); } catch { /* không nhớ được tab thì thôi */ }
   // Màn hẹp: đầu trang không dính, nên sang phần khác thì cuộn tới đầu phần đó, không cuộn về các tab.
@@ -190,8 +253,54 @@ function moTab(i, cuon) {
 function ve() {
   $('than').innerHTML = DL.map(veTo).join('');
   Object.keys(KHOI).forEach(veCho);
-  for (const t of DL) if (t.pa) { toChon(t); document.querySelector(`[data-loi="${t.id}"]`).value = S.loi[t.id] || ''; }
+  for (const t of DL) if (t.pa) { veRieng(t.id); document.querySelector(`[data-loi="${t.id}"]`).value = S.loi[t.id] || ''; }
   moTab(tab); veTrangThai();
+  // Phương án AI đã thêm từ trước lần mở này mà chủ dự án chưa nhìn thấy: nút tab của câu đó mang dấu "mới".
+  if (TINH || khoa) return;
+  const xem = docXem();
+  for (const t of DL) if (t.pa) t.pa.forEach((p, k) => { if (p.moi && !xem.includes(`${t.id}/pa${k}`)) theoDoiMoi(t, k); });
+}
+
+/* ───────── phương án của chủ dự án ───────── */
+// Mở khung viết: thêm mới, hoặc sửa phương án đã có (thẻ nhường chỗ cho khung tới khi bấm Lưu phương án hoặc Bỏ).
+function moRieng(id) {
+  veRieng(id, true);
+  const oTen = $('pr-ten-' + id);
+  oTen.focus({ preventScroll: true });
+  oTen.setSelectionRange(oTen.value.length, oTen.value.length);
+  const r = oTen.closest('.pr-khung').getBoundingClientRect();
+  if (r.top < 130 || r.bottom > window.innerHeight - 16) oTen.closest('.pr-khung').scrollIntoView({ block: r.height > window.innerHeight - 150 ? 'start' : 'center' });
+}
+// Lưu khung đang mở của một câu. Phương án vừa thêm thì được chọn luôn; sửa một phương án đã có thì lựa chọn của câu giữ nguyên.
+function luuRieng(id) {
+  const oTen = $('pr-ten-' + id), oLa = $('pr-la-' + id);
+  if (!oTen) return false;
+  const ten = oTen.value.trim();
+  if (!ten) { oTen.value = ''; oTen.placeholder = 'Phương án cần có tên. Gõ tên vào đây rồi bấm lưu.'; oTen.focus({ preventScroll: true }); return false; }
+  if (!S.rieng[id]) S.chon[id] = 'rieng';
+  S.rieng[id] = { ten, la: oLa.value.trim() };
+  luu(); veRieng(id); veMucLuc();
+  return true;
+}
+function xoaRieng(id, nut) {
+  if (!nut.dataset.chac) {   // bấm lần đầu chỉ hỏi lại, như xoá một ghi chú
+    nut.dataset.chac = '1'; nut.textContent = 'Bấm lần nữa để xoá';
+    setTimeout(() => { if (nut.isConnected) { delete nut.dataset.chac; nut.textContent = 'Xoá'; } }, 4000);
+    return;
+  }
+  delete S.rieng[id];
+  if (S.chon[id] === 'rieng') delete S.chon[id];   // nó đang là phương án được chọn thì câu trở lại chưa chọn
+  luu(); veRieng(id); veMucLuc();
+}
+// Lúc gửi mà còn khung đang mở: khung đã có tên thì lưu luôn, như ô ghi chú đang gõ (không bỏ chữ đã gõ). Trả về nhãn của các câu
+// có khung chưa có tên: phần đó chưa được lưu, lời báo sau khi gửi nhắc lại.
+function chotRieng() {
+  const con = [];
+  for (const el of document.querySelectorAll('[data-pa-rieng]')) {
+    const id = el.dataset.paRieng, oTen = $('pr-ten-' + id);
+    if (oTen && !(oTen.value.trim() && luuRieng(id)) && (oTen.value.trim() || $('pr-la-' + id).value.trim())) con.push(timTab(id).nhan);
+  }
+  return con;
 }
 
 /* ───────── hỏi và góp ý ───────── */
@@ -286,7 +395,7 @@ function xetBoiDen() {
   const dangGo = document.activeElement && /^(TEXTAREA|INPUT)$/.test(document.activeElement.tagName);
   if (dangGo || khoa || !sel || sel.isCollapsed || !sel.rangeCount) return an();
   let r = sel.getRangeAt(0);
-  const dau = phanTu(r.startContainer), cuoi = phanTu(r.endContainer), CAM = '.ghi, .nhap, textarea, #noi';
+  const dau = phanTu(r.startContainer), cuoi = phanTu(r.endContainer), CAM = '.ghi, .nhap, .pa-rieng, .pr-khung, textarea, #noi';
   if ((dau && dau.closest(CAM)) || (cuoi && cuoi.closest(CAM))) return an();
   let kh = dau && dau.closest('[data-k]');
   if (kh) { if (!kh.contains(r.endContainer)) { r = r.cloneRange(); r.setEnd(kh, kh.childNodes.length); } }
@@ -320,9 +429,13 @@ function giuConTro(e) {
 const loiNhan = () => `Tôi trả lời xong trên DOC.LAB: việc “${R.viec.ten}”, vòng ${R.vong.so}. File câu trả lời: ${R.duAn}/${R.tepTraLoi}`;
 function gui() {
   chotNhap();
+  const dangViet = chotRieng();
   S.gui = Date.now(); suaSauGui = false; luu(true);
-  const thieu = DL.filter(t => t.pa && S.chon[t.id] == null).map(t => t.nhan);
-  $('bao-chep').textContent = 'Dán lời nhắn vào chat để AI đọc câu trả lời.' + (thieu.length ? ` Còn câu chưa chọn: ${thieu.join(', ')}.` : '');
+  const thieu = DL.filter(t => t.pa && S.chon[t.id] == null).map(t => t.nhan);   // câu chọn phương án tự thêm cũng là câu đã chọn
+  const chuaThay = DL.filter(coMoi).map(t => t.nhan);   // AI vừa thêm phương án mà thẻ của nó chưa hiện ra trước mắt người đọc
+  $('bao-chep').textContent = 'Dán lời nhắn vào chat để AI đọc câu trả lời.' + (thieu.length ? ` Còn câu chưa chọn: ${thieu.join(', ')}.` : '') +
+    (chuaThay.length ? ` AI mới thêm phương án mà bạn chưa xem ở ${chuaThay.join(', ')}.` : '') +
+    (dangViet.length ? ` Phương án bạn đang viết ở ${dangViet.join(', ')} chưa có tên nên chưa được lưu.` : '');
   $('sau-gui').scrollIntoView({ block: 'nearest' });
 }
 function chepChu(chu, xong) {
@@ -347,7 +460,11 @@ function khiBam(e) {
   else if (d.di) moTab(tab + (+d.di), true);
   else if (b.id === 'nap-lai') location.reload();
   else if (khoa) return;
-  else if (d.chon) { const k = +d.chon; if (S.chon[id] === k) delete S.chon[id]; else S.chon[id] = k; luu(); toChon(timTab(id)); veMucLuc(); }
+  else if (d.chon) { const k = d.chon === 'rieng' ? 'rieng' : +d.chon; if (S.chon[id] === k) delete S.chon[id]; else S.chon[id] = k; luu(); toChon(timTab(id)); veMucLuc(); }
+  else if (d.pr === 'them' || d.pr === 'sua') moRieng(id);
+  else if (d.pr === 'luu') luuRieng(id);
+  else if (d.pr === 'bo') veRieng(id);
+  else if (d.pr === 'xoa') xoaRieng(id, b);
   else if (d.chung) moNhap(id + '/chung', d.chung, '');
   else if (d.luu) {
     const oNhap = $('o-nhap');
@@ -371,6 +488,9 @@ function ganSuKien() {
   });
   document.addEventListener('keydown', giuConTro, true);
   document.addEventListener('keydown', e => {
+    // Khung viết phương án của chủ dự án: Enter ở ô tên, hoặc Ctrl+Enter ở ô mô tả, là lưu. Đang gõ dở một chữ bằng bộ gõ thì không.
+    const kr = e.target.closest ? e.target.closest('[data-pa-rieng]') : null;
+    if (kr && e.key === 'Enter' && !e.isComposing && (e.target.tagName === 'INPUT' || e.ctrlKey || e.metaKey)) { e.preventDefault(); luuRieng(kr.dataset.paRieng); return; }
     if (e.target.id !== 'o-nhap') return;
     if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); chotNhap(); }
     else if (e.key === 'Escape' && !e.target.value.trim() && !(S.nhap && S.nhap.anh.length)) boNhap();
@@ -400,24 +520,93 @@ function ganSuKien() {
   document.addEventListener('visibilitychange', () => { if (document.hidden) { clearTimeout(hen); day(true); } });
 }
 
-/* ───────── kênh giữa các cửa sổ ───────── */
-// Máy chủ báo khi file của việc đổi. Việc có vòng mới thì trang này đóng lại; nội dung trang bị sửa thì mời nạp lại.
-async function khiDoi(d) {
-  if (khoa || !d || d.duAn !== NOI.duAn || !d.tep || !d.tep.startsWith(NOI.viec + '/')) return;
-  if (d.tep === `${NOI.viec}/vong-${NOI.vong}.json`) { $('canh-lech').querySelector('b').textContent = 'AI vừa sửa nội dung của trang này.'; $('canh-lech').hidden = false; }
-  else if (d.tep === `${NOI.viec}/viec.json`) {
-    const moi = await api('/api/vong?' + thamSo()).catch(() => null);
-    if (moi && moi.khoa && !khoa) { clearTimeout(hen); await day(); location.reload(); }
+/* ───────── AI thêm phương án vào trang đang mở ───────── */
+// Thứ người đọc đang nhìn: ô họ đang gõ, đoạn họ đang bôi đen, hoặc khối đầu tiên nằm dưới thanh đầu trang.
+function mocNhin() {
+  const to = document.querySelector('.to:not([hidden])'), a = document.activeElement;
+  if (!to) return null;
+  const trongMan = el => { const r = el.getBoundingClientRect(); return r.height > 0 && r.bottom > 0 && r.top < window.innerHeight; };
+  if (a && to.contains(a) && trongMan(a)) return a;
+  const kh = chonTam && document.querySelector(`[data-k="${chonTam.khoi}"]`);
+  if (kh && trongMan(kh)) return kh;
+  const san = hep() ? 0 : document.querySelector('.dau').getBoundingClientRect().bottom;   // màn rộng: thanh đầu trang dính ở trên và che phần dưới nó
+  return [...to.querySelectorAll('[data-k], textarea, input, button')].find(el => { const r = el.getBoundingClientRect(); return r.height > 0 && r.top >= san; }) || null;
+}
+// Chèn thứ gì đó vào trang mà chỗ người đọc đang nhìn không xê dịch: nhớ vị trí của một mốc, chèn, rồi cuộn bù đúng khoảng mốc đó
+// bị đẩy đi. Trình duyệt có cách tự bù của nó (scroll anchoring) nhưng không phải trình duyệt nào cũng có, và mốc nó chọn không
+// phải lúc nào cũng là ô đang gõ; nên tắt cách đó trong lúc chèn rồi tự đo và tự bù, để không bao giờ bị bù hai lần.
+function giuChoNhin(chen) {
+  const moc = mocNhin(), truoc = moc ? moc.getBoundingClientRect().top : 0, goc = document.documentElement;
+  goc.style.overflowAnchor = 'none';
+  try {
+    chen();
+    const xe = moc && moc.isConnected ? moc.getBoundingClientRect().top - truoc : 0;
+    if (Math.abs(xe) >= 1) window.scrollBy(0, xe);
+  } finally { goc.style.overflowAnchor = ''; }
+}
+const baoSua = () => { $('canh-lech').querySelector('b').textContent = 'AI vừa sửa nội dung của trang này.'; $('canh-lech').hidden = false; };
+// Nội dung trang vừa đọc lại từ máy chủ. Thứ duy nhất được đổi trên một trang đã viết là phương án nối thêm vào cuối một câu (công
+// cụ add_option): chèn đúng các thẻ mới đó. Không vẽ lại thứ gì khác và không nạp lại trang, nên chữ đang gõ, con trỏ, vùng đang
+// bôi đen, ô đang mở và chỗ đang đọc còn nguyên. Số thứ tự và mã khối của các phương án có trước không đổi, nên lựa chọn và ghi
+// chú vẫn bám đúng chỗ. Đổi kiểu khác (có người sửa tay file) thì chỉ mời nạp lại, như trước.
+function nhanNoiDung(nd) {
+  if (!nd || !Array.isArray(nd.tab) || nd.tab.length !== DL.length) return baoSua();
+  const them = [];
+  for (let i = 0; i < DL.length; i++) {
+    const a = DL[i], b = nd.tab[i], n = a.pa && b.pa ? Math.min(a.pa.length, b.pa.length) : 0;
+    const cat = t => JSON.stringify(t.pa ? { ...t, pa: t.pa.slice(0, n) } : t);   // so mọi thứ trừ các phương án nối thêm
+    if (cat(a) !== cat(b)) return baoSua();
+    if (a.pa && b.pa.length > a.pa.length) them.push([a, b.pa.slice(a.pa.length)]);   // bản đọc về có ít phương án hơn trang đang có là một bản đọc trễ: bỏ qua
   }
+  if (!them.length) return;
+  const moi = [];
+  giuChoNhin(() => {
+    for (const [t, ds] of them) for (const p of ds) moi.push([t, t.pa.push(p) - 1]);
+    KHOI = lapKhoi(DL);
+    for (const [t, k] of moi) {
+      const to = document.querySelector(`[data-to="${t.id}"]`);
+      to.querySelector('[data-pa-rieng]').insertAdjacentHTML('beforebegin', vePA(t, k));
+      to.querySelector('[data-so-pa]').textContent = tenSoPA(t);
+    }
+  });
+  for (const [t, k] of moi) theoDoiMoi(t, k);
+  if (chonTam) xetBoiDen();   // thanh Hỏi / Góp ý đang nổi cạnh một đoạn bôi đen: đặt lại theo chỗ mới của đoạn đó
+}
+// Hỏi lại máy chủ về vòng này. Việc đã có vòng mới: trang đóng lại thành chỉ để đọc, và đó là lần duy nhất trang tự nạp lại.
+// Còn lại: nhận phương án mới nếu có.
+async function xemLai() {
+  const moi = await api('/api/vong?' + thamSo()).catch(() => null);
+  if (!moi || khoa) return;
+  if (moi.khoa) { clearTimeout(hen); await day(); location.reload(); return; }
+  nhanNoiDung(moi.noiDung);
+}
+
+/* ───────── kênh giữa các cửa sổ ───────── */
+// Máy chủ báo khi file của việc đổi: việc có vòng mới (viec.json), hoặc AI thêm phương án vào trang này (file của vòng).
+function khiDoi(d) {
+  if (khoa || !d || d.duAn !== NOI.duAn) return;
+  if (d.tep === `${NOI.viec}/vong-${NOI.vong}.json` || d.tep === `${NOI.viec}/viec.json`) xemLai();
 }
 // Cửa sổ app giữ một đường nối sự kiện tới máy chủ và phát lại cho mọi trang qua kênh 'doclab'. Trang chỉ tự nối khi không có
 // cửa sổ app nào: trình duyệt cho mỗi máy chủ 6 đường nối, mỗi trang giữ một đường thì mở vài trang là nghẽn.
 // Trang mở ở cửa sổ riêng còn báo tên mình trên kênh, để danh mục của app ghi "Cửa sổ riêng" cạnh nó.
+// Luồng tự nối cũng có thể nối được mà không đưa gì tới (đường hầm miễn phí của Cloudflare giữ cả luồng lại). Máy chủ gửi một nhịp
+// mỗi 20 giây; 45 giây không nghe thấy gì mà cũng không có cửa sổ app nào báo thay thì trang tự hỏi lại máy chủ 10 giây một lần,
+// chỉ khi đang được nhìn (một tab bỏ quên không được giữ cho đường hầm bật mãi). Hai mốc này đi cùng các mốc trong ui/app.js.
 function noiKenh() {
-  if (typeof BroadcastChannel !== 'function') { if (!khoa) new EventSource('/api/events?vai=trang').addEventListener('doi', ev => khiDoi(JSON.parse(ev.data))); return; }
+  let es = null, coApp = false, ngheLuc = 0;
+  const nghe = () => { ngheLuc = Date.now(); };
+  const tuNoi = () => {
+    if (es || coApp) return;
+    es = new EventSource('/api/events?vai=trang');
+    // Vừa nối, hoặc nối lại sau khi đứt: hỏi lại máy chủ một lần, vì tin báo đổi phát ra lúc chưa có đường nối thì trang này không nhận được.
+    es.addEventListener('hello', () => { nghe(); xemLai(); }); es.addEventListener('nhip', nghe);
+    es.addEventListener('doi', ev => { nghe(); khiDoi(JSON.parse(ev.data)); });
+  };
+  const hoiLai = () => { if (es && !coApp && !khoa && !document.hidden && Date.now() - ngheLuc > 45000) xemLai(); };
+  const tuHoi = () => { setInterval(hoiLai, 10000); document.addEventListener('visibilitychange', hoiLai); };
+  if (typeof BroadcastChannel !== 'function') { if (!khoa) { tuNoi(); tuHoi(); } return; }
   const kenh = new BroadcastChannel('doclab'), toi = JSON.stringify([NOI.duAn, NOI.viec, +NOI.vong]), rieng = window.parent === window;
-  let es = null, coApp = false;
-  const tuNoi = () => { if (es || coApp) return; es = new EventSource('/api/events?vai=trang'); es.addEventListener('doi', ev => khiDoi(JSON.parse(ev.data))); };
   const hoiApp = () => { coApp = false; kenh.postMessage({ hoi: 'app' }); setTimeout(tuNoi, 700); };
   kenh.onmessage = e => {
     const d = e.data || {};
@@ -427,7 +616,7 @@ function noiKenh() {
     else if (d.goi === toi && rieng) window.focus();
   };
   if (rieng) { kenh.postMessage({ co: 'trang', khoa: toi }); window.addEventListener('pagehide', () => kenh.postMessage({ dong: toi })); }
-  if (!khoa) { hoiApp(); setInterval(hoiApp, 15000); }
+  if (!khoa) { hoiApp(); setInterval(hoiApp, 15000); tuHoi(); }
 }
 
 async function khoiDong() {
@@ -435,7 +624,7 @@ async function khoiDong() {
   else {
     R = await api('/api/vong?' + thamSo());
     if (R.vong.loai !== 'trang') { location.replace('/api/html?' + thamSo()); return; }
-    khoa = R.khoa; rev = R.traLoi.rev || 0;
+    khoa = R.khoa; rev = R.traLoi.rev || 0; coRieng = R.traLoi.rieng !== undefined;
     try { tab = +localStorage.getItem(KHOA_TAB()) || 0; } catch { /* mở tab đầu */ }
   }
   DL = R.noiDung.tab; KHOI = lapKhoi(DL);

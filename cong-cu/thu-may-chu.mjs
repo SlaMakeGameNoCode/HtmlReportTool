@@ -46,7 +46,7 @@ kiem('get_answers khi chưa ai trả lời: 3 câu chưa chọn và có lời d�
 r = await chay(process.execPath, [path.join(GOC, 'app/cli.mjs'), 'list_jobs', '{hỏng'], mt.env);
 kiem('tham số không phải JSON: mã thoát 2', r.ma === 2);
 r = await chay(process.execPath, [path.join(GOC, 'app/cli.mjs')], mt.env);
-kiem('gọi không tham số thì liệt kê 8 công cụ', r.ma === 0 && (r.ra.match(/^\S+$/gm) || []).length === 8, r.ra.slice(0, 200));
+kiem('gọi không tham số thì liệt kê 9 công cụ, có add_option', r.ma === 0 && (r.ra.match(/^\S+$/gm) || []).length === 9 && /^add_option$/m.test(r.ra), r.ra.slice(0, 200));
 
 /* 2) Máy chủ: các đường và các chốt chặn */
 const mc = await batMayChu(mt);
@@ -113,7 +113,10 @@ const hoi = [{ jsonrpc: '2.0', id: 1, method: 'initialize', params: { protocolVe
 r = await chay(process.execPath, [path.join(GOC, 'app/mcp.mjs')], mt.env, hoi.map(m => JSON.stringify(m)).join('\n') + '\n');
 const tra = Object.fromEntries(r.ra.trim().split('\n').map(l => JSON.parse(l)).map(m => [m.id, m]));
 kiem('MCP: initialize có tên và lời hướng dẫn', tra[1]?.result.serverInfo.name === 'doc-lab' && tra[1].result.instructions.includes('get_guide'));
-kiem('MCP: 8 công cụ, không công cụ nào ghi câu trả lời của chủ dự án', tra[2]?.result.tools.length === 8 && !tra[2].result.tools.some(t => /answer/.test(t.name) && t.name !== 'get_answers'), tra[2]?.result.tools.map(t => t.name));
+kiem('MCP: 9 công cụ, không công cụ nào ghi câu trả lời của chủ dự án', tra[2]?.result.tools.length === 9 && !tra[2].result.tools.some(t => /answer/.test(t.name) && t.name !== 'get_answers'), tra[2]?.result.tools.map(t => t.name));
+const ctThem = tra[2]?.result.tools.find(t => t.name === 'add_option');
+// Danh sách công cụ được nạp vào mọi phiên AI: mô tả của công cụ mới không quá 400 ký tự.
+kiem('MCP: add_option khai job, tab, option là bắt buộc; mô tả không quá 400 ký tự', !!ctThem && ctThem.inputSchema.required.join() === 'job,tab,option' && ctThem.inputSchema.properties.tab.type === 'string' && ctThem.inputSchema.properties.option.type === 'object' && ctThem.description.length <= 400, ctThem && ctThem.description.length);
 kiem('MCP: gọi list_jobs', JSON.parse(tra[3].result.content[0].text).jobs.length === 2);
 kiem('MCP: lỗi của công cụ trả về isError kèm lời báo', tra[4].result.isError === true && /hq/.test(tra[4].result.content[0].text));
 kiem('MCP: get_round khai tham số tab, và trả đúng một tab của vòng cũ', tra[2]?.result.tools.find(t => t.name === 'get_round').inputSchema.properties.tab.type === 'string' && JSON.parse(tra[6].result.content[0].text).tab.id === 'mau-nen', tra[6]?.result);
@@ -191,6 +194,84 @@ kiem('bật lại: khoá mới; cookie và link của lần trước không vào
 kiem('gửi kèm cả cookie cũ lẫn cookie mới: vào được', (await xa('/api/muc-luc', { Cookie: `a=1; dl_k=${KHOA}; dl_k=${KHOA2}; b=2`, ...DL })).ma === 200);
 await dieuKhien('DELETE');
 await mc.tat();
+
+/* 4b2) AI thêm phương án vào trang đang chờ (add_option), và phương án chủ dự án tự thêm. Chạy trên một dự án riêng, để các phần
+   khác của bộ này không đổi số. */
+const duAnPA = path.join(mt.goc, 'du-an-pa'), viecPA = 'chon-cach-mo-tu-xa', thuMucPA = path.join(duAnPA, 'docs/trang', viecPA);
+fs.mkdirSync(duAnPA);
+const PA_MOI = { ten: 'Địa chỉ cố định qua Tailscale', la: 'Một đường hầm do Tailscale giữ, link dùng mãi.', hq: 'Link không đổi qua các lần khởi động lại. Phải bật Funnel cho mạng Tailscale một lần.', kt: 'Tailscale Funnel.' };
+const mauPA = MAU(); mauPA.tab[1].pa[0].moi = 1;   // dấu "moi" do người gọi tự đặt: create_round phải bỏ đi
+r = await goi(mt, 'create_round', { project: duAnPA, job_title: 'Chọn cách mở từ xa', content: mauPA });
+const trangPA = () => docJSON(path.join(thuMucPA, 'vong-1.json')), tepTLPA = path.join(thuMucPA, 'vong-1.tra-loi.json'), ndGoc = trangPA();
+kiem('create_round không nhận dấu "moi" từ người gọi', r.ma === 0 && r.kq.job === viecPA && !('moi' in ndGoc.tab[1].pa[0]), r.loi || ndGoc.tab[1].pa[0]);
+const mcPA = await batMayChu(mt);
+// Một cửa sổ nối luồng sự kiện: trang đang mở nhận phương án mới nhờ tin "file của vòng vừa đổi" mà máy chủ phát ở đây.
+const suKien = [], acPA = new AbortController();
+fetch(mt.url + 'api/events?vai=app', { signal: acPA.signal }).then(async y => { const doc = y.body.getReader(), giai = new TextDecoder(); for (;;) { const { value, done } = await doc.read(); if (done) break; suKien.push(giai.decode(value, { stream: true })); } }).catch(() => {});
+await cho(() => suKien.join('').includes('event: hello'), 4000, 'lời chào của luồng sự kiện').catch(() => {});
+await nghi(400);   // máy chủ bắt đầu theo dõi thư mục của dự án ngay sau khi có cửa sổ nối
+j = await (await api(mt, 'api/status')).json();
+kiem('máy chủ và công cụ cùng báo bản 0.2.0', j.version === '0.2.0' && (await goi(mt, 'status')).kq.version === '0.2.0', j.version);
+r = await goi(mt, 'add_option', { project: duAnPA, job: viecPA, tab: 'mau-nen', option: { ...PA_MOI, moi: 1, la2: 'thừa' } });
+kiem('add_option nối một phương án vào câu hỏi: trả vòng, tab, tên hiển thị của phương án, và lời dặn báo cho chủ dự án', r.ma === 0 && r.kq.round === 1 && r.kq.tab === 'mau-nen' && r.kq.option === 'Phương án C: Địa chỉ cố định qua Tailscale' && r.kq.options === 3 && /Tell the owner in chat/.test(r.kq.next), r.loi || r.kq);
+let ndPA = trangPA();
+kiem('file của vòng: phương án mới nằm cuối câu đó với dấu moi do công cụ đặt; mọi thứ có trước giữ nguyên', ndPA.tab[1].pa.length === 3 && Object.keys(ndPA.tab[1].pa[2]).join() === 'ten,la,hq,kt,moi' && ndPA.tab[1].pa[2].moi > 1700000000000 && JSON.stringify(ndPA.tab[1].pa.slice(0, 2)) === JSON.stringify(ndGoc.tab[1].pa) && JSON.stringify([ndPA.tab[0], ndPA.tab[2], ndPA.tab[3]]) === JSON.stringify([ndGoc.tab[0], ndGoc.tab[2], ndGoc.tab[3]]), ndPA.tab[1].pa[2]);
+kiem('máy chủ báo qua luồng sự kiện là file của vòng vừa đổi', await cho(() => suKien.join('').includes(`"tep":"${viecPA}/vong-1.json"`), 4000, 'tin đổi của file vòng').then(() => true, () => false), suKien.join('').slice(-300));
+const htmlPA = () => fs.readFileSync(path.join(thuMucPA, 'vong-1.html'), 'utf8');
+kiem('bản lưu .html được dựng lại ngay, có phương án mới kèm dấu moi', htmlPA().includes('Địa chỉ cố định qua Tailscale') && /"kt":"Tailscale Funnel\.","moi":\d{13}/.test(htmlPA()));
+kiem('add_option không tạo file câu trả lời và không để lại file khoá', !fs.existsSync(tepTLPA) && !fs.readdirSync(thuMucPA).some(f => /\.(lock|tmp)$/.test(f)), fs.readdirSync(thuMucPA));
+r = await goi(mt, 'get_round', { project: duAnPA, job: viecPA });
+kiem('get_round: dàn ý ghi rõ phương án nào được thêm vào sau', r.ma === 0 && r.kq.tabs[1].options.length === 3 && r.kq.tabs[1].options[2] === 'Phương án C: Địa chỉ cố định qua Tailscale (added later)' && r.kq.tabs[1].options[0] === 'Phương án A: Nền sáng ở mọi màn', r.loi || r.kq.tabs[1]);
+r = await goi(mt, 'add_option', { project: duAnPA, job: viecPA, tab: '3', option: { ...PA_MOI, ten: 'Hai màn và cửa hàng' } });
+kiem('add_option nhận tab theo số thứ tự; thêm vào một thang thì phương án mới không mang tên mức', r.ma === 0 && r.kq.tab === 'do-kho' && r.kq.option === 'Phương án thêm: Hai màn và cửa hàng' && r.kq.options === 4, r.loi || r.kq);
+r = await goi(mt, 'get_round', { project: duAnPA, job: viecPA });
+kiem('get_round: các mức của thang giữ nguyên tên sau khi có phương án thêm', r.kq.tabs[2].options.map(o => o.split(':')[0]).join() === 'Mức Thấp,Mức Vừa,Mức Cao,Phương án thêm', r.kq.tabs[2]);
+j = await (await api(mt, 'api/muc-luc')).json();
+const vongPA = () => j.duAn.find(d => d.duong === duAnPA).viec[0].vong[0];
+kiem('mục lục có số phương án của trang (để cửa sổ không nhận được tin báo vẫn biết trang có phương án mới)', vongPA().soPA === 11 && vongPA().soCau === 3, vongPA());
+// Các lời từ chối của add_option: mã thoát 1, lời báo nói phải làm gì thay
+const tuChoi = async (thamSo, mau) => { const y = await goi(mt, 'add_option', { project: duAnPA, job: viecPA, option: PA_MOI, ...thamSo }); return y.ma === 1 && mau.test(y.loi) ? true : y.loi || y.ra; };
+let tc = await tuChoi({ tab: 'mo-dau' }, /is a text tab: only a question takes options\. The questions of this page: 2 "mau-nen" \(1\. Màu nền\), 3 "do-kho" \(2\. Độ khó\), 4 "ten-game" \(3\. Tên\)\./);
+kiem('add_option vào một tab văn: từ chối, liệt kê các tab câu hỏi', tc === true, tc);
+tc = await tuChoi({ tab: '9' }, /has no tab "9"\. Its tabs: 1 "mo-dau" \(Mở đầu\), 2 "mau-nen"/);
+kiem('add_option vào tab không có: từ chối, liệt kê các tab', tc === true, tc);
+tc = await tuChoi({ tab: 'ten-game' }, /question "ten-game" \(3\. Tên\) already has 4 options, the most a question takes\. Write a new round \(create_round\)/);
+kiem('add_option vào câu đã có bốn phương án: từ chối, bảo viết vòng mới', tc === true, tc);
+tc = await tuChoi({ tab: 'mau-nen', option: { ten: 'Thiếu hệ quả', la: 'x' } }, /option\.hq \(what follows from choosing it\): missing/);
+kiem('add_option với phương án thiếu hệ quả: từ chối như create_round', tc === true, tc);
+tc = await tuChoi({ tab: 'mau-nen' }, /already has an option named "Địa chỉ cố định qua Tailscale" \(Phương án C\): nothing was added/);
+kiem('add_option lặp lại đúng phương án vừa thêm (gọi lại sau khi tưởng hỏng): từ chối, không thêm bản thứ hai', tc === true && trangPA().tab[1].pa.length === 3, tc);
+r = await goi(mt, 'add_option', { project: mt.duAn, job: 'bao-cao-tuan', tab: '1', option: PA_MOI });
+kiem('add_option vào việc không có vòng nào là trang: từ chối', r.ma === 1 && /the newest round of job "bao-cao-tuan" is a stored HTML page: it has no question to add an option to/.test(r.loi), r.loi || r.ra);
+// Phương án của chủ dự án đi qua máy chủ như mọi câu trả lời
+const ghiPA = (traLoi, rev) => api(mt, `api/tra-loi?duAn=${encodeURIComponent(duAnPA)}&viec=${viecPA}&vong=1`, { method: 'PUT', body: JSON.stringify({ rev, traLoi }) });
+const TL_PA = { chon: { 'mau-nen': 'rieng', 'do-kho': 'rieng', 'ten-game': 1 }, rieng: { 'mau-nen': { ten: ' Chỉ dùng ở máy nhà ', la: 'Không mở ra ngoài.' }, 'mo-dau': { ten: 'ở tab văn' }, 'ten-game': { ten: '  ' } }, ghi: [] };
+p = await ghiPA(TL_PA, 0);
+let diaPA = docJSON(tepTLPA);
+kiem('máy chủ lưu phương án của chủ dự án: chỉ ở tab câu hỏi, phải có tên; chon là "rieng" chỉ khi câu đó có phương án tự thêm', p.status === 200 && JSON.stringify(diaPA.rieng) === '{"mau-nen":{"ten":"Chỉ dùng ở máy nhà","la":"Không mở ra ngoài."}}' && JSON.stringify(diaPA.chon) === '{"mau-nen":"rieng","ten-game":1}', diaPA);
+j = await (await api(mt, 'api/muc-luc')).json();
+kiem('mục lục tính câu chọn phương án tự thêm là câu đã chọn', vongPA().daChon === 2, vongPA());
+r = await goi(mt, 'list_jobs', { project: duAnPA });
+kiem('list_jobs cũng tính như vậy', r.ma === 0 && r.kq.jobs[0].rounds[0].chosen === 2 && r.kq.jobs[0].rounds[0].questions === 3, r.loi || r.kq.jobs[0].rounds[0]);
+r = await goi(mt, 'get_answers', { project: duAnPA, job: viecPA });
+kiem('get_answers: câu chọn phương án tự thêm ghi "Phương án của chủ dự án: <tên>", kèm tên và mô tả; câu khác như cũ', r.ma === 0 && JSON.stringify(r.kq.choices[0]) === JSON.stringify({ tab: '1. Màu nền', question: 'Màn hình chính dùng nền nào?', chosen: 'Phương án của chủ dự án: Chỉ dùng ở máy nhà', ownOption: { name: 'Chỉ dùng ở máy nhà', description: 'Không mở ra ngoài.' } }) && r.kq.choices[1].chosen === null && r.kq.choices[2].chosen === 'Phương án B: Đặt tên theo nhân vật chính' && !('ownOption' in r.kq.choices[2]), r.loi || r.kq.choices);
+const tlTruoc = fs.readFileSync(tepTLPA, 'utf8');
+// Qua MCP: thêm một phương án nữa. File câu trả lời không bị đụng tới; lựa chọn "rieng" không lệch vì nó không phải số thứ tự.
+r = await chay(process.execPath, [path.join(GOC, 'app/mcp.mjs')], mt.env, [{ jsonrpc: '2.0', id: 1, method: 'initialize', params: {} }, { jsonrpc: '2.0', id: 2, method: 'tools/call', params: { name: 'add_option', arguments: { project: duAnPA, job: viecPA, tab: 'mau-nen', option: { ...PA_MOI, ten: 'Đường hầm trả tiền' } } } }].map(m => JSON.stringify(m)).join('\n') + '\n');
+const traPA = Object.fromEntries(r.ra.trim().split('\n').map(l => JSON.parse(l)).map(m => [m.id, m]));
+kiem('MCP: gọi add_option thêm được phương án thứ tư', !traPA[2]?.result.isError && JSON.parse(traPA[2].result.content[0].text).option === 'Phương án D: Đường hầm trả tiền' && trangPA().tab[1].pa.length === 4, traPA[2]?.result);
+r = await goi(mt, 'get_answers', { project: duAnPA, job: viecPA });
+kiem('thêm phương án không đụng tới file câu trả lời; lựa chọn của chủ dự án vẫn đúng', fs.readFileSync(tepTLPA, 'utf8') === tlTruoc && r.kq.choices[0].chosen === 'Phương án của chủ dự án: Chỉ dùng ở máy nhà' && r.kq.choices[2].chosen === 'Phương án B: Đặt tên theo nhân vật chính');
+// Chủ dự án đã gửi: trang đã trả lời xong, không thêm được nữa
+p = await ghiPA({ ...TL_PA, gui: Date.now() }, 1);
+tc = await tuChoi({ tab: 'do-kho', option: { ...PA_MOI, ten: 'Sau khi gửi' } }, /the owner has already sent their answers to round 1 of job "chon-cach-mo-tu-xa": that page is answered\. Put the new option in a new round \(create_round\)\./);
+kiem('add_option vào vòng chủ dự án đã gửi: từ chối, bảo đưa phương án vào vòng mới; trang không đổi', p.status === 200 && tc === true && trangPA().tab[2].pa.length === 4, tc);
+// Vòng mới nhất là một trang HTML lưu sẵn: không còn vòng nào thêm được
+await goi(mt, 'add_html', { project: duAnPA, job: viecPA, title: 'Báo cáo', file: path.join(mt.goc, 'bao-cao.html') });
+tc = await tuChoi({ tab: 'mau-nen', option: { ...PA_MOI, ten: 'Sau trang HTML' } }, /the newest round of job "chon-cach-mo-tu-xa" is a stored HTML page/);
+kiem('add_option khi vòng mới nhất là trang HTML: từ chối, vòng cũ không đổi', tc === true && trangPA().tab[1].pa.length === 4, tc);
+acPA.abort();
+await mcPA.tat();
 
 /* 4c) Máy chủ tự chạy cloudflared: một cloudflared giả in ra những dòng cloudflared thật in rồi chờ tới khi bị tắt */
 const cfGia = path.join(mt.goc, 'cf-gia', 'cloudflared-gia'), dauCf = path.join(mt.goc, 'cf-da-chay');

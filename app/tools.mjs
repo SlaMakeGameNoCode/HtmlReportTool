@@ -1,6 +1,7 @@
 // DOC.LAB tools for agents (served over MCP by app/mcp.mjs, and from the command line by app/cli.mjs). Every tool except
 // open_viewer works straight on the project's files through app/trang.mjs: nothing has to be running, and nothing is started.
 // No tool here writes the owner's answers: only the app window does.
+// The whole list is sent to the agent in every session: each word of a description costs tokens every time. Keep them tight.
 import fs from 'node:fs';
 import fsp from 'node:fs/promises';
 import http from 'node:http';
@@ -29,6 +30,7 @@ export const TOOLS = [
   { name: 'get_guide', description: 'The rules for writing a work page (the page format, what every option must say, how a round follows a round, what belongs to the owner). Read once before your first page.', inputSchema: { type: 'object', properties: { section: { type: 'string', description: 'Only the sections whose heading contains this.' } } } },
   { name: 'list_jobs', description: 'The jobs of a project and the rounds of each, with status: waiting for the owner, sent by the owner, closed (an older round), or read-only (a stored HTML page).', inputSchema: { type: 'object', properties: P } },
   { name: 'create_round', description: 'Writes a new page for the owner to read and answer: the next round of a job, or the first round of a new job. Earlier rounds of that job become read-only. Give the page as "content" or, for a long page, as "content_file".', inputSchema: { type: 'object', properties: { ...NEW, content: { type: 'object', description: 'The page: { "tab": [ ... ] }. The format is in get_guide.' }, content_file: { type: 'string', description: 'Path of a JSON file that holds the page (absolute, or relative to the project folder).' } } } },
+  { name: 'add_option', description: 'Adds one option to a question of a job\'s newest page while it still waits for the owner: a way that came up in chat after the page was written. An open page shows it at once, marked "Mới thêm"; the other options and the owner\'s answers stay. It cannot edit or remove an option, give a question a fifth one, or change a page the owner has sent or an older round: write a new round for that.', inputSchema: { type: 'object', properties: { ...JOB, tab: { type: 'string', description: 'The question: its tab id from get_round, or its position ("2" is the second tab).' }, option: { type: 'object', description: 'As an option in create_round: "ten", "la", "hq" (what follows from choosing it); optional "ah", "them", "kt", "khac".' } }, required: ['job', 'tab', 'option'] } },
   { name: 'add_html', description: 'Puts an existing .html file into a job as a page to read (a report, an older page). It is copied in, shown as it is, and takes no answers.', inputSchema: { type: 'object', properties: { ...NEW, file: { type: 'string', description: 'Path of the .html file (absolute, or relative to the project folder).' } }, required: ['file'] } },
   { name: 'get_answers', description: 'What the owner answered on a page: the option chosen for each question, their remark on it, and their questions and comments, each with the passage it is about. Read it when the owner says they have answered. "status" tells whether they pressed "Gửi cho AI".', inputSchema: { type: 'object', properties: ROUND, required: ['job'] } },
   { name: 'get_round', description: 'A page as it was written. Without "tab" or "full": its outline (the tabs and the names of their options). Use it to see what an earlier round said without opening files.', inputSchema: { type: 'object', properties: { ...ROUND, tab: { type: 'string', description: 'Give one tab in full: its id from the outline, or its position ("1" is the opening tab).' }, full: { type: 'boolean', description: 'Give the whole page. It is long: ask for one tab when that is enough.' } }, required: ['job'] } },
@@ -106,6 +108,10 @@ export const IMPL = {
     const r = await S.createRound(project, { viec: args.job, tenViec: args.job_title, ten: args.title, noiDung: await pageOf(args, project) });
     return { ...r, next: 'Tell the owner in chat what this page is for. Call open_viewer if they are waiting for it. When they say they have answered: get_answers.' };
   },
+  async add_option(args) {
+    const project = await projectOf(args);
+    return { ...(await S.addOption(project, args.job, args.tab, args.option)), next: 'Tell the owner in chat which question has a new option.' };
+  },
   async add_html(args) { const project = await projectOf(args); return S.addHtml(project, { viec: args.job, tenViec: args.job_title, ten: args.title, tep: args.file }); },
   async get_answers(args) { const project = await projectOf(args); return S.traLoiChoAI(project, args.job, args.round); },
   async get_round(args) {
@@ -120,7 +126,7 @@ export const IMPL = {
       return { ...out, tab: t };
     }
     if (args.full) return { ...out, content: r.noiDung };
-    return { ...out, tabs: tabs.map(t => ({ id: t.id, label: t.nhan, title: t.ten, ...(t.pa ? { options: t.pa.map((p, k) => `${S.tenPA(t, k)}: ${p.ten}`) } : { blocks: t.khoi.length }) })) };
+    return { ...out, tabs: tabs.map(t => ({ id: t.id, label: t.nhan, title: t.ten, ...(t.pa ? { options: t.pa.map((p, k) => `${S.tenPA(t, k)}: ${p.ten}${p.moi ? ' (added later)' : ''}`) } : { blocks: t.khoi.length }) })) };
   },
   async open_viewer(args) {
     const project = await projectOf(args);

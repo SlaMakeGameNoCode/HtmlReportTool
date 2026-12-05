@@ -25,6 +25,7 @@ function khoi(k) {
 }
 function cauHoi(t) {
   const pa = t.pa.map((p, i) => `<div class="pa${t.nghieng === i ? ' nghieng' : ''}"><h4>${e(tenPA(t, i))}: ${chu(p.ten)}</h4>` +
+    (p.moi ? '<p class="dau">Mới thêm</p>' : '') +   // phương án AI thêm vào sau khi trang đã viết (công cụ add_option)
     (t.nghieng === i ? '<p class="dau">AI nghiêng về phương án này</p>' : '') +
     NHAN.filter(([ma]) => p[ma]).map(([ma, nhan]) => `<p><span class="nhan">${nhan}</span>${chu(p[ma])}</p>`).join('') + '</div>').join('');
   return (t.loi ? `<blockquote><span class="nhan">Bạn viết</span>${chu(t.loi)}</blockquote>` : '') +

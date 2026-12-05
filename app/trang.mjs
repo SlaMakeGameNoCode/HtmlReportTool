@@ -1,17 +1,25 @@
 // DOC.LAB store, second half: jobs, rounds, the owner's answers. See app/store.mjs for the file layout.
-// Who writes what: an agent writes pages (createRound, addHtml). The owner's choices, questions and comments are written
-// by the app window only (saveTraLoi); no tool for agents calls it.
+// Who writes what: an agent writes pages (createRound, addHtml) and may append an option to a question of a page that
+// still waits for the owner (addOption). The owner's choices, their own options, questions and comments are written by
+// the app window only (saveTraLoi); no tool for agents calls it.
+//
+// The answers file: { version, rev, chon, rieng, loi, ghi, nhap, stt, sua, gui }
+//   chon   { <question tab id>: the position of the chosen option in the page's "pa", or "rieng" for the owner's own option }
+//   rieng  { <question tab id>: { ten, la } }   the option the owner added to that question themselves; one per question.
+//          Kept apart from the page's options and never a position: addOption appends to "pa", so positions there grow.
 import fs from 'node:fs';
 import fsp from 'node:fs/promises';
 import path from 'node:path';
 import crypto from 'node:crypto';
-import { DocError, checkNoiDung, checkSo, fail, lapKhoi, now, readJSON, readJSONor, rememberProject, readState, slug, tenPA, trangDir, viecDir, withLock, within, writeFileAtomic, writeJSON, DAI } from './store.mjs';
+import { DocError, checkNoiDung, checkPA, checkSo, fail, lapKhoi, now, readJSON, readJSONor, rememberProject, readState, slug, tenPA, trangDir, viecDir, withLock, within, writeFileAtomic, writeJSON, DAI } from './store.mjs';
 export * from './store.mjs';
 
 const viecFile = (project, viec) => path.join(viecDir(project, viec), 'viec.json');
 const vongFile = (project, viec, so, ext) => path.join(viecDir(project, viec), `vong-${checkSo(so)}.${ext}`);
 const rel = (project, abs) => path.relative(project, abs).split(path.sep).join('/');
-const TRONG = () => ({ version: 1, rev: 0, chon: {}, loi: {}, ghi: [], nhap: null, stt: 0, sua: 0, gui: null });
+const TRONG = () => ({ version: 1, rev: 0, chon: {}, rieng: {}, loi: {}, ghi: [], nhap: null, stt: 0, sua: 0, gui: null });
+const RIENG = 'rieng';   // what "chon" holds when the chosen option is the owner's own
+const MAX_PA = 4;        // the most options a question takes (checkNoiDung allows 2 to 4)
 let dungTinh = null; // set by app/tinh.mjs: rebuilds the read-only .html copy of a round
 export const datDungTinh = fn => { dungTinh = fn; };
 const lamTinh = (project, viec, so) => { if (dungTinh) return dungTinh(project, viec, so).catch(() => {}); };
@@ -52,8 +60,10 @@ export async function listViec(project) {
         const tl = await readJSONor(vongFile(project, meta.id, v.so, 'tra-loi.json'), null).catch(() => null);
         const nd = await readJSONor(vongFile(project, meta.id, v.so, 'json'), null).catch(() => null);
         const cau = nd ? nd.tab.filter(t => t.pa) : [];
+        // daChon counts a question whose chosen option is the owner's own ("rieng") like any other. soPA, the number of options
+        // on the page, is how a window whose event stream delivers nothing learns that addOption appended one (ui/app.js).
         Object.assign(o, { tinhTrang: tinhTrang(meta, v, tl), soCau: cau.length, daChon: cau.filter(t => tl?.chon?.[t.id] != null).length, soGhi: tl?.ghi?.length || 0,
-          sua: Math.max(await mtime(vongFile(project, meta.id, v.so, 'json')), tl?.sua || 0) });
+          soPA: cau.reduce((n, t) => n + t.pa.length, 0), sua: Math.max(await mtime(vongFile(project, meta.id, v.so, 'json')), tl?.sua || 0) });
       } else Object.assign(o, { tinhTrang: 'xem', sua: await mtime(vongFile(project, meta.id, v.so, 'html')) });
       vong.push(o);
     }
@@ -125,6 +135,37 @@ export async function addHtml(project, { viec, tenViec, ten, tep }) {
   });
   return { ...r, file: `${r.folder}/vong-${r.round}.html` };
 }
+/** Appends one option to a question of a job's newest round while that page still waits for the owner: a way that came up
+ *  after the page was written. The options already there keep their positions, so what the owner chose and wrote (kept by
+ *  position and by block code) stays attached. Only the page file is written; the answers file is the owner's. */
+export async function addOption(project, viec, tab, pa) {
+  await readViec(project, viec);
+  if (tab === undefined || tab === null || String(tab).trim() === '') fail('tab: the id of the question\'s tab (get_round shows the ids), or its position on the page');
+  const want = String(tab).trim();
+  // The lock every writer of this job's pages takes, so no round is added meanwhile; then the lock of the answers file,
+  // so the owner cannot send their answers between the check and the write.
+  const r = await withLock(viecFile(project, viec), async () => {
+    const v = (await readViec(project, viec)).vong.at(-1);
+    if (!v || v.loai !== 'trang') fail(`the newest round of job "${viec}" is a stored HTML page: it has no question to add an option to. Ask the question in a new page (create_round).`);
+    const so = v.so, tepTL = vongFile(project, viec, so, 'tra-loi.json'), tep = vongFile(project, viec, so, 'json');
+    return withLock(tepTL, async () => {
+      if ((await readJSONor(tepTL, null))?.gui) fail(`the owner has already sent their answers to round ${so} of job "${viec}": that page is answered. Put the new option in a new round (create_round).`, 'FORBIDDEN');
+      const nd = await readJSON(tep), ke = (x, k) => `${k + 1} "${x.id}" (${x.nhan})`;
+      const t = nd.tab.find(x => x.id === want) || (/^\d+$/.test(want) ? nd.tab[Number(want) - 1] : null);
+      if (!t) fail(`round ${so} of job "${viec}" has no tab "${want}". Its tabs: ${nd.tab.map(ke).join(', ')}. Pass an id or a position.`, 'NOT_FOUND');
+      if (!t.pa) { const cau = nd.tab.map((x, k) => (x.pa ? ke(x, k) : '')).filter(Boolean); fail(`tab "${t.id}" (${t.nhan}) of round ${so} is a text tab: only a question takes options. ${cau.length ? `The questions of this page: ${cau.join(', ')}.` : 'This page has no question: ask it in a new round (create_round).'}`); }
+      if (t.pa.length >= MAX_PA) fail(`question "${t.id}" (${t.nhan}) already has ${MAX_PA} options, the most a question takes. Write a new round (create_round) that asks it again with the options that still matter.`);
+      const o = checkPA(pa, 'option'), trung = t.pa.findIndex(p => p.ten.trim() === o.ten.trim());
+      if (trung >= 0) fail(`question "${t.id}" already has an option named "${o.ten}" (${tenPA(t, trung)}): nothing was added.`);
+      o.moi = Date.now();   // shown as "Mới thêm" wherever the option shows
+      t.pa.push(o);
+      await writeJSON(tep, nd);
+      return { round: so, tab: t.id, option: `${tenPA(t, t.pa.length - 1)}: ${o.ten}`, options: t.pa.length };
+    });
+  });
+  await lamTinh(project, viec, r.round);
+  return { project, job: viec, ...r };
+}
 
 /** One round, as the window shows it. */
 export async function readVong(project, viec, so) {
@@ -154,7 +195,13 @@ export async function saveTraLoi(project, viec, so, tl, rev) {
   const KHOI = lapKhoi(r.noiDung.tab), cau = Object.fromEntries(r.noiDung.tab.filter(t => t.pa).map(t => [t.id, t]));
   if (!tl || typeof tl !== 'object') fail('answers: an object');
   const out = TRONG();
-  for (const [k, v] of Object.entries(tl.chon || {})) if (cau[k] && Number.isInteger(v) && v >= 0 && v < cau[k].pa.length) out.chon[k] = v;
+  // The owner's own option: on question tabs only, a name is required, both texts cut to the lengths a page's option may have.
+  const laCau = k => Object.hasOwn(cau, k);
+  for (const [k, v] of Object.entries(tl.rieng && typeof tl.rieng === 'object' ? tl.rieng : {})) {
+    if (laCau(k) && v && typeof v.ten === 'string' && v.ten.trim()) out.rieng[k] = { ten: v.ten.trim().slice(0, DAI.ten), la: typeof v.la === 'string' ? v.la.trim().slice(0, DAI.chu) : '' };
+  }
+  // A choice is a position among the page's options, or "rieng" when that question has an own option.
+  for (const [k, v] of Object.entries(tl.chon || {})) if (laCau(k) && (v === RIENG ? Object.hasOwn(out.rieng, k) : Number.isInteger(v) && v >= 0 && v < cau[k].pa.length)) out.chon[k] = v;
   for (const [k, v] of Object.entries(tl.loi || {})) if (cau[k] && typeof v === 'string' && v.trim()) out.loi[k] = v.slice(0, DAI.chu);
   if (!Array.isArray(tl.ghi) || tl.ghi.length > DAI.ghi) fail(`answers.ghi: a list of at most ${DAI.ghi} notes`);
   out.ghi = tl.ghi.map((g, i) => sachGhi(g, KHOI, `ghi[${i}]`, true));
@@ -197,8 +244,12 @@ export async function traLoiChoAI(project, viec, so) {
     so: (g.loai === 'hoi' ? 'Hỏi ' : 'Góp ý ') + (++dem[g.loai]), tab: tabs.find(t => t.id === g.tab).nhan, block: g.khoi,
     about: g.doan ? `đoạn “${g.doan}”` : g.khoi.endsWith('/chung') ? 'ghi chung cho cả tab' : cat(String(KHOI[g.khoi].src).split('**').join(''), 200),
     text: g.chu, ...(g.anh.length ? { pictures: g.anh.map(a => rel(project, path.join(viecDir(project, viec), a))) } : {}) }));
+  // "chosen" names the page's option, or the owner's own one. "ownOption" is there whenever the owner added an option to the
+  // question, chosen or not: it has a name and maybe a description, and no consequences (the owner wrote it, not an agent).
+  const chon = t => { const c = tl.chon[t.id], rg = tl.rieng?.[t.id]; return c === RIENG ? (rg ? `Phương án của chủ dự án: ${rg.ten}` : null) : t.pa[c] ? `${tenPA(t, c)}: ${t.pa[c].ten}` : null; };
+  const rieng = t => { const rg = tl.rieng?.[t.id]; return rg ? { ownOption: { name: rg.ten, ...(rg.la ? { description: rg.la } : {}) } } : {}; };
   const out = { project, job: viec, round: n, status: r.tinhTrang, sentAt: iso(tl.gui), changedAt: iso(tl.sua),
-    choices: tabs.filter(t => t.pa).map(t => ({ tab: t.nhan, question: t.ten, chosen: tl.chon[t.id] == null ? null : `${tenPA(t, tl.chon[t.id])}: ${t.pa[tl.chon[t.id]].ten}`, ...(tl.loi[t.id] ? { remark: tl.loi[t.id] } : {}) })),
+    choices: tabs.filter(t => t.pa).map(t => ({ tab: t.nhan, question: t.ten, chosen: chon(t), ...rieng(t), ...(tl.loi[t.id] ? { remark: tl.loi[t.id] } : {}) })),
     notes: ghi };
   if (tl.nhap && (tl.nhap.chu.trim() || tl.nhap.anh.length)) out.unsavedDraft = { block: tl.nhap.khoi, text: tl.nhap.chu };
   if (r.tinhTrang === 'cho-ban') out.note = 'The owner has not pressed "Gửi cho AI" on this round yet: these answers may still change. Do not act on them unless the owner says they are done.';

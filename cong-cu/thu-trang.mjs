@@ -119,6 +119,133 @@ try {
   kiem('bản lưu: chuyển tab được, không có nút chọn', await b.js(`${TO}.dataset.to === 'mau-nen' && getComputedStyle(document.querySelector('[data-to="mau-nen"] [data-chon]')).display === 'none'`));
   await b.rong(400);
   kiem('bản lưu: không có thanh kéo ngang ở bề rộng 400', !(await b.js('document.documentElement.scrollWidth > document.documentElement.clientWidth')));
+  await b.dongLai();
+
+  /* 11) Phương án của chủ dự án: thêm, chọn, sửa, xoá, nạp lại, gửi. Một việc khác, một trang mới, để các phần trên không đổi số */
+  const viec2 = 'chon-cach-mo-tu-xa', thuMuc2 = path.join(mt.duAn, 'docs/trang', viec2), U2 = `${mt.url}trang.html?duAn=${encodeURIComponent(mt.duAn)}&viec=${viec2}&vong=1`;
+  const tl2 = () => docJSON(path.join(thuMuc2, 'vong-1.tra-loi.json'));
+  const choFile2 = (dk, ten) => cho(() => { try { return dk(tl2()); } catch { return false; } }, 5000, ten).then(() => true, () => false);
+  const co = (tr, dk, ms = 6000) => tr.co(dk, null, ms).then(() => true, () => false);
+  const tt2 = tr => tr.js("document.getElementById('tt').textContent");
+  const MN = '[data-to="mau-nen"]', DK = '[data-to="do-kho"]';
+  await goi(mt, 'create_round', { project: mt.duAn, job_title: 'Chọn cách mở từ xa', content: MAU() });
+  const p = await cr.moTrang(U2); await p.co("document.querySelectorAll('.to').length === 4");
+  kiem('dưới các phương án của mỗi câu hỏi có nút "Thêm phương án của tôi"; tab văn không có', await p.js(`[...document.querySelectorAll('[data-pr="them"]')].map(x => x.closest('.to').dataset.to + ':' + x.textContent).join() === 'mau-nen:Thêm phương án của tôi,do-kho:Thêm phương án của tôi,ten-game:Thêm phương án của tôi' && [...document.querySelectorAll('.ds-pa')].every(d => d.lastElementChild.matches('[data-pa-rieng]'))`));
+  await p.bam('[data-tab="1"]'); await p.bam(`${MN} [data-pr="them"]`);
+  kiem('bấm nút: khung viết mở tại chỗ, có ô tên một dòng và ô mô tả nhiều dòng, nút "Lưu phương án" và "Bỏ"; con trỏ ở ô tên', await p.js(`(() => { const k = document.querySelector('[data-pa-rieng="mau-nen"] .pr-khung'), a = document.activeElement; return !!k && a.id === 'pr-ten-mau-nen' && a.tagName === 'INPUT' && document.getElementById('pr-la-mau-nen').tagName === 'TEXTAREA' && [...k.querySelectorAll('button')].map(x => x.textContent).join() === 'Lưu phương án,Bỏ' && !document.querySelector('${MN} [data-pr="them"]'); })()`));
+  await p.bam(`${MN} [data-pr="luu"]`);
+  kiem('lưu khi chưa có tên: không lưu gì, ô tên nhắc là phải có tên', await p.js(`document.getElementById('pr-ten-mau-nen').placeholder.includes('cần có tên') && document.activeElement.id === 'pr-ten-mau-nen' && !document.querySelector('.pa-rieng')`) && !fs.existsSync(path.join(thuMuc2, 'vong-1.tra-loi.json')));
+  await p.go('Dùng Tailscale'); await p.bam('#pr-la-mau-nen'); await p.go('Một địa chỉ cố định.\nLink dùng mãi.');
+  await p.bam(`${MN} [data-pr="luu"]`);
+  kiem('lưu: thành một thẻ nằm sau các phương án của AI, mang nhãn "Phương án của bạn", được chọn luôn; nút thêm không còn, thẻ có Sửa và Xoá', await p.js(`(() => { const ds = [...document.querySelectorAll('${MN} .pa')], r = ds.at(-1); return ds.length === 3 && r.matches('.pa-rieng.chon') && r.querySelector('.muc-ten').textContent === 'Phương án của bạn' && r.querySelector('h4').textContent === 'Dùng Tailscale' && r.querySelector('.pr-la').textContent === 'Một địa chỉ cố định.\\nLink dùng mãi.' && getComputedStyle(r.querySelector('.dau-chon')).display !== 'none' && [...r.querySelectorAll('button')].map(x => x.textContent).join() === 'Bỏ chọn phương án này,Sửa,Xoá' && !document.querySelector('${MN} [data-pr="them"]') && document.querySelectorAll('${MN} .pa.chon').length === 1 && !r.querySelector('[data-k]'); })()`));
+  kiem('phương án của chủ dự án nằm trong file câu trả lời: rieng có tên và mô tả, chon là "rieng"', await choFile2(d => d.chon['mau-nen'] === 'rieng' && d.rieng['mau-nen'].ten === 'Dùng Tailscale' && d.rieng['mau-nen'].la === 'Một địa chỉ cố định.\nLink dùng mãi.', 'phương án tự thêm trong file'));
+  kiem('câu chọn phương án tự thêm được tính là đã chọn: dòng tình trạng và dấu trên nút tab', (await tt2(p)).startsWith('Đã chọn 1 trên 3 câu') && await p.js("document.querySelector('[data-tab=\"1\"]').classList.contains('xong')"), await tt2(p));
+  await p.bam(`${MN} [data-pa="0"] [data-chon]`);
+  kiem('chọn một phương án của AI sau đó: thẻ của chủ dự án còn đó, không còn được chọn', await p.js(`document.querySelector('${MN} [data-pa="0"]').classList.contains('chon') && !document.querySelector('${MN} .pa-rieng').classList.contains('chon') && document.querySelector('${MN} .pa-rieng [data-chon]').textContent === 'Chọn phương án này'`) && await choFile2(d => d.chon['mau-nen'] === 0 && d.rieng['mau-nen'].ten === 'Dùng Tailscale', 'chọn phương án A'));
+  await p.bam(`${MN} .pa-rieng [data-chon]`);
+  kiem('chọn lại phương án của mình bằng nút trên thẻ: phương án kia bỏ chọn', await p.js(`document.querySelectorAll('${MN} .pa.chon').length === 1 && document.querySelector('${MN} .pa-rieng').classList.contains('chon')`) && await choFile2(d => d.chon['mau-nen'] === 'rieng', 'chọn lại phương án tự thêm'));
+  await p.bam(`${MN} [data-pr="sua"]`);
+  kiem('Sửa: khung mở lại với tên và mô tả đang có', await p.js(`document.activeElement.id === 'pr-ten-mau-nen' && document.activeElement.value === 'Dùng Tailscale' && document.getElementById('pr-la-mau-nen').value === 'Một địa chỉ cố định.\\nLink dùng mãi.' && !document.querySelector('${MN} .pa-rieng')`));
+  await p.go(' Funnel'); await p.bam(`${MN} [data-pr="bo"]`);
+  kiem('Bỏ khi đang sửa: thẻ trở lại như cũ, file không đổi', await p.js(`document.querySelector('${MN} .pa-rieng.chon h4').textContent === 'Dùng Tailscale'`) && tl2().rieng['mau-nen'].ten === 'Dùng Tailscale');
+  await p.bam(`${MN} [data-pr="sua"]`); await p.go(' Funnel'); await p.phimTat('Enter', 'Enter');
+  kiem('sửa tên rồi nhấn Enter ở ô tên: lưu, lựa chọn của câu giữ nguyên', await choFile2(d => d.rieng['mau-nen'].ten === 'Dùng Tailscale Funnel' && d.chon['mau-nen'] === 'rieng', 'tên đã sửa') && await p.js(`document.querySelector('${MN} .pa-rieng.chon h4').textContent === 'Dùng Tailscale Funnel'`));
+  await p.den(U2); await p.co("document.querySelectorAll('.to').length === 4");
+  kiem('nạp lại trang: thẻ của chủ dự án còn nguyên và đang được chọn; hai câu kia vẫn có nút thêm', await p.js(`document.querySelector('.to:not([hidden])').dataset.to === 'mau-nen' && document.querySelector('${MN} .pa-rieng.chon h4').textContent === 'Dùng Tailscale Funnel' && document.querySelector('${MN} .pr-la').textContent.endsWith('Link dùng mãi.') && [...document.querySelectorAll('[data-pr="them"]')].map(x => x.closest('.to').dataset.to).join() === 'do-kho,ten-game'`));
+  await p.bam('#gui');
+  kiem('gửi: câu chọn phương án tự thêm không bị nhắc là chưa chọn', await choFile2(d => typeof d.gui === 'number', 'giờ gửi') && await p.js("(() => { const c = document.getElementById('bao-chep').textContent; return c.includes('Còn câu chưa chọn: 2. Độ khó, 3. Tên.') && !c.includes('Màu nền'); })()"), await p.js("document.getElementById('bao-chep').textContent"));
+  r = await goi(mt, 'get_answers', { project: mt.duAn, job: viec2 });
+  kiem('get_answers: câu đó ghi "Phương án của chủ dự án: <tên>", kèm tên và mô tả của phương án', r.kq.status === 'cho-ai' && r.kq.choices[0].chosen === 'Phương án của chủ dự án: Dùng Tailscale Funnel' && r.kq.choices[0].ownOption.name === 'Dùng Tailscale Funnel' && r.kq.choices[0].ownOption.description === 'Một địa chỉ cố định.\nLink dùng mãi.' && r.kq.choices[1].chosen === null && !('ownOption' in r.kq.choices[1]), r.kq);
+  await p.bam(`${MN} [data-pr="sua"]`);
+  await p.js("(() => { const o = document.getElementById('pr-la-mau-nen'); o.focus(); o.setSelectionRange(o.value.length, o.value.length); return true; })()");
+  await p.go(' Thêm một dòng.'); await p.phimTat('Enter', 'Enter', 2);
+  kiem('sửa phương án của mình sau khi gửi (Ctrl+Enter ở ô mô tả): dấu đã gửi bị gỡ và trang nhắc gửi lại, như mọi thay đổi khác', await choFile2(d => d.gui === null && d.rieng['mau-nen'].la.endsWith('Link dùng mãi. Thêm một dòng.'), 'gỡ dấu gửi') && (await tt2(p)).includes('Bạn vừa sửa sau khi gửi') && await p.js("document.getElementById('sau-gui').hidden"), await tt2(p));
+  await p.bam(`${MN} [data-pr="xoa"]`);
+  kiem('bấm Xoá lần đầu chỉ hỏi lại', await p.js(`document.querySelector('${MN} [data-pr="xoa"]').textContent`) === 'Bấm lần nữa để xoá' && !!tl2().rieng['mau-nen']);
+  await p.bam(`${MN} [data-pr="xoa"]`);
+  kiem('bấm lần nữa: thẻ mất, câu trở lại chưa chọn, nút thêm hiện lại', await choFile2(d => !d.rieng['mau-nen'] && d.chon['mau-nen'] === undefined, 'đã xoá') && await p.js(`!document.querySelector('${MN} .pa-rieng') && !!document.querySelector('${MN} [data-pr="them"]') && document.querySelectorAll('${MN} .pa.chon').length === 0 && !document.querySelector('[data-tab="1"]').classList.contains('xong')`) && (await tt2(p)).startsWith('Đã chọn 0 trên 3 câu'), await tt2(p));
+  await p.bam(`${MN} [data-pr="them"]`); await p.go('Gõ xong quên bấm lưu');
+  await p.bam('[data-tab="3"]'); await p.bam('[data-to="ten-game"] [data-pr="them"]'); await p.bam('#pr-la-ten-game'); await p.go('chỉ có mô tả');
+  await p.bam('#gui');
+  kiem('bấm Gửi cho AI khi còn khung đang mở: khung đã có tên được lưu và chọn luôn, không mất chữ đã gõ', await choFile2(d => d.rieng['mau-nen']?.ten === 'Gõ xong quên bấm lưu' && d.chon['mau-nen'] === 'rieng' && typeof d.gui === 'number', 'lưu khung khi gửi') && await p.js(`document.querySelector('${MN} .pa-rieng.chon h4').textContent === 'Gõ xong quên bấm lưu'`), tl2());
+  kiem('khung chưa có tên thì chưa được lưu, và lời báo sau khi gửi nói rõ điều đó; chữ trong khung còn nguyên', await p.js(`document.getElementById('bao-chep').textContent.includes('Phương án bạn đang viết ở 3. Tên chưa có tên nên chưa được lưu.') && document.getElementById('pr-la-ten-game').value === 'chỉ có mô tả'`) && !tl2().rieng['ten-game'], await p.js("document.getElementById('bao-chep').textContent"));
+  await p.bam('[data-to="ten-game"] [data-pr="bo"]');
+
+  /* 12) AI thêm phương án vào trang đang mở (trang đứng một mình, tự nối luồng sự kiện): không nạp lại, không mất gì đang làm dở */
+  const PA2 = (ten, them = {}) => ({ ten, la: `${ten}: là gì.`, hq: `${ten}: hệ quả, viết đủ dài để thẻ của phương án này cao như một thẻ thật trên trang.`, ...them });
+  const them = (tab, option) => goi(mt, 'add_option', { project: mt.duAn, job: viec2, tab, option });
+  // Một lựa chọn và một ghi chú bám vào phương án thứ hai; rồi ba thứ đang làm dở: một ô ghi chú đang gõ ở tab đầu, một ý đang gõ, và khung viết phương án đang mở.
+  await p.bam('[data-tab="2"]'); await p.bam(`${DK} [data-pa="1"] [data-chon]`);
+  await p.boiDen('do-kho/pa1/hq', 'vòng chơi đầy đủ'); await p.bam('#noi .b-hoi'); await p.go('đầy đủ là gồm những gì?'); await p.phimTat('Enter', 'Enter', 2);
+  await p.bam('[data-tab="0"]'); await p.bam('[data-to="mo-dau"] [data-chung="gopy"]'); await p.go('góp ý đang gõ dở');
+  await p.bam('[data-tab="2"]'); await p.bam('#loi-do-kho'); await p.go('một ý đang gõ dở');
+  await p.bam(`${DK} [data-pr="them"]`); await p.go('Phương án đang viết');
+  await choFile2(d => d.gui === null && d.chon['do-kho'] === 1 && d.ghi.length === 1 && d.loi['do-kho'] === 'một ý đang gõ dở' && d.nhap?.chu === 'góp ý đang gõ dở', 'các thứ vừa làm đã lưu');
+  await p.js('window.__chuaNapLai = true');
+  const DO = `(() => { const o = document.getElementById('pr-ten-do-kho'), r = o.getBoundingClientRect(), a = document.activeElement; return { top: Math.round(r.top), cuon: Math.round(scrollY), giu: a && a.id, gt: o.value, vt: o.selectionStart, y: document.getElementById('loi-do-kho').value, nhap: document.getElementById('o-nhap')?.value, soThe: document.querySelectorAll('${DK} .pa').length, song: window.__chuaNapLai === true }; })()`;
+  const doTruoc = await p.js(DO);
+  r = await them('do-kho', PA2('Một màn và cửa hàng'));
+  kiem('add_option trên trang đang mở: công cụ nhận', r.ma === 0 && r.kq.option === 'Phương án thêm: Một màn và cửa hàng', r.loi || r.kq);
+  kiem('phương án mới hiện trên trang đang mở sau vài giây', await co(p, `document.querySelectorAll('${DK} .pa').length === 4`));
+  const doSau = await p.js(DO);
+  kiem('trang không nạp lại; chữ đang gõ, con trỏ, khung đang mở, ý đang gõ và ô ghi chú đang gõ ở tab khác đều còn nguyên', doSau.song && doSau.giu === 'pr-ten-do-kho' && doSau.gt === 'Phương án đang viết' && doSau.vt === doTruoc.vt && doSau.y === 'một ý đang gõ dở' && doSau.nhap === 'góp ý đang gõ dở' && doTruoc.soThe === 3, { doTruoc, doSau });
+  kiem('thẻ mới chen vào phía trên ô đang gõ mà ô đó đứng yên trên màn hình (trang tự cuộn bù)', Math.abs(doSau.top - doTruoc.top) <= 1 && doSau.cuon - doTruoc.cuon > 100, { doTruoc, doSau });
+  kiem('thẻ mới nằm sau các phương án cũ và trước chỗ của chủ dự án, mang nhãn "Mới thêm"; các mức cũ giữ tên, dòng đề đổi theo', await p.js(`(() => { const ds = [...document.querySelectorAll('${DK} .pa')]; return ds.map(x => x.querySelector('.muc-ten').textContent).join() === 'Mức Thấp,Mức Vừa,Mức Cao,Phương án thêm' && ds.map(x => x.querySelectorAll('.moi-them').length).join() === '0,0,0,1' && ds[3].querySelector('.moi-them').textContent === 'Mới thêm' && ds[3].querySelector('h4').textContent === 'Một màn và cửa hàng' && ds[3].nextElementSibling.matches('[data-pa-rieng]') && ds[3].querySelector('[data-k="do-kho/pa3/hq"]').textContent.startsWith('Một màn và cửa hàng: hệ quả') && document.querySelector('${DK} [data-so-pa]').textContent === 'Bốn phương án: ba mức từ thấp đến cao và một phương án thêm' && document.querySelectorAll('${DK} .bac').length === 3; })()`), await p.js(`document.querySelector('${DK} [data-so-pa]').textContent`));
+  kiem('lựa chọn và ghi chú có từ trước vẫn bám đúng phương án của chúng', await p.js(`document.querySelectorAll('${DK} .pa.chon').length === 1 && document.querySelector('${DK} [data-pa="1"]').classList.contains('chon') && document.querySelector('[data-cho="do-kho/pa1/hq"] .ghi .ghi-chu').textContent === 'đầy đủ là gồm những gì?' && document.querySelector('[data-k="do-kho/pa1/hq"] mark.m1').textContent === 'vòng chơi đầy đủ'`) && tl2().chon['do-kho'] === 1);
+  await p.go(', gõ tiếp'); await p.bam(`${DK} [data-pr="luu"]`);
+  kiem('gõ tiếp vào khung rồi lưu: chữ vào đúng ô, phương án của chủ dự án được lưu', await choFile2(d => d.rieng['do-kho']?.ten === 'Phương án đang viết, gõ tiếp' && d.chon['do-kho'] === 'rieng', 'khung lưu sau khi có phương án mới'), tl2());
+  await p.bam(`${DK} [data-pa="3"] [data-chon]`);
+  kiem('phương án mới chọn được như các phương án khác; AI đọc ra đúng tên', await choFile2(d => d.chon['do-kho'] === 3, 'chọn phương án mới') && await p.js(`document.querySelector('${DK} [data-pa="3"]').classList.contains('chon') && !document.querySelector('${DK} .pa-rieng').classList.contains('chon')`) && (await goi(mt, 'get_answers', { project: mt.duAn, job: viec2 })).kq.choices[1].chosen === 'Phương án thêm: Một màn và cửa hàng');
+  // Phương án thêm vào câu ở một tab khác: nút tab của câu đó mang dấu "mới" cho tới khi thẻ mới hiện ra trên màn hình
+  await p.js(`document.querySelector('${DK} [data-pa="3"]').scrollIntoView({ block: 'center' })`);
+  kiem('thẻ mới đã hiện trên màn hình thì nút tab không mang dấu "mới"', await co(p, "!document.querySelector('.tab-moi')", 3000));
+  r = await them('mau-nen', PA2('Nền theo giờ trong ngày', { kt: 'Hai bảng màu.' }));
+  kiem('AI thêm phương án vào câu ở tab khác: nút tab của câu đó mang dấu "mới", tab đang mở thì không', await co(p, `!!document.querySelector('[data-tab="1"] .tab-moi') && document.querySelectorAll('.tab-moi').length === 1`) && await p.js(`document.querySelector('[data-tab="1"] .tab-moi').textContent.startsWith('mới') && document.querySelectorAll('${MN} .pa').length === 4 && window.__chuaNapLai === true`), await p.js("document.getElementById('tabs').textContent"));
+  await p.bam('#gui');
+  kiem('bấm Gửi cho AI khi còn phương án mới chưa xem: lời báo sau khi gửi nhắc câu đó', await choFile2(d => typeof d.gui === 'number', 'giờ gửi lần ba') && await p.js("document.getElementById('bao-chep').textContent.includes('AI mới thêm phương án mà bạn chưa xem ở 1. Màu nền.')"), await p.js("document.getElementById('bao-chep').textContent"));
+  r = await them('mau-nen', PA2('Thêm sau khi đã gửi'));
+  kiem('đã gửi rồi thì AI không thêm được vào trang này nữa', r.ma === 1 && /already sent their answers/.test(r.loi), r.loi || r.kq);
+  await p.bam(`${DK} [data-pa="3"] [data-chon]`); await p.bam(`${DK} [data-pa="3"] [data-chon]`);   // một thay đổi rồi trả lại như cũ: dấu đã gửi tự gỡ
+  await choFile2(d => d.gui === null && d.chon['do-kho'] === 3, 'gỡ dấu gửi lần ba');
+  await p.js('window.scrollTo(0, 0)'); await p.bam('[data-tab="1"]'); await nghi(400);   // về đầu trang trước khi mở tab: thẻ mới của câu đó nằm dưới màn hình
+  kiem('mở tab đó khi thẻ mới còn nằm dưới màn hình: dấu "mới" vẫn còn', await p.js(`!!document.querySelector('[data-tab="1"] .tab-moi') && document.querySelector('${MN} [data-pa="2"]').getBoundingClientRect().top > innerHeight * 0.8`), await p.js(`document.querySelector('${MN} [data-pa="2"]').getBoundingClientRect().top`));
+  await p.js(`document.querySelector('${MN} [data-pa="2"]').scrollIntoView({ block: 'center' })`);
+  kiem('thẻ mới hiện ra giữa màn hình: dấu "mới" được gỡ, và trình duyệt nhớ là đã thấy', await co(p, "!document.querySelector('.tab-moi')", 4000) && await p.js("JSON.parse(localStorage.getItem(Object.keys(localStorage).find(k => k.startsWith('doclab:pa-xem:')))).join() === 'do-kho/pa3,mau-nen/pa2'"), await p.js("JSON.stringify(Object.entries(localStorage))"));
+  // Đang bôi đen một đoạn (thanh Hỏi / Góp ý đang nổi), và trang còn mở ở một cửa sổ thứ hai
+  const p2 = await cr.moTrang(U2); await p2.co("document.querySelectorAll('.to').length === 4");
+  kiem('mở trang ở cửa sổ thứ hai: phương án thêm vào sau mang nhãn "Mới thêm"; phương án đã thấy rồi thì nút tab không báo lại', await p2.js(`document.querySelectorAll('.moi-them').length === 2`) && await co(p2, "!document.querySelector('.tab-moi')", 3000));
+  // Từ đây trang này chạy như một trình duyệt không tự giữ chỗ cuộn khi có thứ chen vào phía trên (Safari không có "scroll anchoring"):
+  // tắt cách tự bù của Chrome cho cả trang, để lần chèn kế tiếp chỉ còn dựa vào phần tự cuộn bù của trang (giuChoNhin).
+  await p.js(`document.head.insertAdjacentHTML('beforeend', '<style>html{overflow-anchor:none!important}</style>'); true`);
+  await p.boiDen('mau-nen/vi', 'khớp với yêu cầu');
+  const DOAN = `(() => { const s = getSelection(), r = s.rangeCount ? s.getRangeAt(0).getBoundingClientRect() : null, n = document.getElementById('noi'), rn = n.getBoundingClientRect(); return { chu: s.toString(), top: r && Math.round(r.top), noi: getComputedStyle(n).display, cach: r && Math.round(rn.top - r.top), cuon: Math.round(scrollY) }; })()`;
+  const dTruoc = await p.js(DOAN);
+  r = await them('mau-nen', PA2('Để người chơi tự chọn nền'));
+  kiem('phương án thứ tư của câu tới cả hai cửa sổ đang mở trang', r.ma === 0 && await co(p, `document.querySelectorAll('${MN} .pa').length === 5`) && await co(p2, `document.querySelectorAll('${MN} .pa').length === 5`), r.loi || r.kq);
+  const dSau = await p.js(DOAN);
+  kiem('đoạn đang bôi đen còn nguyên và đứng yên trên màn hình, cả khi trình duyệt không tự giữ chỗ cuộn; thanh Hỏi / Góp ý vẫn nổi cạnh nó', dTruoc.chu === 'khớp với yêu cầu' && dSau.chu === dTruoc.chu && dTruoc.noi === 'flex' && dSau.noi === 'flex' && Math.abs(dSau.top - dTruoc.top) <= 1 && Math.abs(dSau.cach - dTruoc.cach) <= 2 && dSau.cuon - dTruoc.cuon > 100, { dTruoc, dSau });
+  await p.bam('#noi .b-gop'); await p.go('góp ý sau khi có phương án mới'); await p.phimTat('Enter', 'Enter', 2);
+  kiem('bấm Góp ý trên thanh đó: ghi chú bám đúng đoạn đã bôi đen', await choFile2(d => d.ghi.some(g => g.khoi === 'mau-nen/vi' && g.doan === 'khớp với yêu cầu' && g.chu === 'góp ý sau khi có phương án mới'), 'góp ý sau khi thêm'), tl2().ghi);
+  kiem('không cửa sổ nào nạp lại hay ngừng lưu vì phương án mới; cửa sổ đang trả lời vẫn lưu được', await p.js("window.__chuaNapLai === true && document.getElementById('canh-lech').hidden") && await p2.js("document.getElementById('canh-lech').hidden") && !(await tt2(p)).includes('ngừng lưu'));
+  await p2.dongLai();
+  r = await them('mau-nen', PA2('Phương án thứ năm'));
+  kiem('câu đã đủ bốn phương án: công cụ từ chối, trang không đổi', r.ma === 1 && /already has 4 options/.test(r.loi) && await p.js(`document.querySelectorAll('${MN} .pa').length === 5 && document.querySelector('${MN} [data-so-pa]').textContent === 'Bốn phương án'`), r.loi);
+  // File của vòng bị đổi kiểu khác (không phải nối phương án vào cuối): trang không tự đổi gì, chỉ mời nạp lại
+  const tepND2 = path.join(thuMuc2, 'vong-1.json'), nd2 = docJSON(tepND2);
+  nd2.tab[0].khoi[1].c = 'Tiêu đề bị sửa tay'; fs.writeFileSync(tepND2, JSON.stringify(nd2, null, 1) + '\n');
+  kiem('file của vòng bị sửa kiểu khác: trang không nạp lại, không tự đổi chữ, chỉ hiện lời mời nạp lại', await co(p, "!document.getElementById('canh-lech').hidden && document.getElementById('canh-lech').textContent.includes('AI vừa sửa nội dung của trang này')") && await p.js(`window.__chuaNapLai === true && document.querySelector('[data-k="mo-dau/b1"]').textContent === 'Một tiêu đề nhỏ'`));
+
+  /* 13) Vòng đóng lại và bản lưu .html: thẻ của chủ dự án không còn nút, nhãn "Mới thêm" vẫn còn */
+  await goi(mt, 'create_round', { project: mt.duAn, job: viec2, title: 'Vòng 2', content: MAU() });
+  kiem('việc có vòng mới: trang đóng lại thành chỉ để đọc; thẻ của chủ dự án còn đó, không còn nút nào; câu chưa có thì không mời thêm', await co(p, "document.documentElement.classList.contains('chi-xem') && document.querySelectorAll('.to').length === 4") && await p.js(`(() => { const r = [...document.querySelectorAll('.pa-rieng')]; return r.length === 2 && r.every(x => [...x.querySelectorAll('button')].every(n => n.getClientRects().length === 0)) && document.querySelector('${MN} .pa-rieng h4').textContent === 'Gõ xong quên bấm lưu' && !document.querySelector('[data-pr="them"]') && getComputedStyle(document.querySelector('[data-pa-rieng="ten-game"]')).display === 'none'; })()`));
+  kiem('trang chỉ để đọc: phương án thêm vào sau vẫn mang nhãn "Mới thêm", lựa chọn còn nguyên, không nút tab nào mang dấu "mới"', await p.js(`[...document.querySelectorAll('.pa')].filter(x => x.querySelector('.moi-them')).map(x => x.closest('.to').dataset.to + '/' + x.dataset.pa).join() === 'mau-nen/2,mau-nen/3,do-kho/3' && document.querySelector('${DK} [data-pa="3"]').classList.contains('chon') && document.querySelector('${MN} .pa-rieng').classList.contains('chon') && !document.querySelector('.tab-moi')`));
+  await cho(() => { const h = fs.readFileSync(path.join(thuMuc2, 'vong-1.html'), 'utf8'); return h.includes('góp ý sau khi có phương án mới') && h.includes('Để người chơi tự chọn nền'); }, 6000, 'bản lưu mới của việc thứ hai').catch(() => {});
+  const b2 = await cr.moTrang('file://' + path.join(thuMuc2, 'vong-1.html')); await b2.co("document.querySelectorAll('.to').length === 4");
+  await b2.bam('[data-tab="1"]');
+  kiem('bản lưu .html: có thẻ của chủ dự án (đang được chọn, không nút) và nhãn "Mới thêm" trên phương án thêm vào sau', await b2.js(`(() => { const r = document.querySelector('${MN} .pa-rieng'); return document.documentElement.classList.contains('chi-xem') && r.classList.contains('chon') && r.querySelector('.muc-ten').textContent === 'Phương án của bạn' && r.querySelector('h4').textContent === 'Gõ xong quên bấm lưu' && [...r.querySelectorAll('button')].every(n => n.getClientRects().length === 0) && [...document.querySelectorAll('${MN} .pa')].map(x => x.querySelectorAll('.moi-them').length).join() === '0,0,1,1,0' && document.querySelectorAll('.moi-them').length === 3 && !document.querySelector('.tab-moi'); })()`));
+  const tran2 = [];
+  for (const w of [1500, 700, 400]) { await b2.rong(w); for (let i = 1; i < 4; i++) { await b2.js(`document.querySelector('[data-tab="${i}"]').click()`); await nghi(40); if (await b2.js('document.documentElement.scrollWidth > document.documentElement.clientWidth')) tran2.push(`${w}px tab ${i}`); } }
+  kiem('bản lưu có phương án thêm và phương án của chủ dự án: không có thanh kéo ngang ở 1500, 700, 400', tran2.length === 0, tran2);
   kiem('không trang nào ném lỗi JavaScript', cr.loiTrang.length === 0, cr.loiTrang);
   ok = 1;
 } catch (e) { console.log('  DỪNG GIỮA CHỪNG: ' + (e.stack || e)); }

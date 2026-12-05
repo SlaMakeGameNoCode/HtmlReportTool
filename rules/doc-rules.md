@@ -17,7 +17,7 @@ DOC.LAB là nơi chủ dự án đọc và trả lời. AI viết trang; chủ d
 - `vong-<n>.tra-loi.json`: câu trả lời của chủ dự án. Chỉ cửa sổ app ghi file này.
 - `vong-<n>.html`: bản lưu để đọc, mở được không cần app. App tự dựng lại mỗi khi trang hoặc câu trả lời đổi.
 - `anh/`: ảnh của trang và ảnh chủ dự án dán vào.
-- Đọc các file đó thì được. Viết trang thì chỉ qua `create_round`: công cụ kiểm khuôn, đóng vòng cũ và dựng bản lưu. Không sửa tay file nào trong thư mục này.
+- Đọc các file đó thì được. Viết trang thì chỉ qua `create_round` (và `add_option`, mục 5): công cụ kiểm khuôn, đóng vòng cũ và dựng bản lưu. Không sửa tay file nào trong thư mục này.
 
 ## 3. Khuôn của một trang
 
@@ -65,6 +65,8 @@ Trong mọi đoạn chữ, `**chữ**` thành chữ đậm. Không có định d
 - Chủ dự án hay trả lời bằng một góp ý mà không bấm chọn. Khi đó góp ý là câu trả lời; không bắt họ bấm lại.
 - Câu hỏi của chủ dự án là để được trả lời. Trả lời trước; chỉ bắt tay làm khi họ bảo làm.
 - Khi mọi thứ đã chốt thì không tạo thêm vòng chỉ để báo xong; báo trong chat.
+- Một cách làm mới nảy ra trong chat khi trang còn chờ chủ dự án: `add_option` thêm nó vào đúng câu đó, đủ `la` và `hq` như mọi phương án. Trang đang mở hiện nó ngay với nhãn “Mới thêm”; báo trong chat câu nào vừa có thêm phương án.
+- `add_option` chỉ nối thêm. Sửa hoặc bỏ một phương án, câu đã đủ 4 phương án, vòng chủ dự án đã gửi, vòng cũ: viết vòng mới.
 
 ## 6. Đọc câu trả lời
 
@@ -72,6 +74,7 @@ Trong mọi đoạn chữ, `**chữ**` thành chữ đậm. Không có định d
 - Chỉ đọc câu trả lời qua `get_answers`. Đừng đọc lại file `.html` hay `.json` của vòng để tìm câu trả lời: như thế là đọc lại cả trang.
 - `status` là `cho-ban` nghĩa là họ chưa bấm gửi: câu trả lời còn có thể đổi. Chưa làm theo, trừ khi họ nói trong chat là đã xong.
 - Có `unsavedDraft` nghĩa là họ đang gõ dở một ghi chú. Hỏi lại trước khi coi là đã trả lời hết.
+- Chủ dự án tự thêm được một phương án cho mỗi câu: nó nằm ở `ownOption` (tên, mô tả), và `chosen` ghi “Phương án của chủ dự án: …” khi họ chọn nó. Đó là câu trả lời của họ. Nó không có phần hệ quả: nêu hệ quả bạn thấy trong báo cáo hoặc ở vòng sau, và hỏi lại trước khi làm nếu trong đó có điều họ cần biết trước.
 - Ghi chú có `pictures`: đó là đường dẫn ảnh họ dán, nằm trong dự án. Mở ảnh ra xem khi ghi chú nhắc tới nó.
 - Cần xem lại một vòng: `get_round` trả dàn ý. Cần nguyên văn thì lấy đúng tab đó bằng `tab` (mã tab trong dàn ý, hoặc số thứ tự; `"1"` là tab mở đầu). `full: true` trả cả trang; chỉ dùng khi cần đọc hết.
 - Phiên mới nhận lại một việc đang dở: `get_round` với `tab: "1"` ở vòng mới nhất để có việc đang chờ và danh sách Đã chốt, và `get_answers` nếu chủ dự án đã trả lời. Không đọc cả trang.
@@ -84,7 +87,7 @@ Trong mọi đoạn chữ, `**chữ**` thành chữ đậm. Không có định d
 
 ## 8. Điều thuộc về chủ dự án
 
-- Lựa chọn, câu hỏi, góp ý và ảnh dán là của chủ dự án. Không công cụ nào ghi những thứ đó, và không sửa file `.tra-loi.json`.
+- Lựa chọn, phương án tự thêm, câu hỏi, góp ý và ảnh dán là của chủ dự án. Không công cụ nào ghi những thứ đó, và không sửa file `.tra-loi.json`.
 - Không coi một câu là đã chốt khi họ chưa chọn và chưa nói gì về nó. Câu chưa có trả lời thì mang sang vòng sau hoặc hỏi lại trong chat.
 - Việc nào làm theo câu trả lời nào thì nói rõ trong báo cáo: "làm theo lựa chọn ở tab 2, vòng 3".
 

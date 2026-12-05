@@ -71,5 +71,88 @@ assert.deepEqual([r3.round, (await S.readVong(P, r1.job, 3)).tinhTrang, (await S
 await loi(() => S.addHtml(P, { viec: r1.job, tep: '/etc/hostname' }), /not an \.html file/);
 ok((await S.traLoiChoAI(P, r1.job)).round === 2, 'bản cho AI lấy vòng mới nhất có câu trả lời');
 
+// 6) Phương án của chủ dự án: nằm trong file câu trả lời (rieng), được chọn bằng chon = "rieng", không bao giờ là một số thứ tự
+const PA = (ten, them = {}) => ({ ten, la: `Là ${ten}.`, hq: `Hệ quả của ${ten}.`, ...them });
+const TRANG2 = { tab: [TRANG.tab[0],
+  { id: 'hai', nhan: '1. Hai', ten: 'Câu hai phương án', lo: 'Lo.', pa: [PA('Cách A'), PA('Cách B', { moi: 5 })] },
+  { id: 'thang', nhan: '2. Thang', ten: 'Câu ba mức', lo: 'Lo.', thang: true, pa: [PA('Ít'), PA('Vừa phải'), PA('Nhiều')] },
+  { id: 'thang-hai', nhan: '3. Thang hai', ten: 'Câu hai mức', lo: 'Lo.', thang: true, pa: [PA('Một'), PA('Hai')] },
+  { id: 'bon', nhan: '4. Bốn', ten: 'Câu bốn phương án', lo: 'Lo.', pa: [PA('B1'), PA('B2'), PA('B3'), PA('B4')] }] };
+const r4 = await S.createRound(P, { tenViec: 'Thêm phương án', noiDung: TRANG2 }), V = r4.job;
+const tepND = S.vongFile(P, V, 1, 'json'), tepTL = S.vongFile(P, V, 1, 'tra-loi.json'), doc = f => JSON.parse(fs.readFileSync(f, 'utf8'));
+ok(!('moi' in doc(tepND).tab[1].pa[1]), 'create_round không nhận dấu "moi" do người gọi tự đặt');
+const dai = 'x'.repeat(400);
+await S.saveTraLoi(P, V, 1, { chon: { hai: 'rieng', thang: 'rieng', bon: 'rieng', 'mo-dau': 'rieng', 'thang-hai': 1 }, ghi: [],
+  rieng: { hai: { ten: '  Cách của tôi ', la: ' dòng một\ndòng hai ' }, bon: { ten: dai }, thang: { ten: '   ', la: 'không tên' }, 'mo-dau': { ten: 'ở tab văn' }, 'khong-co': { ten: 'x' }, 'thang-hai': 'không phải object' } }, 0);
+let d6 = doc(tepTL);
+assert.deepEqual(d6.rieng, { hai: { ten: 'Cách của tôi', la: 'dòng một\ndòng hai' }, bon: { ten: dai.slice(0, 300), la: '' } }); dat++;   // chỉ ở tab câu hỏi, phải có tên, cắt theo độ dài
+assert.deepEqual(d6.chon, { hai: 'rieng', bon: 'rieng', 'thang-hai': 1 }); dat++;   // "rieng" chỉ được nhận khi câu đó có phương án tự thêm
+let ml6 = (await S.listViec(P)).find(v => v.id === V).vong[0];
+assert.deepEqual([ml6.soCau, ml6.daChon, ml6.soPA], [4, 3, 11]); dat++;   // câu chọn phương án tự thêm được tính là đã chọn
+let a6 = (await S.traLoiChoAI(P, V)).choices;
+assert.deepEqual(a6[0], { tab: '1. Hai', question: 'Câu hai phương án', chosen: 'Phương án của chủ dự án: Cách của tôi', ownOption: { name: 'Cách của tôi', description: 'dòng một\ndòng hai' } }); dat++;
+assert.deepEqual([a6[1], a6[2].chosen, a6[3].ownOption], [{ tab: '2. Thang', question: 'Câu ba mức', chosen: null }, 'Mức 2: Hai', { name: dai.slice(0, 300) }]); dat++;
+await S.saveTraLoi(P, V, 1, { chon: { hai: 0 }, rieng: { hai: { ten: 'Cách của tôi' } }, ghi: [] }, 1);
+a6 = (await S.traLoiChoAI(P, V)).choices;
+assert.deepEqual([a6[0].chosen, a6[0].ownOption], ['Phương án A: Cách A', { name: 'Cách của tôi' }]); dat++;   // chọn phương án khác: phương án tự thêm vẫn còn, bản cho AI vẫn nêu
+await S.saveTraLoi(P, V, 1, { chon: { hai: 'rieng' }, rieng: {}, ghi: [] }, 2);
+assert.deepEqual([doc(tepTL).chon, doc(tepTL).rieng], [{}, {}]); dat++;   // xoá phương án tự thêm đang được chọn: lựa chọn không còn
+
+// 7) File câu trả lời viết trước khi có phương án tự thêm (không có "rieng") vẫn đọc như cũ và ghi tiếp được
+fs.writeFileSync(tepTL, JSON.stringify({ version: 1, rev: 7, chon: { hai: 1, thang: 2 }, loi: { hai: 'ý cũ' }, ghi: [{ id: 1, khoi: 'hai/pa1/hq', tab: 'hai', loai: 'hoi', doan: 'Hệ quả', chu: 'hỏi cũ', anh: [] }], nhap: null, stt: 1, sua: 1700000000000, gui: null }));
+const cu7 = fs.readFileSync(tepTL, 'utf8'), v7 = await S.readVong(P, V, 1);
+assert.deepEqual([v7.traLoi.chon, v7.traLoi.rieng, v7.traLoi.rev, v7.traLoi.ghi.length, v7.tinhTrang], [{ hai: 1, thang: 2 }, {}, 7, 1, 'cho-ban']); dat++;
+a6 = await S.traLoiChoAI(P, V);
+assert.deepEqual([a6.choices[0], a6.choices[1].chosen, a6.notes[0].about], [{ tab: '1. Hai', question: 'Câu hai phương án', chosen: 'Phương án B: Cách B', remark: 'ý cũ' }, 'Mức Cao: Nhiều', 'đoạn “Hệ quả”']); dat++;
+ok(fs.readFileSync(tepTL, 'utf8') === cu7, 'đọc không sửa file cũ');
+
+// 8) AI thêm phương án vào trang đang chờ: nối vào cuối câu, mang dấu "moi"; phương án có trước giữ nguyên chỗ, tên và mã khối
+const khoiCu = S.lapKhoi(doc(tepND).tab), ndCu = doc(tepND), mtimeTL = fs.statSync(tepTL).mtimeMs, luc8 = Date.now();
+let p8 = await S.addOption(P, V, 'hai', { ...PA('Cách C', { kt: 'Kỹ thuật C.' }), moi: 5, la2: 'thừa' });
+assert.deepEqual(p8, { project: P, job: V, round: 1, tab: 'hai', option: 'Phương án C: Cách C', options: 3 }); dat++;
+let nd8 = doc(tepND), moi8 = nd8.tab[1].pa[2];
+assert.deepEqual([Object.keys(moi8), moi8.ten, moi8.kt], [['ten', 'la', 'hq', 'kt', 'moi'], 'Cách C', 'Kỹ thuật C.']); dat++;
+ok(Number.isInteger(moi8.moi) && moi8.moi >= luc8 && moi8.moi <= Date.now(), 'dấu "moi" là giờ lúc thêm, do công cụ đặt');
+assert.deepEqual([nd8.tab[1].pa.slice(0, 2), nd8.tab[0], nd8.tab.slice(2)], [ndCu.tab[1].pa, ndCu.tab[0], ndCu.tab.slice(2)]); dat++;   // ngoài phương án mới, trang không đổi gì
+const khoiMoi = S.lapKhoi(nd8.tab);
+ok(Object.keys(khoiCu).every(k => khoiMoi[k] && khoiMoi[k].src === khoiCu[k].src) && khoiMoi['hai/pa2/ten'].src === 'Cách C' && Object.keys(khoiMoi).length === Object.keys(khoiCu).length + 4, 'mã khối cũ giữ nguyên, phương án mới có mã khối riêng');
+ok(fs.readFileSync(tepTL, 'utf8') === cu7 && fs.statSync(tepTL).mtimeMs === mtimeTL && !fs.readdirSync(S.viecDir(P, V)).some(f => /\.(lock|tmp)$/.test(f)), 'thêm phương án không đụng tới file câu trả lời, không để lại file khoá');
+a6 = await S.traLoiChoAI(P, V);
+assert.deepEqual([a6.choices[0].chosen, a6.notes[0].block, a6.notes[0].about], ['Phương án B: Cách B', 'hai/pa1/hq', 'đoạn “Hệ quả”']); dat++;   // lựa chọn và ghi chú vẫn bám đúng phương án
+assert.equal((await S.listViec(P)).find(v => v.id === V).vong[0].soPA, 12); dat++;
+// Tên hiển thị: chữ cái thì lấy chữ kế tiếp; trên một thang thì các mức gốc giữ tên, phương án thêm không mang tên mức
+p8 = await S.addOption(P, V, '3', PA('Cách khác'));   // tab theo số thứ tự: tab thứ ba là "thang"
+assert.equal(p8.option, 'Phương án thêm: Cách khác'); dat++;
+assert.deepEqual([0, 1, 2, 3].map(k => S.tenPA(doc(tepND).tab[2], k)), ['Mức Thấp', 'Mức Vừa', 'Mức Cao', 'Phương án thêm']); dat++;
+assert.equal((await S.traLoiChoAI(P, V)).choices[1].chosen, 'Mức Cao: Nhiều'); dat++;
+await S.addOption(P, V, 'thang-hai', PA('Thêm một')); p8 = await S.addOption(P, V, 'thang-hai', PA('Thêm hai'));
+assert.deepEqual([p8.option, [0, 1, 2, 3].map(k => S.tenPA(doc(tepND).tab[3], k))], ['Phương án thêm 2: Thêm hai', ['Mức 1', 'Mức 2', 'Phương án thêm', 'Phương án thêm 2']]); dat++;
+// Các lời từ chối
+await loi(() => S.addOption(P, V, 'mo-dau', PA('x')), /is a text tab: only a question takes options\. The questions of this page: 2 "hai" \(1\. Hai\)/);
+await loi(() => S.addOption(P, V, 'khong-co', PA('x')), /has no tab "khong-co"\. Its tabs: 1 "mo-dau"/, 'NOT_FOUND');
+await loi(() => S.addOption(P, V, '', PA('x')), /tab: the id of the question's tab/);
+await loi(() => S.addOption(P, V, 'bon', PA('B5')), /already has 4 options, the most a question takes\. Write a new round \(create_round\)/);
+await loi(() => S.addOption(P, V, 'thang-hai', PA('Thêm ba')), /already has 4 options/);
+await loi(() => S.addOption(P, V, 'hai', { ten: 'Thiếu', la: 'x' }), /option\.hq \(what follows from choosing it\): missing/);
+await loi(() => S.addOption(P, V, 'hai', 'không phải object'), /option: an object with "ten", "la" and "hq"/);
+await loi(() => S.addOption(P, V, 'hai', PA('Cách C')), /already has an option named "Cách C" \(Phương án C\): nothing was added/);
+await loi(() => S.addOption(P, 'chua-co', 'hai', PA('x')), /no job "chua-co"/, 'NOT_FOUND');
+ok(!fs.existsSync(S.viecDir(P, 'chua-co')) && doc(tepND).tab[1].pa.length === 3, 'lời gọi bị từ chối không ghi gì');
+// Chủ dự án đã gửi thì trang đã trả lời xong: không thêm được nữa. Họ sửa sau khi gửi (dấu gửi tự gỡ) thì lại thêm được.
+await S.saveTraLoi(P, V, 1, { chon: { hai: 2, thang: 3 }, rieng: { hai: { ten: 'Của tôi' } }, ghi: [], gui: Date.now() }, 7);
+await loi(() => S.addOption(P, V, 'hai', PA('Sau khi gửi')), /the owner has already sent their answers to round 1 of job "them-phuong-an": that page is answered\. Put the new option in a new round \(create_round\)/, 'FORBIDDEN');
+await S.saveTraLoi(P, V, 1, { chon: { hai: 'rieng', thang: 3 }, rieng: { hai: { ten: 'Của tôi' } }, ghi: [], gui: null }, 8);
+p8 = await S.addOption(P, V, 'hai', PA('Cách D'));
+assert.deepEqual([p8.option, doc(tepTL).chon], ['Phương án D: Cách D', { hai: 'rieng', thang: 3 }]); dat++;   // lựa chọn "rieng" không phải số thứ tự nên không lệch khi có thêm phương án
+// Chỉ vòng mới nhất đổi được: việc có vòng 2 thì phương án vào vòng 2, vòng 1 đứng yên; vòng mới nhất là trang HTML thì từ chối
+const nd1 = fs.readFileSync(tepND, 'utf8');
+await S.createRound(P, { viec: V, noiDung: TRANG2 });
+p8 = await S.addOption(P, V, 'hai', PA('Vào vòng hai'));
+ok(p8.round === 2 && fs.readFileSync(tepND, 'utf8') === nd1 && doc(S.vongFile(P, V, 2, 'json')).tab[1].pa.length === 3, 'phương án vào vòng mới nhất, vòng cũ không đổi');
+await S.addHtml(P, { viec: V, tep: path.join(GOC, 'cu.html') });
+await loi(() => S.addOption(P, V, 'hai', PA('Sau trang HTML')), /the newest round of job "them-phuong-an" is a stored HTML page: it has no question to add an option to/);
+const r5 = await S.addHtml(P, { tenViec: 'Chỉ có trang HTML', tep: path.join(GOC, 'cu.html') });
+await loi(() => S.addOption(P, r5.job, '1', PA('x')), /is a stored HTML page/);
+
 fs.rmSync(GOC, { recursive: true, force: true });
 console.log(`ĐẠT: ${dat} phép thử phần ghi file.`);

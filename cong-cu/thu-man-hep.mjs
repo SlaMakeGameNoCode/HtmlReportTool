@@ -51,6 +51,16 @@ const chamDong = async (t, bieuThuc) => {
   if (!p) throw new Error('không thấy dòng: ' + bieuThuc);
   await t.cham(p.x, p.y);
 };
+// Chạm nút "Danh mục" rồi chờ màn danh mục hiện ra. Trong Chrome không màn hình, lần chạm gửi đi đúng lúc khung của một trang lưu sẵn
+// còn đang được dựng đôi khi không tới nơi (đo trên bản 0.1.0: 2 trong 12 lượt chạy dừng ở bước này; xem PHAT-TRIEN.md). Khi đó chạm
+// lại một lần và in một dòng để còn thấy; lần thứ hai vẫn không được thì dừng với lời báo rõ.
+const veDanhMuc = async t => {
+  await t.bam('.o-trang.hoat .ve-ml');
+  if (await co(t, hien('#cot'), null, 2500)) return;
+  console.log('  (ghi chú: lần chạm "Danh mục" đầu tiên không đưa về màn danh mục; chạm lại)');
+  if (await t.js(hien('.o-trang.hoat .ve-ml'))) await t.bam('.o-trang.hoat .ve-ml');
+  await t.co(hien('#cot'), null, 5000);
+};
 let ok = 0;
 try {
   /* 1) Không có khoá thì không vào được; bấm link có khoá từ một trang của site khác thì vào */
@@ -146,14 +156,49 @@ try {
   await cr.lenh('Emulation.setDeviceMetricsOverride', { width: 390, height: 800, deviceScaleFactor: 1, mobile: true }, t.s); await nghi(150);
 
   /* 7) Trang lưu sẵn qua đường từ xa; rồi tắt mở từ xa trong lúc điện thoại còn mở app */
-  await t.bam('.o-trang.hoat .ve-ml'); await co(t, hien('#cot'));
+  await veDanhMuc(t);
   await chamDong(t, "[...document.querySelectorAll('.nhom.du-an .vong')].find(b => b.textContent.includes('Trang lưu'))");
   kiem('trang lưu sẵn mở được qua đường từ xa, trong khung bị chốt', await co(t, `(() => { const f = document.querySelector(${JSON.stringify(FR)}); return f && f.getAttribute('sandbox') === 'allow-scripts' && f.dataset.src.startsWith('/api/html?'); })()`) && await cho(() => qua.some(y => y.duong.startsWith('/api/html?') && y.ma === 200), 4000, 'trang lưu đi qua đường hầm').then(() => true, () => false));
-  await t.bam('.o-trang.hoat .ve-ml'); await co(t, hien('#cot'));
+  await veDanhMuc(t);
   await chamDong(t, "[...document.querySelectorAll('.nhom.ghim .vong')].find(b => b.dataset.mo.endsWith(',2]'))");
   await t.co("document.querySelectorAll('.to').length === 4 && !document.documentElement.classList.contains('chi-xem')", FR);
   await t.bam('[data-tab="2"]', FR); await t.bam('[data-to="do-kho"] [data-pa="0"] [data-chon]', FR);
   kiem('vòng 2 mở từ xa nhận câu trả lời', await choFile(d => d.chon['do-kho'] === 0, 'lựa chọn ở vòng 2', 2));
+
+  /* 7b) Phương án của chủ dự án, và phương án AI thêm vào trang đang mở: ở màn hẹp, qua đường từ xa, luồng sự kiện vẫn bị giữ lại */
+  const DK = '[data-to="do-kho"]', PA_MOI = ten => ({ ten, la: `${ten}: là gì.`, hq: `${ten}: hệ quả, viết đủ dài để thẻ của phương án này cao như một thẻ thật trên trang.` });
+  kiem('màn hẹp: nút "Thêm phương án của tôi" rộng hết tờ và đủ cao cho ngón tay', await t.js(`(() => { const n = document.querySelector('${DK} [data-pr="them"]').getBoundingClientRect(), d = document.querySelector('${DK} .ds-pa').getBoundingClientRect(); return n.height >= 44 && n.width >= d.width - 2; })()`, FR), await t.js(`JSON.stringify(document.querySelector('${DK} [data-pr="them"]').getBoundingClientRect())`, FR));
+  await t.bam(`${DK} [data-pr="them"]`, FR);
+  kiem('chạm nút đó: khung viết mở, ô tên giữ con trỏ; ô gõ và nút đủ cao, chữ 16 px trở lên, không có thanh kéo ngang', await co(t, "document.activeElement && document.activeElement.id === 'pr-ten-do-kho'", FR, 3000) && await t.js(`(() => { const a = document.getElementById('pr-ten-do-kho'), b = document.getElementById('pr-la-do-kho'); return a.getBoundingClientRect().height >= 44 && parseFloat(getComputedStyle(a).fontSize) >= 16 && parseFloat(getComputedStyle(b).fontSize) >= 16 && [...document.querySelectorAll('.pr-khung .nut')].every(n => n.getBoundingClientRect().height >= 44) && ${KHONG_TRAN}; })()`, FR));
+  await t.go('Làm hai màn trước'); await t.bam(`${DK} [data-pr="luu"]`, FR);
+  kiem('lưu từ điện thoại: thẻ "Phương án của bạn" hiện ra và được chọn; file trên máy chạy app có rieng, và chon là "rieng"', await co(t, `!!document.querySelector('${DK} .pa-rieng.chon')`, FR, 3000) && await choFile(d => d.chon['do-kho'] === 'rieng' && d.rieng['do-kho'].ten === 'Làm hai màn trước', 'phương án tự thêm ở vòng 2', 2), tl(2));
+  kiem('thẻ của chủ dự án ở màn hẹp: nút chọn rộng hết thẻ, Sửa và Xoá đủ cao cho ngón tay', await t.js(`(() => { const r = document.querySelector('${DK} .pa-rieng'), c = r.querySelector('[data-chon]').getBoundingClientRect(); return c.height >= 44 && c.width >= r.getBoundingClientRect().width - 40 && [...r.querySelectorAll('[data-pr]')].every(n => n.getBoundingClientRect().height >= 44) && ${KHONG_TRAN}; })()`, FR));
+  await t.bam('#loi-do-kho', FR); await t.go('ý gõ từ điện thoại');
+  await t.js('window.__chuaNapLai = true', FR);
+  const DO_HEP = `(() => { const o = document.getElementById('loi-do-kho'), a = document.activeElement; return { top: Math.round(o.getBoundingClientRect().top), gt: o.value, giu: a && a.id, song: window.__chuaNapLai === true }; })()`;
+  const hTruoc = await t.js(DO_HEP, FR), lucThem = Date.now();
+  let rPA = await goi(mt, 'add_option', { project: mt.duAn, job: viec, tab: 'do-kho', option: PA_MOI('Một màn và cửa hàng') });
+  const toiHep = await co(t, `document.querySelectorAll('${DK} .pa').length === 5`, FR, 16000), hSau = await t.js(DO_HEP, FR);
+  kiem('AI thêm phương án khi không có sự kiện nào tới: trong khoảng 10 giây thẻ mới hiện trên trang đang mở ở điện thoại', rPA.ma === 0 && toiHep && Date.now() - lucThem < 16500, `${Date.now() - lucThem} ms ${rPA.loi}`);
+  kiem('trang ở điện thoại không nạp lại; ô đang gõ giữ chữ, con trỏ và chỗ đứng trên màn hình', hSau.song && hSau.gt === 'ý gõ từ điện thoại' && hSau.giu === 'loi-do-kho' && Math.abs(hSau.top - hTruoc.top) <= 1, { hTruoc, hSau });
+  kiem('thẻ mới ở màn hẹp: mang nhãn "Mới thêm", nằm sau các mức cũ và trước thẻ của chủ dự án; lựa chọn giữ nguyên', await t.js(`(() => { const ds = [...document.querySelectorAll('${DK} .pa')]; return ds.map(x => x.querySelector('.muc-ten').textContent + (x.querySelector('.moi-them') ? ' [' + x.querySelector('.moi-them').textContent + ']' : '')).join() === 'Mức Thấp,Mức Vừa,Mức Cao,Phương án thêm [Mới thêm],Phương án của bạn' && ds[4].classList.contains('chon') && document.querySelectorAll('${DK} .pa.chon').length === 1 && document.querySelector('${DK} [data-pa="3"] [data-chon]').getBoundingClientRect().height >= 44; })()`, FR) && tl(2).chon['do-kho'] === 'rieng');
+  await t.bam(`${DK} [data-pr="sua"]`, FR);
+  const tranPA = [];
+  for (const w of [360, 390, 430]) { await cr.lenh('Emulation.setDeviceMetricsOverride', { width: w, height: 800, deviceScaleFactor: 1, mobile: true }, t.s); await nghi(80); if (!(await t.js(KHONG_TRAN, FR)) || !(await t.js(KHONG_TRAN))) tranPA.push(w); }
+  await cr.lenh('Emulation.setDeviceMetricsOverride', { width: 390, height: 800, deviceScaleFactor: 1, mobile: true }, t.s); await nghi(80);
+  kiem('360, 390, 430 px với thẻ "Mới thêm" và khung viết đang mở: không có thanh kéo ngang', tranPA.length === 0 && await t.js("!!document.querySelector('.pr-khung') && document.getElementById('pr-ten-do-kho').value === 'Làm hai màn trước'", FR), tranPA);
+  await t.bam(`${DK} [data-pr="bo"]`, FR);
+  // Một trang mở một mình qua đường từ xa, ở một trình duyệt khác (không có cửa sổ app nào báo thay): luồng của chính nó cũng bị giữ lại, nên nó tự hỏi lại máy chủ.
+  const mot = await cr.moTrang(`${XA}/trang.html?duAn=${encodeURIComponent(mt.duAn)}&viec=${viec}&vong=2&k=${KHOA}`, 390, 800, true, true);
+  kiem('link có khoá dẫn thẳng tới một trang: trang mở một mình, đã có phương án thêm lúc nãy', await co(mot, `document.querySelectorAll('.to').length === 4 && !location.search.includes('k=') && document.querySelectorAll('.moi-them').length === 1`, null, 8000), await mot.js('location.href').catch(e => String(e)));
+  await mot.bam('[data-tab="1"]'); await mot.js('window.__chuaNapLai = true');
+  const lucMot = Date.now();
+  rPA = await goi(mt, 'add_option', { project: mt.duAn, job: viec, tab: 'mau-nen', option: PA_MOI('Nền theo giờ trong ngày') });
+  kiem('trang mở một mình, luồng bị giữ lại: tự hỏi lại máy chủ và nhận phương án mới trong khoảng 10 giây, không nạp lại', rPA.ma === 0 && await co(mot, `document.querySelectorAll('[data-to="mau-nen"] .pa').length === 3 && document.querySelector('[data-to="mau-nen"] [data-pa="2"] .moi-them').textContent === 'Mới thêm' && window.__chuaNapLai === true`, null, 16000), `${Date.now() - lucMot} ms ${rPA.loi}`);
+  kiem('trang trong ô của app cũng nhận phương án đó, và nút tab của câu đó (không phải tab đang mở) mang dấu "mới"', await co(t, `document.querySelectorAll('[data-to="mau-nen"] .pa').length === 3 && !!document.querySelector('[data-tab="1"] .tab-moi') && window.__chuaNapLai === true`, FR, 16000), await t.js("document.getElementById('tabs').textContent", FR));
+  await mot.dongLai();
+  await t.bam(`${DK} [data-pa="0"] [data-chon]`, FR);
+  await choFile(d => d.chon['do-kho'] === 0 && d.loi['do-kho'] === 'ý gõ từ điện thoại', 'trở lại lựa chọn ban đầu của vòng 2', 2);
   await api(mt, 'api/xa', { method: 'DELETE' });
   await t.bam('[data-to="do-kho"] [data-pa="2"] [data-chon]', FR);
   kiem('tắt mở từ xa: lần lưu sau đó bị từ chối, trang nói rõ là link đã tắt và giữ lựa chọn để thử lại; file không đổi', await co(t, "document.getElementById('tt').textContent.includes('link mở từ xa đã tắt hoặc hết hạn')", FR, 6000) && tl(2).chon['do-kho'] === 0, await t.js("document.getElementById('tt').textContent", FR));

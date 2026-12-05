@@ -85,6 +85,8 @@ function baoMat(co) {
   mat = co; clearTimeout(henBao); viecCho = null; datBao(co ? LOI_MAT() : '');
 }
 const soVong = m => new Map(m.duAn.flatMap(d => d.viec.map(v => [JSON.stringify([d.duong, v.id]), v.vong.length])));
+// Số phương án của từng trang (máy chủ bản trước 0.2.0 không cho số này): nó tăng khi AI thêm một phương án vào trang đang chờ.
+const soPA = m => new Map(m.duAn.flatMap(d => d.viec.flatMap(v => v.vong.filter(g => g.soPA != null).map(g => [JSON.stringify([d.duong, v.id, g.so]), g.soPA]))));
 // Đọc lại mục lục. Có tin báo đổi trong lúc đang đọc thì đọc thêm một lần nữa khi xong, để không bỏ sót thay đổi cuối.
 // Mục lục không đổi thì không vẽ lại gì: vẽ lại là thay mọi dòng của danh mục, và một lần bấm rơi đúng lúc đó sẽ hụt.
 let dangNap = null, canNap = false, chuML = '';
@@ -95,9 +97,12 @@ function napMucLuc() {
     const chu = JSON.stringify(m);
     if (chu === chuML) return;
     chuML = chu;
-    const cu = soVong(ML); ML = m; lapDS(); veMucLuc(); veO(0); veO(1);
+    const cu = soVong(ML), cuPA = soPA(ML); ML = m; lapDS(); veMucLuc(); veO(0); veO(1);
     // Luồng sự kiện không chạy thì các trang không được báo khi việc của chúng có vòng mới: báo thay, để trang vòng cũ tự đóng lại.
-    if (!luongSong()) for (const [k, n] of soVong(m)) if (cu.has(k) && cu.get(k) !== n) { const [duAn, viec] = JSON.parse(k); kenh.postMessage({ ten: 'doi', data: { duAn, tep: `${viec}/viec.json` } }); }
+    // Cũng vậy khi AI thêm một phương án vào một trang: báo thay bằng tên file của vòng đó, để trang đang mở nhận phương án mới.
+    if (luongSong()) return;
+    for (const [k, n] of soVong(m)) if (cu.has(k) && cu.get(k) !== n) { const [duAn, viec] = JSON.parse(k); kenh.postMessage({ ten: 'doi', data: { duAn, tep: `${viec}/viec.json` } }); }
+    for (const [k, n] of soPA(m)) if (cuPA.has(k) && cuPA.get(k) !== n) { const [duAn, viec, so] = JSON.parse(k); kenh.postMessage({ ten: 'doi', data: { duAn, tep: `${viec}/vong-${so}.json` } }); }
   }, () => baoMat(true)).catch(() => {}).finally(() => { dangNap = null; if (canNap) { canNap = false; napMucLuc(); } });
   return dangNap;
 }

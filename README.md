@@ -40,6 +40,8 @@ Trong cửa sổ app:
 Trong một trang:
 
 - Bấm "Chọn phương án này" để chọn, bấm lần nữa để bỏ chọn. Ô "Ý của bạn cho câu này" để ghi thêm.
+- Không phương án nào vừa ý thì bấm "Thêm phương án của tôi" ở dưới các phương án của câu đó: viết tên phương án và, nếu muốn, vài dòng mô tả, rồi bấm "Lưu phương án". Nó hiện thành một thẻ mang tên "Phương án của bạn", nằm sau các phương án của AI, và được chọn luôn; chọn sang phương án khác thì thẻ vẫn còn đó. Mỗi câu một phương án của bạn; sửa và xoá bằng hai nút trên thẻ. Phương án bạn thêm không có phần hệ quả: AI nêu hệ quả của nó trong báo cáo hoặc ở vòng sau, và hỏi lại trước khi làm nếu trong đó có điều bạn cần biết.
+- Khi một cách làm mới nảy ra trong chat lúc trang còn chờ bạn, AI thêm nó vào đúng câu đó, có đủ phần "Là gì" và "Hệ quả". Thẻ mới hiện ngay trên trang đang mở, cuối các phương án của AI, mang nhãn "Mới thêm", và chọn được như các phương án khác. Trang không nạp lại: chữ bạn đang gõ và chỗ bạn đang đọc giữ nguyên. Câu đó nằm ở tab khác, hoặc thẻ mới nằm ngoài màn hình, thì nút tab của câu mang dấu "mới" cho tới khi thẻ đó hiện ra trước mắt bạn. Bấm "Gửi cho AI" khi còn phương án mới chưa xem thì lời báo sau khi gửi nhắc câu đó. Bạn đã gửi rồi thì AI không thêm vào trang đó nữa mà viết vòng mới.
 - Bôi đen một đoạn chữ rồi bấm "Hỏi về đoạn này" hoặc "Góp ý đoạn này": ô gõ mở ở cột bên phải, ngang với đoạn đó. Ctrl+Enter để lưu. Cuối mỗi tab có hai nút để hỏi và góp ý chung cho cả tab.
 - Dán ảnh vào ô gõ bằng Ctrl+V. Ảnh được thu nhỏ còn tối đa 1600 điểm ảnh cạnh dài và lưu thành file.
 - Mọi thay đổi tự lưu. Trả lời xong thì bấm "Gửi cho AI", rồi nhắn AI trong chat; nút "Chép lời nhắn cho AI" chép sẵn một câu có đường dẫn file câu trả lời. Sửa sau khi gửi thì dấu đã gửi tự gỡ, cần bấm gửi lại.
@@ -81,7 +83,7 @@ Trên điện thoại (màn rộng dưới 720 điểm ảnh) app bày lại:
 
 - Danh mục là một màn riêng. Chạm một dòng thì sang màn trang; nút "Danh mục" hoặc nút lùi của trình duyệt đưa về. Mỗi lúc một trang: không chia đôi, không kéo thả, không cửa sổ riêng.
 - Trong trang, câu hỏi và góp ý nằm ngay dưới đoạn chúng nói tới. Nhấn giữ vào chữ để bôi đen một đoạn, rồi bấm "Hỏi về đoạn này" hoặc "Góp ý đoạn này" ở cuối màn hình. Hai nút hỏi và góp ý chung ở cuối mỗi phần thì lúc nào cũng dùng được.
-- Đường hầm tạm của Cloudflare không chuyển tin báo tức thời của máy chủ, nên app tự hỏi lại danh mục khoảng 10 giây một lần: trang AI vừa viết hiện ra sau chừng đó. Qua Tailscale Funnel thì tin báo tới ngay.
+- Đường hầm tạm của Cloudflare không chuyển tin báo tức thời của máy chủ, nên app tự hỏi lại danh mục khoảng 10 giây một lần: trang AI vừa viết, và phương án AI vừa thêm vào trang đang mở, hiện ra sau chừng đó. Qua Tailscale Funnel thì tin báo tới ngay.
 
 Máy không có lệnh `doc-lab` thì gọi thẳng máy chủ, từ chính máy đó, kèm tiêu đề `X-DocLab: 1`: `POST /api/xa` với thân `{ "cloudflared": "<đường dẫn tuyệt đối của lệnh cloudflared>" }` bật và trả về link; `GET /api/xa` xem; `DELETE /api/xa` tắt. Thân `{ "host": "<tên miền>" }` dùng khi đường hầm do thứ khác chạy: máy chủ không chạy gì, chỉ nhận yêu cầu mang tên miền đó. Thêm `"keep": true` thì đó là địa chỉ cố định; thêm cả `"newKey": true` thì đổi khoá.
 
@@ -92,8 +94,8 @@ Không dùng được đường hầm (máy không có `cloudflared`, mạng ch�
 ```
 <dự án>/docs/trang/<việc>/
   viec.json               tên việc và danh sách vòng
-  vong-<n>.json           trang AI viết
-  vong-<n>.tra-loi.json   câu trả lời của chủ dự án; chỉ cửa sổ app ghi
+  vong-<n>.json           trang AI viết; viết xong thì chỉ còn nhận thêm phương án (add_option), và chỉ ở vòng mới nhất khi chủ dự án chưa gửi
+  vong-<n>.tra-loi.json   câu trả lời của chủ dự án, kể cả phương án họ tự thêm; chỉ cửa sổ app ghi
   vong-<n>.html           bản lưu để đọc, mở được không cần app
   anh/                    ảnh của trang và ảnh chủ dự án dán
 ```
@@ -107,13 +109,15 @@ App nhớ các dự án đã có trang trong `state.json` của thư mục dữ 
 - Node 20 trở lên, không gói ngoài. Giao diện là module ES thuần, không qua bước build.
 - `app/store.mjs`, `app/trang.mjs`: mọi việc đọc và ghi file. Máy chủ của app, máy chủ MCP và dòng lệnh dùng chung hai file này. Ghi file theo kiểu ghi ra file tạm rồi đổi tên; file nào nhiều tiến trình cùng ghi thì có khoá.
 - `app/tinh.mjs`: dựng bản lưu `.html` của từng vòng.
-- `app/tools.mjs`: tám công cụ cho AI (`status`, `get_guide`, `list_jobs`, `create_round`, `add_html`, `get_answers`, `get_round`, `open_viewer`). `app/mcp.mjs` đưa chúng ra qua MCP, `app/cli.mjs` đưa ra qua dòng lệnh.
+- `app/tools.mjs`: chín công cụ cho AI (`status`, `get_guide`, `list_jobs`, `create_round`, `add_option`, `add_html`, `get_answers`, `get_round`, `open_viewer`). `app/mcp.mjs` đưa chúng ra qua MCP, `app/cli.mjs` đưa ra qua dòng lệnh.
 - `app/server.mjs`: máy chủ của cửa sổ app, cổng 8161 (`DOCLAB_PORT`).
 - `app/xa.mjs`: mở từ xa. Giữ khoá, xét từng yêu cầu từ xa, chạy và tắt `cloudflared`, tự tắt khi hết giờ, nhớ địa chỉ cố định trong `xa.json`.
 - `ui/`: cửa sổ app (`index.html`, `app.js`, `style.css`) và trang làm việc (`trang.html`, `trang.js`, `trang.css`, `khoi.mjs`). Cách bày cho điện thoại nằm ở cuối `style.css` và cuối `trang.css`.
 - `rules/doc-rules.md`: luật viết trang, AI đọc bằng `get_guide`.
 
-Hai cửa sổ cùng mở một trang: cửa sổ ghi sau bị dừng lưu và hiện dòng báo, không ghi đè lên cửa sổ kia. Mọi cửa sổ của app dùng chung một đường nối sự kiện tới máy chủ.
+Hai cửa sổ cùng mở một trang: cửa sổ ghi sau bị dừng lưu và hiện dòng báo, không ghi đè lên cửa sổ kia. Phương án AI thêm vào trang thì tới mọi cửa sổ đang mở trang đó, không cửa sổ nào phải nạp lại. Mọi cửa sổ của app dùng chung một đường nối sự kiện tới máy chủ.
+
+AI thêm phương án bằng công cụ `add_option` (việc, tab của câu hỏi, và một phương án có `ten`, `la`, `hq`). Công cụ nối phương án vào cuối câu đó trong file của vòng mới nhất và dựng lại bản lưu `.html`; các phương án có trước giữ nguyên chỗ, nên lựa chọn và ghi chú của chủ dự án vẫn bám đúng. Nó từ chối khi: vòng mới nhất của việc là một file HTML lưu sẵn chứ không phải trang có câu hỏi, tab không phải câu hỏi, câu đã đủ bốn phương án, câu đã có phương án cùng tên, hoặc chủ dự án đã gửi vòng đó. Nó không sửa, không xoá phương án và không đụng tới file câu trả lời.
 
 ## An toàn
 
@@ -130,7 +134,8 @@ Hai cửa sổ cùng mở một trang: cửa sổ ghi sau bị dừng lưu và h
 ## Chưa có
 
 - Nghiệm thu (chấm từng kết quả), video trong trang, bản tóm tắt trong chat.
-- Sửa một trang đã tạo: muốn đổi nội dung thì viết vòng mới.
+- Sửa một trang đã tạo: AI chỉ thêm được phương án vào câu hỏi của trang đang chờ. Đổi chữ, bỏ một phương án, thêm vào trang đã gửi hoặc vào vòng cũ thì viết vòng mới.
+- Phương án của bạn: chưa kèm được ảnh. Chữ đang gõ trong khung mà chưa bấm "Lưu phương án" thì mất khi trang nạp lại (chữ trong ô câu hỏi và góp ý thì không mất); bấm "Gửi cho AI" khi khung còn mở và đã có tên thì nó được lưu luôn. Dấu "mới" trên nút tab được nhớ theo từng trình duyệt: mở trang trên máy khác thì nó báo lại một lần.
 - Tìm trong nội dung trang; xoá việc hoặc trang từ trong app.
 - Mở từ xa: dán ảnh từ điện thoại, một trang chung cho nhiều máy. Địa chỉ cố định cần một đường hầm do thứ khác giữ; app không tự dựng đường hầm đó.
 - Trên Windows và macOS chưa thử. Trên điện thoại thật cũng chưa thử: cách bày cho màn hẹp mới chạy trong Chrome giả lập điện thoại.

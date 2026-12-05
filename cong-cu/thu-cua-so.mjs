@@ -48,6 +48,20 @@ try {
   kiem('gõ 130 phím trong ô khi trang tự lưu và danh mục vẽ lại: đủ chữ, con trỏ ở nguyên, trang không tụt', await t.js("document.getElementById('o-nhap').value", FR(0)) === cau && await t.js('document.activeElement && document.activeElement.id', FR(0)) === 'o-nhap' && Math.abs(await t.js('window.scrollY', FR(0)) - cuon0) < 5, { gt: await t.js("document.getElementById('o-nhap').value", FR(0)), cuon0, sau: await t.js('window.scrollY', FR(0)) });
   await t.phim(' cuối'); await bamVong(C1);
   kiem('đổi sang trang khác ngay sau khi gõ: chữ vừa gõ vẫn được lưu', await cho(() => docJSON(tlA2).nhap?.chu === cau + ' cuối', 3000, 'chữ gõ dở trong file').then(() => true, () => false), docJSON(tlA2).nhap);
+  // Trang C1 đang mở trong ô (một khung của cửa sổ app): AI thêm một phương án vào nó. Tin báo tới trang qua kênh chung của cửa sổ app.
+  const PA_MOI = ten => ({ ten, la: `${ten}: là gì.`, hq: `${ten}: hệ quả, viết đủ dài để thẻ của phương án này cao như một thẻ thật trên trang.` });
+  await t.co("document.querySelectorAll('.to').length === 4", FR(0));
+  await t.bam('[data-tab="1"]', FR(0)); await t.bam('#loi-mau-nen', FR(0)); await t.go('ý đang gõ trong ô');
+  await t.js('window.__chuaNapLai = true', FR(0));
+  const DO_O = `(() => { const o = document.getElementById('loi-mau-nen'), a = document.activeElement; return { top: Math.round(o.getBoundingClientRect().top), gt: o.value, giu: a && a.id, song: window.__chuaNapLai === true, the: [...document.querySelectorAll('[data-to="mau-nen"] .pa')].map(x => x.querySelector('.muc-ten').textContent + (x.querySelector('.moi-them') ? ' [Mới thêm]' : '')).join() }; })()`;
+  const oTruoc = await t.js(DO_O, FR(0));
+  let rPA = await goi(mt, 'add_option', { project: hai, job: 'dat-ten-game', tab: 'mau-nen', option: PA_MOI('Nền theo giờ trong ngày') });
+  const toiO = await t.co("document.querySelectorAll('[data-to=\"mau-nen\"] .pa').length === 3", FR(0), 6000).then(() => true, () => false), oSau = await t.js(DO_O, FR(0));
+  kiem('AI thêm phương án vào trang đang mở trong một ô của app: thẻ mới hiện ra với nhãn "Mới thêm", trang không nạp lại', rPA.ma === 0 && toiO && oSau.song && oTruoc.the === 'Phương án A,Phương án B' && oSau.the === 'Phương án A,Phương án B,Phương án C [Mới thêm]', { rPA: rPA.loi || rPA.kq, oTruoc, oSau });
+  kiem('ô đang gõ trong trang đó giữ nguyên chữ, con trỏ và chỗ đứng trên màn hình', oSau.gt === 'ý đang gõ trong ô' && oSau.giu === 'loi-mau-nen' && Math.abs(oSau.top - oTruoc.top) <= 1, { oTruoc, oSau });
+  kiem('trang trong ô nhận tin qua cửa sổ app, không mở đường nối riêng tới máy chủ', (await tt()).windows === 1 && (await tt()).pages === 0, await tt());
+  await t.bam('[data-to="mau-nen"] [data-pr="them"]', FR(0)); await t.go('Phương án của tôi'); await t.bam('[data-to="mau-nen"] [data-pr="luu"]', FR(0));
+  kiem('thêm phương án của mình trong ô: danh mục tính câu đó là đã chọn', await co(t, `(${nut(C1)}).querySelector('.v-phu').textContent.includes('1/3 câu đã chọn')`, 6000), await phu(C1));
   await bamVong(A2); await t.co("document.querySelectorAll('.to').length === 4", FR(0));
   kiem('mở lại trang: ô gõ dở còn nguyên chữ', await t.js("document.getElementById('o-nhap')?.value", FR(0)) === cau + ' cuối');
   await t.bam('#o-nhap', FR(0)); await t.phimTat('Enter', 'Enter', 2);
@@ -84,6 +98,10 @@ try {
   kiem('làm việc ở cửa sổ riêng: danh mục của app đếm lại 2/3 câu', await co(t, `(${nut(A2)}).querySelector('.v-phu').textContent.includes('2/3 câu đã chọn')`, 6000), await phu(A2));
   s = await tt();
   kiem('cửa sổ riêng dùng chung đường nối của app', s.windows === 1 && s.pages === 0, s);
+  // AI thêm phương án vào trang đang mở ở cửa sổ riêng: cửa sổ app còn mở, nên tin báo tới trang đó qua kênh chung.
+  await rieng.js('window.__chuaNapLai = true');
+  rPA = await goi(mt, 'add_option', { project: mt.duAn, job: 'chon-mau-nen', tab: 'do-kho', option: PA_MOI('Hai màn và cửa hàng') });
+  kiem('AI thêm phương án vào trang đang mở ở cửa sổ riêng: thẻ mới hiện ra với nhãn "Mới thêm", trang không nạp lại, vẫn không mở đường nối riêng', rPA.ma === 0 && await co(rieng, `document.querySelectorAll('[data-to="do-kho"] .pa').length === 4 && document.querySelector('[data-to="do-kho"] [data-pa="3"] .moi-them').textContent === 'Mới thêm' && window.__chuaNapLai === true`, 6000) && (await tt()).pages === 0 && await rieng.js(`document.querySelector('[data-to="do-kho"] [data-pa="1"]').classList.contains('chon')`), rPA.loi || rPA.kq);
   await t.den(mt.url); await t.co("document.getElementById('so-trang').textContent === '3 việc, 4 trang'");
   kiem('nạp lại app khi cửa sổ riêng còn mở: danh mục vẫn ghi "Cửa sổ riêng"', await co(t, `(${nut(A2)}).querySelector('.the').textContent === 'Cửa sổ riêng'`, 5000), await the(A2));
   kiem('app nhớ cách bày sau khi nạp lại: còn chia đôi, ô phải còn trang lưu', await t.js("document.getElementById('cac-o').classList.contains('hai')") && (await src(1)).startsWith('/api/html?'));

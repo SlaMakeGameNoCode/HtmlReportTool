@@ -9,7 +9,8 @@
 //                                                     loai "html": the page itself, an HTML file an agent or the owner put there
 //   <project>/docs/trang/<job>/anh/                   pictures the owner pasted into questions and comments
 //
-// A job ("việc") is one exchange about one thing; each round ("vòng") of it is one page. Only the newest round takes answers.
+// A job ("việc") is one exchange about one thing; each round ("vòng") of it is one page. Only the newest round takes answers,
+// and only while the owner has not sent them can an agent still append an option to one of its questions (addOption).
 import fs from 'node:fs';
 import fsp from 'node:fs/promises';
 import path from 'node:path';
@@ -18,7 +19,7 @@ import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { lapKhoi, tenPA, tron } from '../ui/khoi.mjs';
 
-export const VERSION = '0.1.0';
+export const VERSION = '0.2.0';
 const HOME = os.homedir();
 const split = v => String(v).split(path.delimiter).filter(Boolean);
 export const DATA = process.env.DOCLAB_DATA || (fs.existsSync(path.join(HOME, 'DataRam')) ? path.join(HOME, 'DataRam', 'doc-lab') : path.join(HOME, '.doc-lab'));
@@ -116,6 +117,14 @@ const str = (v, where, max = DAI.chu, need = true) => {
   if (v.length > max) fail(`${where}: longer than ${max} characters`);
   return v;
 };
+/** One option of a question, checked and in the stored shape. Only these fields are kept: "moi" (the mark of an option added
+ *  to a page later) is set by addOption in app/trang.mjs alone, never taken from a caller. */
+export function checkPA(p, w) {
+  if (!p || typeof p !== 'object' || Array.isArray(p)) fail(`${w}: an object with "ten", "la" and "hq"`);
+  const o = { ten: str(p.ten, `${w}.ten`, DAI.ten), la: str(p.la, `${w}.la`), hq: str(p.hq, `${w}.hq (what follows from choosing it)`) };
+  for (const f of ['ah', 'them', 'kt', 'khac']) { const v = str(p[f], `${w}.${f}`, DAI.chu, false); if (v) o[f] = v; }
+  return o;
+}
 /** Checks a page an agent wrote and returns it in the stored shape. Every option of a question must say what follows from it. */
 export function checkNoiDung(raw, project) {
   if (!raw || typeof raw !== 'object' || !Array.isArray(raw.tab)) fail('content: an object with "tab": [ ... ] (see the guide: get_guide)');
@@ -133,11 +142,7 @@ export function checkNoiDung(raw, project) {
       out.lo = str(t.lo, `${w}.lo`);
       if (t.thang === true) out.thang = true;
       if (t.nghieng !== undefined && t.nghieng !== null) { if (!Number.isInteger(t.nghieng) || t.nghieng < 0 || t.nghieng >= t.pa.length) fail(`${w}.nghieng: the index of an option`); out.nghieng = t.nghieng; if (!out.vi) fail(`${w}.vi: say why you lean to that option`); }
-      out.pa = t.pa.map((p, k) => {
-        const o = { ten: str(p?.ten, `${w}.pa[${k}].ten`, DAI.ten), la: str(p.la, `${w}.pa[${k}].la`), hq: str(p.hq, `${w}.pa[${k}].hq (what follows from choosing it)`) };
-        for (const f of ['ah', 'them', 'kt', 'khac']) { const v = str(p[f], `${w}.pa[${k}].${f}`, DAI.chu, false); if (v) o[f] = v; }
-        return o;
-      });
+      out.pa = t.pa.map((p, k) => checkPA(p, `${w}.pa[${k}]`));
     } else if (Array.isArray(t.khoi)) {
       if (!t.khoi.length || t.khoi.length > DAI.khoi) fail(`${w}.khoi: 1 to ${DAI.khoi} blocks`);
       out.khoi = t.khoi.map((b, j) => {
