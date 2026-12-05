@@ -13,12 +13,6 @@ Chủ dự án không lập trình: thứ họ duyệt là thứ họ đọc đ�
 - **Sổ quyết định** là file `quyet-dinh.md` của dự án (chưa có thì tạo `docs/quyet-dinh.md`). Mỗi quyết định một dòng, chỉ thêm ở cuối; dòng mới hơn thắng dòng cũ và thắng dòng `M` của spec. Một dòng gồm: mã `QĐ-<số>` không dùng lại · ngày · quyết định · lời chủ dự án nguyên văn (họ bấm chọn thì ghi tên phương án) và nơi họ nói (chat, hoặc việc, vòng, tab) · mã dòng spec liên quan.
 - **Plan** nói làm bằng cách nào, theo thứ tự nào. Chỉ lập sau khi spec được duyệt.
 
-**Game mới sắp khởi động, hoặc game đã có brief của bộ `game-brief`** (thư mục `docs/brief/`), làm theo bộ đó: spec là trang mục tiêu và brief của bộ đó (kickoff, fill, review), plan là bản bàn giao (`game-brief-handoff`), sổ quyết định là `quyet-dinh.md` của bộ đó, phần khóa là trang mục tiêu và pitch đã duyệt. Ở các dự án đó, skill này chỉ thêm ba điều:
-
-- Thứ chủ dự án phải đọc để duyệt hay quyết thì lên trang DOC.LAB.
-- Câu hỏi của mục 1 đứng trước `game-brief-update`. Trả lời “tính năng mới”: cập nhật brief bằng skill đó theo nhánh chờ duyệt lại, chủ dự án duyệt phần mới rồi mới giao việc. Trả lời “bổ sung”: cập nhật theo nhánh lời yêu cầu là lời duyệt, rồi làm.
-- Mục 5.
-
 ## 1. Yêu cầu vừa đến thuộc loại nào
 
 Đọc trước: sổ quyết định, và tab `phan-loi`, `phan-mo` ở vòng mới nhất của từng việc spec (`get_round` với `tab`). Việc này đã được hỏi và trả lời thì làm theo câu trả lời đó.
@@ -46,7 +40,7 @@ Xong khi từng câu trả lời đã vào sổ quyết định. “Tính năng 
    - **Lõi** (id `phan-loi`): một khối `ul`, mỗi mục một dòng `L`. Con số chủ dự án đặt làm điều kiện là dòng lõi. Các dòng “thế nào là xong” ghi hành vi người dùng thấy được và nơi chủ dự án sẽ kiểm.
    - **Phần mở** (id `phan-mo`): một khối `ul`, mỗi mục một dòng `M` kèm giá trị đang dùng. Thứ phải nhìn mới biết (hình, chuyển động, cảm giác) thì kèm một hình mẫu làm nhanh (khối `anh`), để họ góp ý ngay cạnh.
    - Các tab câu hỏi còn mở.
-   - **Tab cuối**, `ten` là “Duyệt spec này?”; `lo` (đổi nhãn bằng `nhanLo`) ghi điều gì bị khóa sau khi duyệt, và rằng duyệt là nhận cả các dòng `[đề xuất]` trên trang. **Duyệt, khóa phần lõi:** từ đó làm trái một dòng `L` phải hỏi trước; phần mở vẫn đổi được; AI chuyển sang lập plan. **Chưa duyệt:** AI sửa theo góp ý trên trang rồi đưa vòng sau; chưa lập plan, chưa làm.
+   - **Tab cuối**, `ten` là “Duyệt spec này?”; `lo` (đổi nhãn bằng `nhanLo`) ghi điều gì bị khóa sau khi duyệt, và rằng duyệt là nhận cả các dòng `[đề xuất]` trên trang. **Duyệt, khóa phần lõi:** từ đó làm trái một dòng `L` phải hỏi trước; phần mở vẫn đổi được; AI lập plan, và làm luôn nếu plan không có câu nào cần chủ dự án quyết. **Chưa duyệt:** AI sửa theo góp ý trên trang rồi đưa vòng sau; chưa lập plan, chưa làm.
 3. Việc spec là ngoại lệ của luật trang ngắn: vòng nào cũng mang đủ tab Lõi và Phần mở, vì vòng mới nhất là bản đang có hiệu lực. Mã `L`, `M` không đổi, không dùng lại, và đánh nối tiếp trong cả dự án: spec của một tính năng đánh tiếp sau spec dự án.
 4. Xong khi chủ dự án chọn “Duyệt”. Lúc đó:
    - thêm một dòng vào sổ quyết định;
@@ -54,16 +48,16 @@ Xong khi từng câu trả lời đã vào sổ quyết định. “Tính năng 
 
 ## 3. Lập plan
 
-Lời duyệt spec chưa phải lệnh làm: lập plan rồi dừng. Đọc tab `phan-loi` và `phan-mo` của việc spec, cùng sổ quyết định. `<tên>` dưới đây là tên đã dùng cho việc spec.
+Đọc tab `phan-loi` và `phan-mo` của việc spec, cùng sổ quyết định. `<tên>` dưới đây là tên đã dùng cho việc spec.
 
 1. Viết plan chi tiết cho AI vào `docs/plan/<tên>.md`: các bước theo thứ tự, gom thành mốc; mỗi mốc kết thúc bằng một thứ chủ dự án nhìn thấy được. Mỗi bước ghi mã dòng spec nó phục vụ, “xong khi” là hành vi nào chạy được, và phép kiểm. Tiến độ đánh dấu ngay trong file này.
 2. Đưa phần của chủ dự án lên một việc DOC.LAB tên “Plan: <tên>”:
    - **Các mốc** (id `cac-moc`): thứ tự các mốc; ở mỗi mốc họ sẽ thấy gì, chấm ở đâu, và AI dừng chờ họ chấm hay báo rồi làm tiếp.
    - **Vấn đề** (id `van-de`): thứ đang chặn việc, chỗ plan va với một dòng `L` hay một QĐ, các dòng `[đề xuất]` AI vừa ghi vào sổ.
    - Mỗi câu cần họ quyết một tab câu hỏi.
-3. Bắt tay làm khi chủ dự án gửi trang plan mà không còn câu nào chưa trả lời, hoặc bảo làm trong chat.
+3. Plan không có câu hỏi nào và không va với dòng `L` hay QĐ nào: báo trong chat là trang plan đã có, rồi làm luôn. Có thì dừng tới khi chủ dự án trả lời. Góp ý về plan đến trong lúc đang làm: sửa phần chưa làm, và nói rõ phần đã làm nào phải làm lại.
 
-Sau khi spec được duyệt và sau khi plan được duyệt, đề nghị chủ dự án một câu: mở thread mới cho bước kế. Spec, plan và sổ quyết định trên đĩa là thứ bàn giao.
+Tin báo sau khi spec được duyệt kèm một câu đề nghị mở thread mới cho phần làm: spec, plan và sổ quyết định trên đĩa là thứ bàn giao. Chủ dự án không nói gì thì làm tiếp ở thread hiện tại.
 
 ## 4. Sau khi lõi đã khóa
 

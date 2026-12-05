@@ -66,7 +66,7 @@ Chưa làm: đăng ký cho Codex và các AI khác, đưa app vào gói `bo-cai`
 
 ## Skill quy trình
 
-`skill/spec-truoc-plan-sau/SKILL.md` viết ngày 2026-12-05 từ danh sách "Đã chốt" của việc "Quy trình làm việc và app DOC.LAB" (câu 1, 2 và 7). Nó chưa được cài: cài ở đâu là câu hỏi đang chờ chủ dự án ở vòng 7 của việc đó.
+`skill/spec-truoc-plan-sau/SKILL.md` viết ngày 2026-12-05 từ danh sách "Đã chốt" của việc "Quy trình làm việc và app DOC.LAB" (câu 1, 2 và 7). Theo câu trả lời của chủ dự án cho vòng 7 (câu 22 và 23), nó được cài cho mọi dự án trên máy: `~/.claude/skills/spec-truoc-plan-sau/SKILL.md` là bản sao của file này, hai hồ sơ Claude dùng chung. Sửa file nguồn xong thì chép lại sang đó. Skill không nhắc tới bộ game-brief: chủ dự án dặn không nối bộ đó vào và sẽ đưa cấu trúc mới sau.
 
 Thử skill bằng agent mới, mỗi agent một tình huống, trên dự án giả có sẵn một spec đã duyệt: việc nhỏ, việc có thể là tính năng mới, câu trả lời "bổ sung" mà đụng dòng lõi, khởi động dự án, lập plan, dự án game, và một lượt chỉ đưa phần mô tả để xem nó có gọi skill đúng lúc không. Các dự án giả gọi công cụ qua một lệnh bọc đặt `DOCLAB_DATA`, `DOCLAB_ROOTS` và `DOCLAB_PORT` riêng, để app thật không thấy chúng. Mỗi agent trả về tin nó sẽ gửi chủ dự án, file đã đổi, và nhật ký những câu trong skill nó phải đoán nghĩa.
 
