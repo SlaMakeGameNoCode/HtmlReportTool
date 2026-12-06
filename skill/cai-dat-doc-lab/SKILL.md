@@ -7,13 +7,13 @@ description: Cài, cập nhật hoặc gỡ app DOC.LAB trên máy Linux của n
 
 DOC.LAB là app trang làm việc: AI viết trang, người dùng đọc và trả lời trong cửa sổ app. Việc máy móc do bộ cài `cai-dat.mjs` làm; file này ghi thứ tự, chỗ phải hỏi người dùng, và hai thứ phải giữ kín. Người dùng có thể không lập trình: nói bằng lời thường, và chỉ đưa họ một dòng lệnh khi chính họ phải chạy nó.
 
-Bộ cài in mỗi việc một dòng, bắt đầu bằng `xong`, `đã có`, `bỏ qua`, `lỗi`, `lưu ý`, `thiếu` hoặc `dừng`. Dòng `lỗi` và `dừng` nói luôn phải làm gì: làm đúng theo đó. Chạy lại bộ cài bao nhiêu lần cũng được; thêm `--xem` thì nó chỉ in việc sẽ làm, không đổi gì.
+Bộ cài in mỗi việc một dòng, bắt đầu bằng `xong`, `đã có`, `bỏ qua`, `lỗi`, `lưu ý`, `thiếu` hoặc `dừng`. Dòng `lỗi` và `dừng` nói luôn phải làm gì: làm đúng theo đó. Chạy lại bộ cài bao nhiêu lần cũng được; thêm `--xem` thì nó chỉ in việc sẽ làm (các dòng `sẽ làm`), không đổi gì.
 
 ## Cài
 
-1. **Máy.** `uname -s` phải ra `Linux`. Ra thứ khác thì dừng, báo người dùng: DOC.LAB chưa chạy trên Windows và macOS. `node --version` phải từ 20 trở lên, và máy phải có `git`. Thiếu thứ nào thì nói với người dùng thiếu gì, đề nghị một cách cài hợp với máy đó (trình quản lý gói của máy, hoặc nvm cho Node), và chờ họ đồng ý rồi mới cài. Xong khi cả ba lệnh trả lời đúng.
+1. **Máy.** `uname -s` phải ra `Linux`. Ra thứ khác thì dừng, báo người dùng: DOC.LAB chưa chạy trên Windows và macOS. `node --version` phải từ 20 trở lên, và `git --version` phải chạy được. Thiếu thứ nào thì nói với người dùng thiếu gì, đề nghị một cách cài hợp với máy đó (trình quản lý gói của máy, hoặc nvm cho Node), và chờ họ đồng ý rồi mới cài. Xong khi cả ba lệnh trả lời đúng.
 2. **Mã nguồn.** `git clone https://github.com/SlaMakeGameNoCode/HtmlReportTool ~/.local/share/doc-lab`. Thư mục đó đã có app thì `git -C ~/.local/share/doc-lab pull`. Người dùng chỉ một chỗ khác thì dùng chỗ đó. Xong khi thư mục app có file `cai-dat.mjs`.
-3. **Dự án nằm ở đâu.** Chưa biết thì hỏi người dùng. Dự án trong thư mục nhà thì không cần gì thêm. Dự án ở chỗ khác (ổ khác, `/mnt/...`) thì mỗi thư mục gốc là một `--thu-muc <thư mục>` ở bước 4. Xong khi biết danh sách đó.
+3. **Dự án nằm ở đâu.** Chưa biết thì hỏi người dùng. Dự án trong thư mục nhà thì không cần gì thêm. Dự án ở chỗ khác (ổ khác, `/mnt/...`) thì thư mục chứa các dự án đó, chứ không phải từng dự án, là một `--thu-muc <thư mục>` ở bước 4. Người dùng chưa rõ thì cài với thư mục nhà: sau này thêm được. Xong khi biết danh sách đó.
 4. **Chạy bộ cài**, trong thư mục app: `node cai-dat.mjs`, kèm các `--thu-muc` của bước 3. Còn dòng `lỗi` thì làm theo nó rồi chạy lại. Dòng `lưu ý` nêu việc của người dùng thì chuyển cho họ. Xong khi `node cai-dat.mjs kiem` thoát với mã 0.
 5. **Báo người dùng** vài dòng lời thường: máy đã có lệnh `doc-lab` và mục DOC.LAB trong menu ứng dụng; AI dùng app qua công cụ và skill `doc-lab`, hai thứ đó có mặt ở phiên AI mở sau lúc này; dòng `bỏ qua` nào ảnh hưởng tới họ.
 6. **Hỏi đúng một câu rồi chờ trả lời:** họ có cần đọc và trả lời trang từ điện thoại hoặc máy khác không? Nói kèm hai điều để họ quyết: việc đó dùng Tailscale (miễn phí, cần một tài khoản), và nó tạo một link công khai trên Internet mà ai cầm link kèm khoá cũng mở được. Câu trả lời là của họ: chưa có câu trả lời thì coi như chưa quyết.
@@ -21,7 +21,7 @@ Bộ cài in mỗi việc một dòng, bắt đầu bằng `xong`, `đã có`, `
 8. **Họ trả lời không:** nói là sau này thêm được bằng một câu nhờ, ví dụ "đặt đọc từ xa cho DOC.LAB".
 9. **Báo cáo cuối:** đã cài gì; điều gì chưa kiểm được (các dòng `bỏ qua`, `lưu ý`, "chưa kiểm được từ ngoài"); cách thử: mở DOC.LAB từ menu ứng dụng, hoặc mở một phiên AI mới và nhờ "đưa một trang thử lên DOC.LAB".
 
-Muốn thêm skill quy trình `spec-truoc-plan-sau`, hoặc muốn skill này có ở mọi phiên: thêm `--them-skill <tên>` ở bước 4.
+Muốn thêm skill quy trình `spec-truoc-plan-sau`, hoặc muốn skill này có ở mọi phiên: thêm `--them-skill <tên>` ở bước 4. Bộ cài đăng ký cho hồ sơ Claude Code mặc định và hồ sơ của phiên đang chạy nó; người dùng còn hồ sơ khác thì thêm `--ho-so <thư mục>`.
 
 ## Đọc từ xa
 
@@ -41,9 +41,9 @@ Chạy `doc-lab cai-dat tailscale` và lặp: nó dừng ở đâu thì dòng `d
 
 - Ai cầm link thì đọc được mọi trang của mọi dự án app biết và ghi được câu trả lời như họ: giữ nó như mật khẩu.
 - Link dùng mãi, cả sau khi máy khởi động lại; máy phải đang bật và có mạng.
-- Nghi link đã lộ: `doc-lab xa khoa-moi` (link cũ hết dùng, có link mới). Thôi dùng: `doc-lab xa tat`.
+- Nghi link đã lộ, hoặc muốn thôi dùng: nhờ AI. AI chạy `doc-lab xa khoa-moi` (link cũ hết dùng, có link mới) hoặc `doc-lab xa tat`.
 
-Dòng "chưa kiểm được từ ngoài": bộ cài chưa chứng minh được link vào được từ Internet, thường vì tên máy chưa kịp có trong DNS công khai. Chạy lại sau vài phút; vẫn vậy thì ghi vào báo cáo cuối và nhờ người dùng thử link bằng mạng di động.
+Dòng "chưa kiểm được từ ngoài": bộ cài chưa chứng minh được link vào được từ Internet, thường vì tên máy chưa kịp có trong DNS công khai. Đưa link cho người dùng trước, rồi chạy lại một lần sau khoảng 10 phút; vẫn vậy thì ghi vào báo cáo cuối và nhờ người dùng thử link bằng mạng di động.
 
 ## Cập nhật
 

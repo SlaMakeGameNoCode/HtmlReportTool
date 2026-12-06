@@ -8,7 +8,7 @@ Trang và câu trả lời là file trong thư mục dự án. App không có AI
 
 Cần một máy Linux, Node 20 trở lên và `git`. Windows và macOS chưa được hỗ trợ: bộ cài từ chối chạy ở đó.
 
-Cách ít việc nhất là nhờ AI của bạn (Claude Code, Codex...), bằng một câu: "cài DOC.LAB từ https://github.com/SlaMakeGameNoCode/HtmlReportTool". AI đọc file `skill/cai-dat-doc-lab/SKILL.md` của repo này và làm theo từng bước trong đó: tải mã về, chạy bộ cài, kiểm lại, rồi hỏi bạn một câu về việc đọc từ xa.
+Cách ít việc nhất là nhờ AI của bạn (Claude Code, Codex...), bằng một câu: "cài DOC.LAB từ https://github.com/SlaMakeGameNoCode/HtmlReportTool". AI đọc file `skill/cai-dat-doc-lab/SKILL.md` của repo này (đọc thẳng trên GitHub, hoặc tải mã về rồi đọc) và làm theo từng bước trong đó: tải mã về, hỏi dự án của bạn nằm ở đâu nếu nó chưa biết, chạy bộ cài, kiểm lại, rồi hỏi bạn một câu về việc đọc từ xa.
 
 Tự cài:
 
