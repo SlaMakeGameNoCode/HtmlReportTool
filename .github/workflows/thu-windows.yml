@@ -1,0 +1,61 @@
+# Chạy bộ thử của DOC.LAB trên một máy Windows của GitHub, rồi đưa nhật ký về nhánh ket-qua-windows.
+# Chỉ chạy khi có người đẩy lên một nhánh thu-windows/..., hoặc bấm chạy tay. Không chạy cho pull request.
+# Nhật ký chỉ chứa dữ liệu giả của bộ thử và đường dẫn trên máy của GitHub.
+name: Thử trên Windows
+on:
+  push:
+    branches: ['thu-windows/**']
+  workflow_dispatch:
+permissions:
+  contents: write   # chỉ để đẩy nhật ký lên nhánh ket-qua-windows
+concurrency:
+  group: thu-windows
+  cancel-in-progress: true
+jobs:
+  thu:
+    runs-on: windows-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Lấy Chrome không màn hình
+        shell: bash
+        continue-on-error: true
+        run: |
+          ra=$(npx --yes @puppeteer/browsers install chrome-headless-shell@stable --path "$RUNNER_TEMP/chrome" | tail -1)
+          echo "$ra"
+          echo "DOCLAB_CHROME=${ra#* }" >> "$GITHUB_ENV"
+      - name: Chạy từng bộ thử
+        shell: bash
+        timeout-minutes: 35
+        continue-on-error: true
+        run: |
+          node - <<'EOF'
+          const { spawnSync } = require('node:child_process'), fs = require('node:fs'), path = require('node:path'), os = require('node:os');
+          const KQ = path.join(process.env.RUNNER_TEMP, 'kq'); fs.mkdirSync(KQ, { recursive: true });
+          const lenh = (c, a) => { const r = spawnSync(c, a, { encoding: 'utf8', timeout: 20000 }); return ((r.stdout || '') + (r.stderr || '')).trim().split('\n')[0] || (r.error ? r.error.message : ''); };
+          fs.writeFileSync(path.join(KQ, 'may.txt'), [`commit ${process.env.GITHUB_SHA}`, `nhánh ${process.env.GITHUB_REF_NAME}`, `node ${process.version}`, `hệ ${os.type()} ${os.release()} ${os.arch()}`,
+            `git ${lenh('git', ['--version'])}`, `openssl ${lenh('openssl', ['version'])}`, `chrome ${process.env.DOCLAB_CHROME || '(không lấy được)'}`, `chrome có file: ${fs.existsSync(process.env.DOCLAB_CHROME || '')}`].join('\n') + '\n');
+          const tom = [];
+          for (const s of ['thu-kho', 'thu-may-chu', 'thu-trang', 'thu-cua-so', 'thu-keo-tha', 'thu-man-hep', 'thu-cai-dat', 'thu-nhieu-may']) {
+            if (!fs.existsSync(`cong-cu/${s}.mjs`)) continue;
+            const t = Date.now(), r = spawnSync(process.execPath, [`cong-cu/${s}.mjs`], { encoding: 'utf8', timeout: 240000, maxBuffer: 64 << 20, killSignal: 'SIGKILL' });
+            fs.writeFileSync(path.join(KQ, `${s}.log`), (r.stdout || '') + (r.stderr ? '\n--- stderr ---\n' + r.stderr : '') + (r.error ? `\n--- ${r.error.message} ---\n` : ''));
+            tom.push(`${s}: mã thoát ${r.status ?? 'không có (bị dừng sau 4 phút)'}, ${Math.round((Date.now() - t) / 1000)} giây`);
+            fs.writeFileSync(path.join(KQ, 'tom-tat.txt'), tom.join('\n') + '\n');
+          }
+          console.log(tom.join('\n'));
+          EOF
+      - name: Đưa nhật ký về nhánh ket-qua-windows
+        if: always()
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cd "$RUNNER_TEMP/kq" || exit 0
+          git init -q -b ket-qua-windows .
+          git add -A
+          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -q -m "Nhật ký thử trên Windows cho ${GITHUB_SHA}"
+          git push -q -f "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" ket-qua-windows
