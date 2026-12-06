@@ -16,16 +16,23 @@
 #                           Với Tailscale thì dùng doc-lab cai-dat tailscale: nó làm đủ các bước, kể cả lệnh này.
 #   doc-lab xa khoa-moi     đổi khoá của địa chỉ cố định: link cũ hết dùng được, in ra link mới
 #   doc-lab may-chu         chạy máy chủ ngay trong lệnh này, không tách ra (để systemd giữ nó chạy; xem PHAT-TRIEN.md)
+#   doc-lab may             nhiều máy, ở máy chính: xem cửa cho máy khác, các máy đã nhận và các máy đang chờ được nhận
+#   doc-lab may cho <tên>   nhận một máy đang chờ: trang AI ở máy đó viết sẽ hiện trong DOC.LAB này, có ghi tên máy
+#   doc-lab may bo <tên>    gỡ một máy: khoá của nó hết dùng ngay, trang của nó vẫn đọc được (thêm --xoa: xoá cả các trang đó)
+#   doc-lab may tat         tắt cửa cho máy khác (mở lại: doc-lab cai-dat nhieu-may)
+#   doc-lab gui             nhiều máy, ở máy phụ: gửi lên máy chính các trang chưa lên, lấy câu trả lời mới về
 #   doc-lab mcp             chạy máy chủ MCP qua stdio (dòng lệnh để đăng ký với Claude Code, Codex...)
 #   doc-lab goi <tool> ...  gọi một công cụ từ dòng lệnh, cho AI không dùng MCP (doc-lab goi: xem danh sách)
 #   doc-lab cai-dat ...     chạy bộ cài của app này (cai-dat.mjs): không tham số là cài lại hoặc cập nhật, kiem là kiểm bản
-#                           đã cài, tailscale là đặt đường đọc từ xa có link cố định, go là gỡ; thêm --xem để chỉ xem việc
-#                           sẽ làm. Mọi tham số: doc-lab cai-dat --help
+#                           đã cài, tailscale là đặt đường đọc từ xa có link cố định, nhieu-may là cho máy khác gửi trang lên
+#                           DOC.LAB này, noi <tên máy chính> là cài máy phụ, go là gỡ; thêm --xem để chỉ xem việc sẽ làm.
+#                           Mọi tham số: doc-lab cai-dat --help
 # Máy chủ tự thoát sau DOCLAB_IDLE_MIN phút (mặc định 20, 0 = không tự thoát) không còn cửa sổ nào mở và
 # không có yêu cầu nào. AI ghi trang qua công cụ thì không cần máy chủ này: nó chỉ để hiển thị và lưu câu trả lời.
 # Mở từ xa qua đường hầm tạm tự tắt sau DOCLAB_XA_IDLE_MIN phút (mặc định 120) không có yêu cầu từ xa nào, và sau tối
-# đa DOCLAB_XA_MAX_H giờ (mặc định 12); địa chỉ cố định thì không tự tắt. Trong lúc mở từ xa đang bật thì máy chủ không
-# tự thoát. Lệnh cloudflared được tìm ở biến DOCLAB_CLOUDFLARED, rồi PATH, rồi bản mới nhất trong ~/.t3/tools/cloudflared.
+# đa DOCLAB_XA_MAX_H giờ (mặc định 12); địa chỉ cố định thì không tự tắt. Trong lúc mở từ xa đang bật, hoặc cửa cho máy
+# khác đang bật (máy chính), thì máy chủ không tự thoát. Cửa đó nghe ở cổng DOCLAB_MAY_PORT (mặc định 8162).
+# Lệnh cloudflared được tìm ở biến DOCLAB_CLOUDFLARED, rồi PATH, rồi bản mới nhất trong ~/.t3/tools/cloudflared.
 set -u
 
 # Thư mục app là nơi file này nằm (bin/doc-lab). File này không mang thiết lập riêng của máy nào: thiết lập đến qua biến môi
@@ -48,6 +55,11 @@ NODE="$(command -v node 2>/dev/null)"
 [ -x "$NODE" ] || NODE="${DOCLAB_NODE:-}"
 
 co_node() { [ -x "$NODE" ] || { echo "Không thấy Node (DOC.LAB cần Node 20 trở lên). Cài Node rồi chạy lại." >&2; exit 1; }; }
+# Máy phụ (đã nối vào DOC.LAB của một máy chính bằng: doc-lab cai-dat noi <tên>): ở đây không có máy chủ và cửa sổ app. Các lệnh
+# dưới đây chạy như thường; lệnh khác được trả lời bằng một câu nói rõ điều đó, do app/nhieu-may.mjs in ra.
+if [ -f "$DATA/may-chinh.json" ]; then
+  case "${1:-}" in mcp|goi|gui|cai-dat|-h|--help) ;; *) co_node; exec "$NODE" "$DIR/app/nhieu-may.mjs" phu "$@" ;; esac
+fi
 # Hỏi trạng thái máy chủ bằng curl; máy không có curl thì hỏi bằng Node.
 api_status() {
   if command -v curl >/dev/null 2>&1; then curl -fs --max-time 2 -H 'X-DocLab: 1' "${URL}api/status" 2>/dev/null
@@ -123,6 +135,8 @@ case "${1:-}" in
     co_node; shift; exec "$NODE" "$DIR/app/cli.mjs" "$@" ;;
   cai-dat)
     co_node; shift; exec "$NODE" "$DIR/cai-dat.mjs" "$@" ;;
+  may|gui)
+    co_node; exec "$NODE" "$DIR/app/nhieu-may.mjs" "$@" ;;
   stop)
     # Tắt đúng tiến trình của máy chủ: lấy số tiến trình do chính máy chủ báo ở /api/status, và chỉ tắt khi dòng lệnh
     # của tiến trình đó có server.mjs. Không dò theo tên lệnh: dò theo tên có thể giết nhầm một shell đang nhắc tới

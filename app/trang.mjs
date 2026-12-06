@@ -11,7 +11,7 @@ import fs from 'node:fs';
 import fsp from 'node:fs/promises';
 import path from 'node:path';
 import crypto from 'node:crypto';
-import { DocError, checkNoiDung, checkPA, checkSo, fail, lapKhoi, now, readJSON, readJSONor, rememberProject, readState, slug, tenPA, trangDir, viecDir, withLock, within, writeFileAtomic, writeJSON, DAI } from './store.mjs';
+import { DocError, banSao, checkNoiDung, checkPA, checkSo, duongMay, fail, khongBanSao, lapKhoi, now, readJSON, readJSONor, rememberProject, readState, slug, tenPA, trangDir, viecDir, withLock, within, writeFileAtomic, writeJSON, DAI } from './store.mjs';
 export * from './store.mjs';
 
 const viecFile = (project, viec) => path.join(viecDir(project, viec), 'viec.json');
@@ -76,7 +76,8 @@ export async function mucLuc() {
   const duAn = [];
   for (const p of (await readState()).recent) {
     if (!fs.existsSync(trangDir(p))) continue;
-    duAn.push({ duong: p, ten: path.basename(p), viec: await listViec(p) });
+    const m = banSao(p);   // the copy of a project that lives on another machine: named as it is there, with that machine's name
+    duAn.push({ duong: p, ten: m ? path.win32.basename(m.duong) || m.duong : path.basename(p), ...(m ? { may: m.ten, duongMay: m.duong, ...(m.daGo ? { daGo: true } : {}) } : {}), viec: await listViec(p) });
   }
   return { duAn };
 }
@@ -102,6 +103,7 @@ async function themVong(project, { viec, tenViec }, lam) {
 }
 /** A new page for the owner to read and answer. Earlier rounds of the job become read-only. */
 export async function createRound(project, { viec, tenViec, ten, noiDung }) {
+  khongBanSao(project);
   const nd = checkNoiDung(noiDung, project);
   const r = await themVong(project, { viec, tenViec }, async (id, so) => {
     // A picture named in the page may sit anywhere in the project: copy it into the job, so the page and its .html copy need nothing else.
@@ -123,6 +125,7 @@ export async function createRound(project, { viec, tenViec, ten, noiDung }) {
 }
 /** Puts an existing HTML file into a job as a page to read (a report, an older page). It takes no answers. */
 export async function addHtml(project, { viec, tenViec, ten, tep }) {
+  khongBanSao(project);
   if (typeof tep !== 'string' || !tep) fail('file: the path of an .html file');
   const src = path.isAbsolute(tep) ? path.resolve(tep) : path.resolve(project, tep);
   let st; try { st = await fsp.stat(src); } catch { fail(`${src}: no such file`, 'NOT_FOUND'); }
@@ -139,6 +142,7 @@ export async function addHtml(project, { viec, tenViec, ten, tep }) {
  *  after the page was written. The options already there keep their positions, so what the owner chose and wrote (kept by
  *  position and by block code) stays attached. Only the page file is written; the answers file is the owner's. */
 export async function addOption(project, viec, tab, pa) {
+  khongBanSao(project);
   await readViec(project, viec);
   if (tab === undefined || tab === null || String(tab).trim() === '') fail('tab: the id of the question\'s tab (get_round shows the ids), or its position on the page');
   const want = String(tab).trim();
@@ -171,11 +175,13 @@ export async function addOption(project, viec, tab, pa) {
 export async function readVong(project, viec, so) {
   const meta = await readViec(project, viec), n = checkSo(so), v = meta.vong.find(x => x.so === n);
   if (!v) fail(`job "${viec}" has no round ${n} (it has ${meta.vong.map(x => x.so).join(', ') || 'none'})`, 'NOT_FOUND');
-  const out = { duAn: project, viec: { id: meta.id, ten: meta.ten }, vong: v, moiNhat: meta.vong.at(-1).so };
+  // `may`: the page belongs to a project on another machine. The window names that machine, and gives the answers file by its path there.
+  const m = banSao(project), tepTraLoi = rel(project, vongFile(project, viec, n, 'tra-loi.json'));
+  const out = { duAn: project, ...(m ? { may: { ten: m.ten, duong: m.duong, tepTraLoi: duongMay(m.duong, tepTraLoi), ...(m.daGo ? { daGo: true } : {}) } } : {}), viec: { id: meta.id, ten: meta.ten }, vong: v, moiNhat: meta.vong.at(-1).so };
   if (v.loai !== 'trang') return { ...out, tinhTrang: 'xem', khoa: true };
   const noiDung = await readJSON(vongFile(project, viec, n, 'json')), traLoi = { ...TRONG(), ...(await readJSONor(vongFile(project, viec, n, 'tra-loi.json'), {})) };
   const tt = tinhTrang(meta, v, traLoi);
-  return { ...out, tinhTrang: tt, khoa: tt === 'cu', noiDung, traLoi, tepTraLoi: rel(project, vongFile(project, viec, n, 'tra-loi.json')) };
+  return { ...out, tinhTrang: tt, khoa: tt === 'cu', noiDung, traLoi, tepTraLoi };
 }
 
 const ANH = /^anh\/[A-Za-z0-9._-]{1,80}$/;

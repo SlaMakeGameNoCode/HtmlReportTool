@@ -185,6 +185,8 @@ html.chi-xem .an-khi-xem{display:none!important}
 .hinh-anh img{max-width:100%;max-height:520px;border:1px solid var(--ke);border-radius:var(--bo-nho);display:block;background:#fff}
 .hinh-anh figcaption{font-size:.88em;color:var(--chi);margin-top:4px}
 figure{margin:0}
+/* Trang của một dự án nằm ở máy khác của chủ dự án: dòng nêu tên máy đó và đường dẫn của dự án ở đó, ngay dưới tên trang */
+.noi-may{margin-top:6px;max-width:none;color:var(--but);overflow-wrap:anywhere}
 /* Trang nằm trong một ô của cửa sổ app: tên trang đã ghi ở đầu ô, không nhắc lại */
 html.trong-khung #ten-trang{display:none}
 html.trong-khung .tt{flex:1 1 260px}

@@ -49,6 +49,10 @@ button{cursor:pointer}
 .the.cho-ban{background:var(--da);color:var(--muc)}
 .the.cho-ai{background:var(--but-nen);color:var(--but)}
 .the.rieng{background:var(--muc);color:#fff}
+/* Dự án nằm ở một máy khác của chủ dự án: tên máy đó và đường dẫn của dự án ở đó, dưới tên dự án (cách xem theo dự án) hoặc ở dòng
+   thứ ba của một trang (danh sách phẳng). Đường dẫn dài tự xuống dòng ở bất cứ chỗ nào: không bao giờ sinh thanh kéo ngang. */
+.n-may,.v-may{display:block;font-size:.8em;font-weight:500;color:var(--but);overflow-wrap:anywhere;white-space:normal;text-align:left}
+.v-may{grid-column:1/-1}
 .rong{padding:14px 10px;color:var(--chi)}
 .rong b{color:var(--muc)}
 

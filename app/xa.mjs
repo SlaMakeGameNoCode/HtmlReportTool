@@ -26,11 +26,7 @@ let lanCuoi = 0;      // when the last remote request that showed the key came i
 export const luong = new Set();   // event streams opened from far away: closed when remote access goes off
 export const dangBat = () => !!xa || !!dangMo;
 
-/* ───────── which requests come from far away, and which of those are answered ───────── */
-// A request made on this machine names the server by its loopback address and carries none of the headers a tunnel adds.
-// Everything else is remote, also a request that only looks like it: being taken for remote never gives more rights.
-const TAI_MAY = new Set([`127.0.0.1:${PORT}`, `localhost:${PORT}`]);
-export const tuXa = req => !TAI_MAY.has(req.headers.host || '') || ['cf-connecting-ip', 'cf-ray', 'x-forwarded-for'].some(h => h in req.headers);
+/* ───────── which requests from far away are answered (which requests are from far away: tuXa in app/server.mjs) ───────── */
 
 const bam = s => crypto.createHash('sha256').update(String(s)).digest();
 const bang = (a, b) => crypto.timingSafeEqual(bam(a), bam(b));   // compared as hashes: equal length, so nothing leaks through timing

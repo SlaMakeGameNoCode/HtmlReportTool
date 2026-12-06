@@ -42,10 +42,14 @@ async function projectOf(args) {
   if (args.project) return S.checkProject(args.project);
   const cwd = process.cwd();
   if (fs.existsSync(S.trangDir(cwd))) return S.checkProject(cwd);
-  const s = await S.readState();
-  if (s.recent[0]) return S.checkProject(s.recent[0]);
+  const gan = (await S.readState()).recent.find(d => !S.laBanSao(d));   // never the copy of another machine's project
+  if (gan) return S.checkProject(gan);
   throw new S.DocError('Pass "project": the absolute path of the project folder. (No docs/trang folder where this runs, and no project was used before.)');
 }
+// A machine joined to the DOC.LAB of another ("máy phụ", app/phu.mjs): its tools write here as always, then send the job there.
+// On any other machine this is null and nothing of that part is loaded.
+const phu = async () => (fs.existsSync(path.join(S.DATA, 'may-chinh.json')) ? import('./phu.mjs') : null);
+const len = async (project, viec) => { const p = await phu(); return p ? { mainMachine: await p.dongBoViec(project, viec) } : {}; };
 function server(method, p, payload) {
   return new Promise(resolve => {
     const data = payload ? JSON.stringify(payload) : null;
@@ -87,11 +91,19 @@ async function pageOf(args, project) {
 /* ───────── the tools ───────── */
 export const IMPL = {
   async status() {
-    const [s, ml] = await Promise.all([viewer(), S.mucLuc()]);
-    const xa = s?.remote?.on ? await server('GET', '/api/xa') : null;   // the link holds the key: the server gives it to requests made on this machine only
-    const pick = tt => ml.duAn.flatMap(d => d.viec.flatMap(v => v.vong.filter(g => g.tinhTrang === tt).map(g => ({ project: d.duong, job: v.id, jobTitle: v.ten, round: g.so, title: g.ten, changedAt: iso(g.sua) }))));
-    return { app: 'DOC.LAB', version: S.VERSION, viewer: s ? { running: true, url: s.url, windows: s.windows, pageWindows: s.pages, remote: xa?.on ? { on: true, url: xa.url } : { on: false } } : { running: false, start: 'open_viewer' },
-      projects: ml.duAn.map(d => d.duong), waitingForOwner: pick('cho-ban'), sentByOwner: pick('cho-ai'), mayUse: S.ROOTS };
+    const p = await phu(), ml = await S.mucLuc(), cua = ml.duAn.filter(d => !d.may), khac = ml.duAn.filter(d => d.may);
+    const pick = (ds, tt) => ds.flatMap(d => d.viec.flatMap(v => v.vong.filter(g => g.tinhTrang === tt).map(g => ({ ...(d.may ? { machine: d.may, project: d.duongMay, copyHere: d.duong } : { project: d.duong }), job: v.id, jobTitle: v.ten, round: g.so, title: g.ten, changedAt: iso(g.sua) }))));
+    const chung = { app: 'DOC.LAB', version: S.VERSION }, hai = ds => ({ waitingForOwner: pick(ds, 'cho-ban'), sentByOwner: pick(ds, 'cho-ai') });
+    if (p) {   // this machine has no DOC.LAB of its own: the states come from the main machine, where the owner answers
+      const m = await p.tinhTrang(), tu = tt => m.viec.flatMap(v => v.vong.filter(g => g.tinhTrang === tt).map(g => ({ project: v.duAn, job: v.viec, jobTitle: v.ten, round: g.so, title: g.ten })));
+      return { ...chung, viewer: { running: false, mainMachine: m.main }, projects: cua.map(d => d.duong),
+        ...(m.viec ? { waitingForOwner: tu('cho-ban'), sentByOwner: tu('cho-ai') } : { ...hai(cua), note: `DOC.LAB on "${m.main.name}" could not be asked: the two lists come from this machine's files, as last fetched.` }),
+        notOnMainMachineYet: m.cho.map(([project, job]) => ({ project, job })), mayUse: S.ROOTS };
+    }
+    const s = await viewer(), xa = s?.remote?.on ? await server('GET', '/api/xa') : null;   // the link holds the key: the server gives it to requests made on this machine only
+    return { ...chung, viewer: s ? { running: true, url: s.url, windows: s.windows, pageWindows: s.pages, remote: xa?.on ? { on: true, url: xa.url } : { on: false } } : { running: false, start: 'open_viewer' },
+      projects: cua.map(d => d.duong), ...hai(cua), mayUse: S.ROOTS,
+      ...(khac.length ? { otherMachines: { note: 'Pages written by the AIs on the owner\'s other machines, shown in this DOC.LAB for the owner. They are not jobs of this machine: do not answer or continue them.', ...hai(khac) } } : {}) };
   },
   async get_guide({ section }) {
     const md = await fsp.readFile(path.join(S.APP_ROOT, 'rules', 'doc-rules.md'), 'utf8');
@@ -106,14 +118,19 @@ export const IMPL = {
   async create_round(args) {
     const project = await projectOf(args);
     const r = await S.createRound(project, { viec: args.job, tenViec: args.job_title, ten: args.title, noiDung: await pageOf(args, project) });
-    return { ...r, next: 'Tell the owner in chat what this page is for. Call open_viewer if they are waiting for it. When they say they have answered: get_answers.' };
+    return { ...r, ...(await len(project, r.job)), next: 'Tell the owner in chat what this page is for. Call open_viewer if they are waiting for it. When they say they have answered: get_answers.' };
   },
   async add_option(args) {
-    const project = await projectOf(args);
-    return { ...(await S.addOption(project, args.job, args.tab, args.option)), next: 'Tell the owner in chat which question has a new option.' };
+    const project = await projectOf(args), p = await phu(), het = p?.hanChot();
+    if (p) await p.dongBoViec(project, args.job, true, het);   // the owner may have sent their answers on the main machine since the last look
+    const r = await S.addOption(project, args.job, args.tab, args.option);
+    return { ...r, ...(p ? { mainMachine: await p.dongBoViec(project, args.job, false, het) } : {}), next: 'Tell the owner in chat which question has a new option.' };
   },
-  async add_html(args) { const project = await projectOf(args); return S.addHtml(project, { viec: args.job, tenViec: args.job_title, ten: args.title, tep: args.file }); },
-  async get_answers(args) { const project = await projectOf(args); return S.traLoiChoAI(project, args.job, args.round); },
+  async add_html(args) { const project = await projectOf(args), r = await S.addHtml(project, { viec: args.job, tenViec: args.job_title, ten: args.title, tep: args.file }); return { ...r, ...(await len(project, r.job)) }; },
+  async get_answers(args) {
+    const project = await projectOf(args), p = await phu(), m = p ? await p.dongBoViec(project, args.job, true) : null;   // the answers are on the main machine: fetched first
+    return { ...(await S.traLoiChoAI(project, args.job, args.round)), ...(m ? { mainMachine: m } : {}) };
+  },
   async get_round(args) {
     const project = await projectOf(args), meta = await S.readViec(project, args.job);
     const r = await S.readVong(project, args.job, args.round ?? meta.vong.at(-1).so);
@@ -133,6 +150,8 @@ export const IMPL = {
     if (!fs.existsSync(S.trangDir(project))) throw new S.DocError(`${project} has no pages yet (no docs/trang): write one with create_round first`, 'NOT_FOUND');
     let round = null;
     if (args.job) { const meta = await S.readViec(project, args.job); if (args.round != null) { round = S.checkSo(args.round); if (!meta.vong.some(v => v.so === round)) throw new S.DocError(`job "${args.job}" has no round ${round}`, 'NOT_FOUND'); } }
+    const p = await phu();
+    if (p) return p.moTrang(project, args.job ?? null, round, openInBrowser);   // no window and no server on this machine: the page opens where the main machine shows it
     await S.rememberProject(project);
     const launcher = findLauncher(), serverFile = path.join(S.APP_ROOT, 'app', 'server.mjs'), page = `http://127.0.0.1:${S.PORT}/`;
     const byHand = launcher ? `"${launcher}"` : `node "${serverFile}"  (then open ${page} in a browser)`;

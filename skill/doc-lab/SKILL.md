@@ -23,6 +23,14 @@ Cài, cập nhật, gỡ app, hoặc đặt link đọc từ xa cố định: l�
 
 Lựa chọn, câu hỏi, góp ý và ảnh dán là của chủ dự án: AI viết trang rồi chờ họ.
 
+## Trên máy phụ
+
+`status` trả `viewer.mainMachine` thì máy này là máy phụ: DOC.LAB chạy ở một máy khác của chủ dự án (máy chính), ở đây không có cửa sổ và máy chủ. Trình tự trên giữ nguyên, với ba điều khác:
+
+- Kết quả của công cụ ghi và của `get_answers` có `mainMachine`. `synced: false` nghĩa là trang mới chỉ nằm trong thư mục dự án ở đây, hoặc câu trả lời là bản lấy về lần trước: báo chủ dự án điều `note` nói, kèm nguyên câu hay lệnh trong đó.
+- Chủ dự án đọc và trả lời ở máy chính, hoặc qua link đọc từ xa của máy chính; link đó do AI ở máy chính đưa, lệnh `doc-lab xa` không chạy ở đây. `open_viewer` mở trang qua link đó khi nó đang bật, không thì `note` nói họ làm được gì.
+- Trước khi báo xong phiên: `status.notOnMainMachineYet` còn việc thì chạy `doc-lab gui`, và ghi vào báo cáo việc nào vẫn chưa lên.
+
 ## Gỡ lỗi
 
 Lời báo của công cụ viết bằng tiếng Anh và nêu luôn cách sửa; phần lớn chỉ cần làm theo. Năm trường hợp cần việc ngoài lời gọi công cụ:

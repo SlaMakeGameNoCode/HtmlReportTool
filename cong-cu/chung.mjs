@@ -32,16 +32,16 @@ export function moiTruong(ten, cong) {
   delete env.DOCLAB_LAUNCH; delete env.DOCLAB_BROWSER;
   return { goc, duAn, env, cong, url: `http://127.0.0.1:${cong}/` };
 }
-export function chay(lenh, thamSo, env, vao) { // chạy một lệnh, trả { ma, ra, loi }
+export function chay(lenh, thamSo, env, vao, han) { // chạy một lệnh, trả { ma, ra, loi }. `han`: quá chừng đó mili giây thì lệnh bị giết (ma là null)
   return new Promise(xong => {
-    const p = spawn(lenh, thamSo, { env, stdio: ['pipe', 'pipe', 'pipe'] });
+    const p = spawn(lenh, thamSo, { env, stdio: ['pipe', 'pipe', 'pipe'] }), hen = han ? setTimeout(() => p.kill('SIGKILL'), han) : null;
     let ra = '', loi = ''; p.stdout.on('data', d => { ra += d; }); p.stderr.on('data', d => { loi += d; });
-    p.on('close', ma => xong({ ma, ra, loi })); p.stdin.end(vao || '');
+    p.on('close', ma => { clearTimeout(hen); xong({ ma, ra, loi }); }); p.stdin.end(vao || '');
   });
 }
 // Gọi một công cụ qua dòng lệnh (app/cli.mjs), như một AI không dùng MCP sẽ gọi.
-export async function goi(mt, ten, thamSo = {}, envThem = {}) {
-  const r = await chay(process.execPath, [path.join(GOC, 'app/cli.mjs'), ten, JSON.stringify(thamSo)], { ...mt.env, ...envThem });
+export async function goi(mt, ten, thamSo = {}, envThem = {}, han) {
+  const r = await chay(process.execPath, [path.join(GOC, 'app/cli.mjs'), ten, JSON.stringify(thamSo)], { ...mt.env, ...envThem }, '', han);
   let kq = null; try { kq = JSON.parse(r.ra); } catch { kq = r.ra.trim() || null; }
   return { ...r, kq };
 }
@@ -56,6 +56,25 @@ export const docJSON = tep => JSON.parse(fs.readFileSync(tep, 'utf8'));
 export const MAU = () => docJSON(path.join(GOC, 'cong-cu/mau-trang.json'));
 // Một ảnh PNG 2×2 điểm ảnh, đủ để thử lưu ảnh.
 export const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAYAAABytg0kAAAAFklEQVQImWP8z8Dwn4GBgYGJAQoAHxcCAr7cSj0AAAAASUVORK5CYII=', 'base64');
+
+/* ───────── máy giả ───────── */
+// Một máy giả cho phép thử nhiều máy: thư mục nhà giả, thư mục trạng thái của các lệnh giả (cong-cu/lenh-gia.mjs), và một PATH đóng
+// kín như ở cong-cu/thu-cai-dat.mjs: chỉ có các lệnh giả nêu trong `lenh`, node sau một lối tắt, và vài công cụ nền của máy thật.
+// Từ PATH đó không với tới được tailscale, claude, systemctl, sudo hay firewall-cmd thật. Môi trường được dựng từ đầu, không thừa
+// hưởng biến nào của phiên đang chạy.
+const CONG_CU_NEN = ['bash', 'sh', 'readlink', 'dirname', 'basename', 'grep', 'mkdir', 'setsid', 'seq', 'sleep', 'tr', 'cut', 'head', 'tail', 'sed', 'realpath', 'uname', 'ls', 'sort', 'cat', 'curl'];
+export function mayGia(goc, lenh = [], envThem = {}) {
+  const nha = path.join(goc, 'nha'), gia = path.join(goc, 'gia'), bin = path.join(goc, 'bin'), binHe = path.join(goc, 'bin-he'), node = path.join(goc, 'bin-node', 'node');
+  for (const d of [nha, gia, bin, binHe, path.dirname(node)]) fs.mkdirSync(d, { recursive: true });
+  const that = t => process.env.PATH.split(path.delimiter).filter(Boolean).map(d => path.join(d, t)).find(f => { try { fs.accessSync(f, fs.constants.X_OK); return fs.statSync(f).isFile(); } catch { return false; } });
+  for (const t of CONG_CU_NEN) { const f = that(t); if (f) fs.symlinkSync(f, path.join(binHe, t)); }
+  fs.symlinkSync(process.execPath, node);
+  for (const t of lenh) fs.writeFileSync(path.join(bin, t), `#!/bin/sh\nexec '${node}' '${path.join(GOC, 'cong-cu/lenh-gia.mjs')}' ${t} "$@"\n`, { mode: 0o755 });
+  const tepNK = path.join(gia, 'nhat-ky.jsonl');
+  return { goc, nha, gia, bin, env: { HOME: nha, PATH: [bin, path.dirname(node), binHe].join(':'), LANG: 'C.UTF-8', GIA: gia, DOCLAB_IDLE_MIN: '0', ...envThem },
+    kichBan: kb => fs.writeFileSync(path.join(gia, 'kich-ban.json'), JSON.stringify(kb)),
+    nhatKy: () => (fs.existsSync(tepNK) ? fs.readFileSync(tepNK, 'utf8').trim().split('\n').filter(Boolean).map(d => JSON.parse(d)) : []), xoaNK: () => fs.rmSync(tepNK, { force: true }) };
+}
 
 /* ───────── Chrome không màn hình ───────── */
 function timChrome() {

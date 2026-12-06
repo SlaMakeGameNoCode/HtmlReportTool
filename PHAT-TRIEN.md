@@ -7,7 +7,8 @@ Cách dùng app nằm ở `README.md`. File này ghi những gì người sửa 
 ```
 app/ ui/ rules/ README.md   app
 bin/doc-lab                 lệnh chạy trên Linux; không mang thiết lập của máy nào (thiết lập đến qua biến môi trường)
-cai-dat.mjs                 bộ cài: sinh ra lệnh ~/.local/bin/doc-lab, mục menu, đăng ký với Claude Code, đọc từ xa qua Tailscale
+cai-dat.mjs                 bộ cài: sinh ra lệnh ~/.local/bin/doc-lab, mục menu, đăng ký với Claude Code, đọc từ xa qua Tailscale,
+                            máy chính và máy phụ của "nhiều máy, một DOC.LAB"
 skill/doc-lab/SKILL.md      skill cho AI; bản đã cài là bản sao của file này, do bộ cài chép
 skill/spec-truoc-plan-sau/  skill quy trình: spec trước, plan sau, và cách xếp loại một yêu cầu mới
 skill/cai-dat-doc-lab/      skill cho AI cài app giúp một người dùng; không cài sẵn vào mọi phiên
@@ -21,7 +22,7 @@ PHAT-TRIEN.md               file này
 ## Thử
 
 ```
-node cong-cu/thu.mjs           chạy cả bảy bộ
+node cong-cu/thu.mjs           chạy cả tám bộ
 node cong-cu/thu-kho.mjs       phần ghi file
 node cong-cu/thu-may-chu.mjs   máy chủ, các chốt chặn, mở từ xa, công cụ qua dòng lệnh và MCP, lệnh doc-lab
 node cong-cu/thu-trang.mjs     trang làm việc, trong Chrome không màn hình
@@ -29,6 +30,7 @@ node cong-cu/thu-cua-so.mjs    cửa sổ app, trong Chrome không màn hình
 node cong-cu/thu-keo-tha.mjs   kéo thả trong cửa sổ app
 node cong-cu/thu-man-hep.mjs   màn điện thoại 390 px, đi qua đường từ xa (một đường hầm giả tại máy); cần lệnh openssl
 node cong-cu/thu-cai-dat.mjs   bộ cài và lệnh doc-lab, trên một máy giả (xem "Bộ cài và những gì nó ghi lên máy"); cần lệnh openssl
+node cong-cu/thu-nhieu-may.mjs một máy chính và vài máy phụ giả trên cùng một máy (xem "Nhiều máy: máy chính và máy phụ"); chạy chừng một phút
 node cong-cu/chup.mjs [thư mục ghi ảnh]
                                chụp ảnh giao diện trên một dự án giả, để nhìn lại sau khi sửa; ảnh 8 đến 10 là màn điện thoại,
                                ảnh 11 đến 14 là phương án AI thêm vào sau và phương án của chủ dự án, ở màn rộng và ở 390 px
@@ -36,7 +38,7 @@ node cong-cu/trang-cho-chat.mjs <vong-<n>.json> <file .html>
                                dựng bản chỉ để đọc của một trang cho khung chat của T3 Code (chưa có phép thử riêng)
 ```
 
-Mọi bộ chạy trên dự án giả trong `~/DataRam/doc-lab-thu/`, cổng 8163 tới 8168 (bộ cài: 8170; cổng 8169 để dành cho lần thử tay), thư mục dữ liệu riêng. Không thử trên dự án thật và không dùng cổng 8161. Chrome không màn hình lấy ở `~/.t3/tools/chrome-headless-shell/`; máy khác thì đặt biến `DOCLAB_CHROME`.
+Mọi bộ chạy trên dự án giả trong `~/DataRam/doc-lab-thu/`, cổng 8163 tới 8168 (bộ cài: 8170; bộ nhiều máy: 8171 tới 8179; cổng 8169 để dành cho lần thử tay), thư mục dữ liệu riêng. Không thử trên dự án thật và không dùng cổng 8161. Chrome không màn hình lấy ở `~/.t3/tools/chrome-headless-shell/`; máy khác thì đặt biến `DOCLAB_CHROME`.
 
 Các phép thử thao tác như người dùng (bấm chuột, kéo chuột bôi đen, gõ phím, dán ảnh) rồi đọc file trong dự án giả để xem thứ vừa làm đã lưu đúng chưa. `ui/trang.js` và `ui/app.js` là module nên phép thử không đọc được biến bên trong; nó chỉ nhìn DOM và file.
 
@@ -89,7 +91,7 @@ Thử với đường hầm thật thì làm tay, trên một máy chủ thử, 
 - Tin "trang có phương án mới" tới một trang theo bốn đường, sửa phần này thì giữ đủ cả bốn. Một: cửa sổ app phát lại tin `doi` của luồng sự kiện qua kênh chung (trang trong ô, trang ở cửa sổ riêng). Hai: trang đứng một mình tự nối luồng. Ba: luồng của cửa sổ app không đưa gì tới thì nó hỏi mục lục 10 giây một lần, thấy `soPA` (số phương án) của một vòng đổi là báo thay bằng tên file của vòng đó (`napMucLuc` trong `ui/app.js`). Bốn: trang đứng một mình mà luồng của chính nó không đưa gì tới thì tự hỏi lại `/api/vong` 10 giây một lần (`hoiLai` trong `noiKenh`), chỉ khi tab đang được nhìn, để một tab bỏ quên không giữ cho đường hầm bật mãi. Trang tự nối còn hỏi lại một lần ngay khi luồng vừa nối hoặc nối lại, vì tin phát ra lúc chưa có đường nối thì nó không nhận được. `xemLai` chạy trùng nhiều lần cũng không sao: `nhanNoiDung` chỉ chèn phần trang chưa có, và bỏ qua bản đọc về có ít phương án hơn trang đang có.
 - Dấu "mới" trên nút tab được đặt và gỡ trên đúng nút đó (`dauTab`), không qua `veMucLuc()`. Việc đó xảy ra lúc AI thêm phương án hoặc lúc trang cuộn, không phải lúc người đọc bấm; vẽ lại cả hàng tab đúng lúc họ đang bấm một tab thì lần bấm hụt. Thẻ mới được theo dõi bằng `IntersectionObserver`; thẻ đã hiện ra giữa màn hình thì được ghi vào `localStorage` (khoá `doclab:pa-xem:<trang>`), nên dấu này nhớ theo từng trình duyệt.
 - `add_option` giữ khoá của `viec.json` (không vòng mới nào chen vào) rồi khoá của file câu trả lời (chủ dự án không bấm gửi chen vào giữa lúc kiểm và lúc ghi). Nó không ghi gì vào file câu trả lời. Thứ tự khoá luôn là `viec.json` trước, file câu trả lời sau; `themVong` chỉ giữ khoá đầu, `saveTraLoi` chỉ giữ khoá sau.
-- Danh sách công cụ (`TOOLS` trong `app/tools.mjs`) được nạp vào mọi phiên AI có MCP `doc-lab`, và `rules/doc-rules.md` được đọc bằng `get_guide` ở mọi phiên có viết trang: mỗi chữ thêm vào là thêm token cho các phiên đó. Đo ngày 2026-12-06: `JSON.stringify(TOOLS).length` là 5.113 ký tự với tám công cụ, 6.123 ký tự với chín công cụ; `rules/doc-rules.md` từ 8.489 lên 9.207 ký tự. Phép thử chặn mô tả của `add_option` ở 400 ký tự.
+- Danh sách công cụ (`TOOLS` trong `app/tools.mjs`) được nạp vào mọi phiên AI có MCP `doc-lab`, và `rules/doc-rules.md` được đọc bằng `get_guide` ở mọi phiên có viết trang: mỗi chữ thêm vào là thêm token cho các phiên đó. Đo ngày 2026-12-06: `JSON.stringify(TOOLS).length` là 5.113 ký tự với tám công cụ, 6.123 ký tự với chín công cụ; `rules/doc-rules.md` từ 8.489 lên 9.207 ký tự. Phép thử chặn mô tả của `add_option` ở 400 ký tự. Phần nhiều máy của bản 0.4.0 không thêm chữ nào vào danh sách công cụ và lời dẫn của máy chủ MCP: điều khác đi trên máy phụ nằm trong kết quả công cụ trả về (`mainMachine`) và trong skill.
 - Chỉ cửa sổ app nối tới `/api/events`; nó phát lại sự kiện cho các trang qua `BroadcastChannel('doclab')`. Trang chỉ tự nối khi không cửa sổ app nào trả lời. Mỗi trang giữ một đường nối riêng thì mở sáu trang là trình duyệt hết đường nối tới máy chủ và mọi lần lưu bị treo.
 - `ui/khoi.mjs` dùng chung cho trình duyệt và Node: mã khối phải giống nhau ở hai nơi, vì ghi chú của chủ dự án bám vào mã khối.
 - `app/tinh.mjs` ghép `ui/trang.html`, `trang.css`, `khoi.mjs`, `trang.js` thành một file. `trang.js` chỉ được có đúng một dòng `import`, và `khoi.mjs` không được `import` gì.
@@ -137,8 +139,8 @@ Bộ cài là một danh sách việc. Mỗi việc có một phép xét "đã �
   - Hồ sơ mặc định `~/.claude` giữ cấu hình ở `~/.claude.json`, và chỉ được gọi tới khi **không** đặt `CLAUDE_CONFIG_DIR`. Đặt biến đó thành `~/.claude` là trỏ sang một file khác, `~/.claude/.claude.json`. Hồ sơ khác thì đặt biến đó thành thư mục của nó.
   - `claude mcp get` chạy trên một hồ sơ chưa có file cấu hình thì tự tạo file đó, kèm một bản sao lưu của nó. Vì vậy bộ cài không hỏi lệnh `claude` khi file cấu hình của hồ sơ chưa có: `--xem` và `kiem` không được ghi gì. Hồ sơ đã có file cấu hình thì lệnh đó không ghi lại file (ba lần gọi liền nhau, file giữ nguyên số inode và giờ sửa).
   - Không gọi `claude mcp list`: nó bật mọi máy chủ MCP đã đăng ký.
-- **Bản kê** `<thư mục dữ liệu>/cai-dat.json`: nơi đặt app, bản, thiết lập (`thuMuc`, `themSkill`, `hoSo`, `node`), mọi đường dẫn bộ cài đã ghi (`tep`), các hồ sơ đã đăng ký (`mcp`), có luật KWin hay không (`kwin`), đã đặt đọc từ xa hay chưa (`xa`). Không có khoá, link hay tên máy trong đó. `kiem` và `go` làm việc từ bản kê. `go` chỉ xoá đường dẫn có hình dạng của thứ bộ cài ghi: lệnh mang dấu, mục menu, biểu tượng, file dịch vụ, và thư mục nằm trong một thư mục `skills` có `SKILL.md`. Ba lựa chọn `--thu-muc`, `--them-skill`, `--ho-so` cộng dồn qua các lần chạy; chưa có cách bỏ bớt ngoài gỡ rồi cài lại.
-- **Dữ liệu của app**: `~/DataRam/doc-lab/` khi máy có `~/DataRam`, không thì `~/.doc-lab/` (`state.json`, `server.log`, `app.log`, `cai-dat.json`, `xa.json` khi máy có địa chỉ cố định, `trinh-duyet/` là hồ sơ của cửa sổ app khi dùng một trình duyệt họ Chromium không phải Flatpak). Hồ sơ Chrome bản Flatpak của cửa sổ app: `~/.var/app/com.google.Chrome/data/doc-lab-app/`.
+- **Bản kê** `<thư mục dữ liệu>/cai-dat.json`: nơi đặt app, bản, thiết lập (`thuMuc`, `themSkill`, `hoSo`, `node`), mọi đường dẫn bộ cài đã ghi (`tep`), các hồ sơ đã đăng ký (`mcp`), có luật KWin hay không (`kwin`), đã đặt đọc từ xa hay chưa (`xa`), máy này có là máy chính của nhiều máy không (`nhieuMay`). Bản kê của một máy phụ có `kieu: "phu"` và `mayChinh` (tên máy chính như người dùng gõ), không có `kwin` và `xa`. Không có khoá hay link trong đó; tên máy của chính máy này cũng không. `kiem` và `go` làm việc từ bản kê. `go` chỉ xoá đường dẫn có hình dạng của thứ bộ cài ghi: lệnh mang dấu, mục menu, biểu tượng, file dịch vụ, và thư mục nằm trong một thư mục `skills` có `SKILL.md`. Ba lựa chọn `--thu-muc`, `--them-skill`, `--ho-so` cộng dồn qua các lần chạy; chưa có cách bỏ bớt ngoài gỡ rồi cài lại.
+- **Dữ liệu của app**: `~/DataRam/doc-lab/` khi máy có `~/DataRam`, không thì `~/.doc-lab/` (`state.json`, `server.log`, `app.log`, `cai-dat.json`, `xa.json` khi máy có địa chỉ cố định, `trinh-duyet/` là hồ sơ của cửa sổ app khi dùng một trình duyệt họ Chromium không phải Flatpak). Máy chính của nhiều máy có thêm `nhieu-may.json` và thư mục `may/`; máy phụ có `may-chinh.json` và `cho-gui.json` (xem "Nhiều máy: máy chính và máy phụ"). Hồ sơ Chrome bản Flatpak của cửa sổ app: `~/.var/app/com.google.Chrome/data/doc-lab-app/`.
 - **Máy chủ đang chạy** là bản khác với file của app, hoặc đang cho phép một thư mục dự án mà thiết lập mới không có: bộ cài chỉ in một dòng `lưu ý` kèm lệnh cần chạy. Nó không tự khởi động lại máy chủ, vì chủ máy có thể đang đọc qua link từ xa.
 
 ### Đọc từ xa: `cai-dat.mjs tailscale`
@@ -206,6 +208,122 @@ Trước bản 0.3.0, app được cài bằng tay: `~/.local/bin/doc-lab` là m
 Gỡ: `doc-lab cai-dat go` (xem trước bằng `--xem`). Funnel do `tailscaled` giữ và gỡ nó cần quyền quản trị, nên bộ cài chỉ in ra lệnh.
 
 Chưa làm: đăng ký cho Codex và các AI khác, đưa app vào gói `bo-cai` của kho kinh nghiệm.
+
+## Nhiều máy: máy chính và máy phụ
+
+Cách dùng nằm ở mục "Nhiều máy, một DOC.LAB" của `README.md`. Mục này ghi nó được dựng thế nào, từ bản 0.4.0.
+
+Một máy giữ DOC.LAB (máy chính). Máy khác của cùng chủ dự án (máy phụ) không có máy chủ: công cụ cho AI ở đó ghi trang vào thư mục dự án như mọi khi, rồi gửi việc vừa ghi lên máy chính qua mạng Tailscale. Ba file biết tới chuyện đó, và chỉ được nạp trên máy đã bật phần này:
+
+- `app/may.mjs`: cửa cho máy khác, trên máy chính. Máy chủ nạp nó khi thư mục dữ liệu có `nhieu-may.json`, hoặc khi có yêu cầu tới `/api/may`.
+- `app/phu.mjs`: phía máy phụ. `app/tools.mjs` nạp nó khi thư mục dữ liệu có `may-chinh.json`.
+- `app/nhieu-may.mjs`: các lệnh `doc-lab may`, `doc-lab gui`, và lời đáp của lệnh `doc-lab` trên một máy phụ. `bin/doc-lab` chỉ chuyển nguyên tham số sang.
+
+Phần lõi (`app/store.mjs`, `app/trang.mjs`) chỉ thêm một điều: thư mục `<dữ liệu>/may/` là nơi dự án được nằm (`checkProject`), và ba hàm ghi của AI (`createRound`, `addHtml`, `addOption`) từ chối mọi thư mục dưới đó (`khongBanSao`). Nhờ vậy cửa sổ app hiện bản sao và lưu câu trả lời cho nó bằng đúng mã dùng cho mọi dự án, kể cả khi thư mục dữ liệu nằm ngoài `DOCLAB_ROOTS`, mà công cụ của AI ở máy chính không ghi thêm được vào đâu.
+
+Mở từ xa (`app/xa.mjs`) cũng thuộc phần dùng mạng và cũng chỉ được nạp khi cần: máy có `xa.json`, hoặc có yêu cầu tại máy tới `/api/xa`. Phép xét "yêu cầu này có phải từ xa không" (`tuXa`) thì nằm trong `app/server.mjs`, vì máy chủ cần nó ở mọi yêu cầu, kể cả trên máy chưa bao giờ bật mở từ xa.
+
+### File đi đâu
+
+```
+máy phụ    <dự án>/docs/trang/<việc>/   viec.json, vong-<n>.json, vong-<n>.html của vòng lưu sẵn, anh/nd-<băm>.<đuôi>     đi lên
+máy chính  <dữ liệu>/may/<16 ký tự băm của mã máy>/<tên dự án>-<12 ký tự băm của đường dẫn dự án ở máy đó>/
+             may.json                      { may: tên máy, duong: đường dẫn dự án ở máy đó, daGo: true khi máy đã bị gỡ }
+             docs/trang/<việc>/            bản sao các file trên; vong-<n>.tra-loi.json và anh/<ảnh dán> do cửa sổ app ghi   đi về
+```
+
+- File trang chỉ đi lên, file câu trả lời chỉ đi về. Không có bước gộp nào.
+- Sau mỗi lần ghi (`create_round`, `add_option`, `add_html`), công cụ ở máy phụ hỏi máy chính đang có gì của việc đó (tên file kèm SHA-256), gửi file nào khác, gửi file việc sau cùng, rồi lấy về file câu trả lời nào khác (`dongBo` trong `app/phu.mjs`). `get_answers` và `status` làm cùng việc đó trước khi đọc; `add_option` lấy câu trả lời về trước khi sửa trang, để không thêm phương án vào một trang chủ dự án đã gửi.
+- So bằng mã băm chạy được vì cửa ghi lại trang và file việc theo đúng khuôn của kho (`JSON.stringify(v, null, 1) + '\n'`, các trường theo đúng thứ tự `checkNoiDung` và `checkPA` dựng): một file không đổi có cùng byte ở hai máy. Đổi cách kho ghi file, hoặc thêm một trường mà kho tự gắn vào trang sau khi kiểm (như `moi`, `goc`), thì sửa cả hàm `trang` trong `app/may.mjs`; phép thử so từng byte sẽ báo.
+- Việc chưa lên được nằm trong `cho-gui.json` ở máy phụ và lên ở lần gọi công cụ sau. `doc-lab gui` thì rà mọi việc của mọi dự án máy đó đã viết.
+- Một công cụ chờ máy chính nhiều nhất 2,5 giây cho một yêu cầu và 6 giây cho cả lần gọi (`HAN`, `TONG` trong `app/phu.mjs`). `doc-lab gui` chờ tới 60 giây mỗi yêu cầu.
+- Mọi lời gọi của máy phụ đi từ địa chỉ Tailscale của chính nó (`tu` trong `may-chinh.json`, đặt làm địa chỉ nguồn của kết nối) tới địa chỉ Tailscale của máy chính (`ip`). Tailscale ở máy phụ đang tắt thì máy không còn địa chỉ `tu`: lời gọi hỏng ngay tại máy (`EADDRNOTAVAIL`), công cụ trả lời tức thì và nói rõ, và không gói nào rời máy.
+- Việc bị xoá ở máy phụ rồi làm lại dưới cùng tên có giờ tạo (`tao`) khác. Cửa thấy vậy thì cất bản sao cũ, cùng câu trả lời của nó, vào thư mục ẩn `.cu-<việc>-<giờ>` trong `docs/trang` của bản sao: câu trả lời cho trang cũ không bao giờ hiện thành câu trả lời của trang mới.
+- Máy chính nhận trang cả khi chủ dự án đã gửi câu trả lời cho vòng đó. Từ chối ở đó thì hai máy lệch nhau mãi; việc giữ cho trang đã gửi không bị sửa là của công cụ ở máy phụ.
+
+### Cửa
+
+Cửa là cổng nghe thứ hai của tiến trình máy chủ, ở địa chỉ IPv4 Tailscale của máy (`tailscale ip -4`, lệnh tìm trong `PATH`), cổng 8162 (`DOCLAB_MAY_PORT`). Tailscale chưa chạy lúc bật thì máy chủ thử lại 15 giây một lần và ghi lý do vào nhật ký một lần. Cửa đang bật thì máy chủ không tự thoát vì rảnh. Trạng thái nằm ở `<dữ liệu>/nhieu-may.json` (quyền 600): `on`, và ba danh sách theo mã máy của Tailscale, `may` (đã nhận), `cho` (đang chờ), `go` (đã gỡ); mỗi máy có tên, hệ điều hành, tài khoản Tailscale và SHA-256 của khoá.
+
+| Đường | Ai gọi được | Làm gì |
+|---|---|---|
+| `GET /` | bất kỳ ai tới được cổng | trả một dòng `DOC.LAB`; để thử đường đi qua tường lửa |
+| `POST /may/xin` | máy trong mạng, kèm một khoá | ghi lời xin; trả `{ tinhTrang: "cho" / "nhan" / "go", ten }` |
+| `GET /may/toi` | máy đã xin, kèm đúng khoá đó | trả `{ tinhTrang, ten }`; máy đã nhận có thêm `xa`, tên miền của link đọc từ xa đang bật |
+| `GET /may/ds` | máy đã nhận | các việc của nó ở đây, từng vòng kèm tình trạng và mã băm của file câu trả lời |
+| `GET /may/viec?duAn&viec&tao` | máy đã nhận | `{ tep: { tên file: SHA-256 } }` của một việc |
+| `PUT /may/tep?duAn&viec&ten` | máy đã nhận | nhận một file của việc |
+| `GET /may/tep?duAn&viec&ten` | máy đã nhận | đưa một file câu trả lời, hoặc một ảnh chủ dự án dán |
+
+Khoá đi trong tiêu đề `X-DocLab-Khoa`. Mọi lời từ chối là mã 403 với thân trống. Riêng máy đã nhận thì được nghe lý do khi thứ nó gửi bị từ chối (mã 400, 403, 404, 409 kèm `error`), để công cụ ở đó báo lại cho AI. `duAn` là đường dẫn của dự án ở máy phụ: với máy chính nó chỉ là một cái nhãn và là hạt giống của tên thư mục.
+
+Từng chốt chặn điều gì. Sửa `app/may.mjs` thì giữ đủ:
+
+- Nghe ở địa chỉ Tailscale, không bao giờ ở `0.0.0.0`: chỉ gói tin đi qua Tailscale mới tới được cửa. Mạng nhà, Wi-Fi công cộng và Internet không thấy cổng này.
+- `tailscale whois` trên địa chỉ thật của kết nối (`req.socket.remoteAddress`; không bao giờ đọc `Host` hay `X-Forwarded-For`): biết đúng thiết bị nào đang gọi. Thứ được nhớ là mã máy (`StableID`), không phải tên hay địa chỉ; một máy đăng ký lại với Tailscale nhận mã mới, nên với cửa nó là một máy mới: phải xin vào lại, và các trang cũ của nó nằm lại dưới mã cũ. whois không trả lời thì từ chối. Câu trả lời được nhớ 30 giây cho mỗi địa chỉ, lần hỏng 2 giây.
+- Chủ dự án nhận từng máy: một máy khác trong cùng mạng Tailscale (máy của người được chia sẻ, máy cũ đã cho đi) không tự vào được.
+- Khoá riêng của từng máy: một người dùng khác trên cùng máy phụ, hoặc một chương trình khác ở đó, không gửi được trang dưới tên máy đó. Máy chính chỉ giữ mã băm; khoá không được ghi vào nhật ký.
+- Phần của một máy là `<dữ liệu>/may/<băm của mã máy>` (`khoCua`): tên thư mục lấy từ thiết bị whois báo, không từ yêu cầu. Máy A nêu đường dẫn dự án của máy B, của máy chính, hay `../..`, thì file vẫn nằm trong phần của A.
+- Tên file gửi lên phải khớp `VAO`; tên file đưa ra phải khớp `RA`. Hai danh sách không giao nhau: thứ máy phụ gửi lên không bao giờ là file câu trả lời, thứ nó lấy về không bao giờ là file trang.
+- Ảnh của trang mang tên là mã băm của chính nó (`anh/nd-<12 ký tự>.<đuôi>`) và phải là ảnh thật, nên không đè được lên ảnh chủ dự án dán, vốn cũng nằm dưới `anh/`.
+- `checkNoiDung` cho trang, `viecJson` cho file việc. File việc chỉ được ghi khi mọi vòng nó kê đã có file: danh mục không bao giờ nêu một trang chưa tới. File `.html` chỉ nhận cho vòng lưu sẵn: bản `.html` của một trang có câu hỏi do máy chính tự dựng.
+- Trần: 8 MB một trang, 1 MB file việc, 20 MB trang lưu sẵn, 12 MB ảnh; 200 dự án một máy, 500 việc một dự án, 1.000 ảnh một việc; 8 lời xin đang chờ, mỗi lời 7 ngày; mỗi máy một lời xin (lời xin đầu thắng).
+- `/api/may` (xem, bật, tắt, nhận, gỡ) chỉ chạy cho yêu cầu tại máy: yêu cầu từ xa nhận 403 thân trống, như `/api/xa`. `/api/status` trả cho yêu cầu từ xa thì không có phần `machines`.
+- Phía máy phụ: tên file máy chính kê ra chỉ được lấy về khi khớp `RA`, và file câu trả lời phải là JSON. Máy phụ không ghi gì ra ngoài thư mục của đúng việc đó.
+- Phía máy phụ, gọi đi từ địa chỉ `tu`: khi Tailscale tắt (máy xách tay ở quán, khoá máy của Tailscale hết hạn), gói tin gửi tới một địa chỉ `100.x` đi ra mạng đang nối, và ai đứng ở địa chỉ đó trên mạng ấy sẽ nhận được khoá cùng các trang, rồi trả về một "câu trả lời của chủ dự án" do họ viết. Buộc địa chỉ nguồn thì lúc đó không có gì được gửi và không gì được nhận. Lúc Tailscale đang chạy, chính nó bảo đảm địa chỉ `ip` là máy chính.
+
+Ba điều làm khác lời thiết kế ban đầu, hoặc thêm vào nó, và vì sao:
+
+- "Không bao giờ nhận thứ gì dưới `anh/`" va với "nhận ảnh mà trang nêu": ảnh của trang được `createRound` cất ở `anh/nd-<băm>.<đuôi>`. Cửa nhận đúng dạng tên đó, kèm phép so mã băm; mọi tên khác dưới `anh/` (ảnh chủ dự án dán) vẫn bị từ chối.
+- "Không bao giờ nghe ở địa chỉ tại máy": cửa từ chối `127.0.0.1` và `0.0.0.0`, nhưng nhận các địa chỉ `127.0.0.x` khác. Phép thử đặt cửa ở `127.0.0.2`, và máy chủ không có công tắc nào dành riêng cho phép thử. `tailscale ip -4` thật không bao giờ trả một địa chỉ `127.*`.
+- Thêm: máy phụ chỉ gọi đi từ địa chỉ Tailscale của chính nó, và `noi` đòi máy có lệnh `tailscale`. Thiết kế chỉ nói máy chính không tin máy phụ; chiều ngược lại cũng cần, vì câu trả lời lấy về là lời chủ dự án dặn AI.
+
+### Bộ cài: `nhieu-may` và `noi`
+
+Bảng mã dừng nằm ở `node cai-dat.mjs --help`.
+
+- `nhieu-may` dùng chung hai khối với lệnh `tailscale`: `tsChay` (mã 10 và 11) và `dichVu` (file dịch vụ, bật dịch vụ, linger). Nó không khởi động lại dịch vụ đang chạy: cửa được bật ngay trên máy chủ đang chạy, qua `/api/may`. Địa chỉ Tailscale của máy đã đổi thì nó tắt cửa rồi bật lại ở địa chỉ mới.
+- Tường lửa: bộ cài chỉ hỏi (`firewall-cmd --state`, `--get-zone-of-interface=tailscale0`, `--get-default-zone`, `--query-port`). Biết chắc cổng bị chặn thì nó in một dòng `lưu ý` kèm đúng một lệnh `sudo`; không biết chắc (máy không có firewalld, giao diện Tailscale ở vùng `trusted`) thì không nói gì. Trên Fedora, vùng mặc định của máy bàn mở sẵn các cổng từ 1025 trở lên.
+- `noi <tên>` cài phần công cụ (`cai(true)`: lệnh, skill, đăng ký MCP, bản kê; không mục menu, biểu tượng, luật cửa sổ, dịch vụ), rồi lấy từ `tailscale status --json` hai địa chỉ IPv4: của máy chính (so `HostName`, tên đầy đủ, và nhãn đầu của tên đầy đủ) và của chính máy này (`Self`). Máy không có lệnh `tailscale` thì dừng ở mã 20: không có đường nào khác để biết chắc hai địa chỉ đó. Khoá được sinh ở đây và ghi vào `may-chinh.json` (quyền 600) trước khi lời xin được gửi. `--xin-lai` chỉ sinh khoá mới khi máy chính nói máy này đã bị gỡ, nên chạy lại lệnh có `--xin-lai` không sinh thêm khoá.
+- Hai kiểu cài không ở chung một máy: máy đã cài bản đầy đủ chạy `noi`, hoặc máy phụ chạy lệnh cài thường, `tailscale`, `nhieu-may`, thì dừng với mã 6 và không đổi gì. Máy phụ đã gửi lời xin tới một máy chính mà nêu máy chính khác cũng vậy.
+- `kiem` trên máy chính kiểm thêm dịch vụ và cửa; trên máy phụ kiểm file nối và in một dòng `lưu ý` về việc máy chính có trả lời không. `go` trên máy phụ xoá cả `may-chinh.json` và `cho-gui.json`: khoá không nằm lại trên đĩa.
+
+### Thử mà không cần máy thứ hai
+
+`cong-cu/thu-nhieu-may.mjs` dựng mọi máy trên một máy:
+
+- Máy chính là một máy chủ thử ở cổng 8171, với lệnh `tailscale` giả trên một `PATH` đóng kín (`mayGia` trong `cong-cu/chung.mjs`, cùng cách với bộ thử bộ cài). Lệnh giả trả `ip -4` là `127.0.0.2`, nên cửa nghe ở `127.0.0.2:8172`; `whois` của nó trả lời theo file kịch bản: `127.0.0.3` là máy A, `127.0.0.4` là máy B, vài địa chỉ khác là các máy chỉ để xin vào, còn lại là máy lạ.
+- Máy phụ là một thư mục nhà giả với các lệnh giả của nó. Lệnh `tailscale` giả ở đó báo địa chỉ của máy ấy (`127.0.0.3`, `127.0.0.4`…), bộ cài ghi nó vào file nối, và công cụ gọi đi từ địa chỉ đó: đúng đường của một máy thật. App không có biến hay công tắc nào dành cho phép thử, ở máy chính cũng như ở máy phụ.
+- Yêu cầu thô tới cửa được gửi bằng `http.request` với `localAddress`, để đóng vai máy lạ, máy đang chờ, máy đưa khoá của máy khác.
+- Địa chỉ nuốt gói tin được giả bằng một tiến trình nghe với hàng đợi một chỗ rồi tự đứng yên một phút, không nhận kết nối nào: khi hàng đợi đầy, Linux bỏ mọi gói xin nối mới. Hai kiểu hỏng khác là một máy chủ nhận kết nối rồi im lặng, và một máy chủ trả lời mỗi yêu cầu sau hơn 2 giây. Tailscale tắt ở máy phụ được giả bằng một file nối ghi địa chỉ `tu` mà máy không có.
+- Mỗi lần gọi công cụ ở máy phụ bị giết sau 20 giây: một công cụ treo làm phép thử hỏng chứ không làm bộ thử đứng chờ.
+- Lệnh `nhieu-may` được thử trên một máy giả thứ hai (máy chủ ở 8173, cửa ở 8174), nơi `systemctl` giả chạy thật dòng `ExecStart`.
+- Cuối bộ, mọi khoá đã dùng được tìm trong mọi chữ các lệnh và công cụ đã in, trong nhật ký máy chủ, và trong mọi file của các máy giả: chỉ được có trong `may-chinh.json` của chính máy đó.
+
+Bộ thử này đã được thử lại bằng đột biến, ngày 2026-12-06: chép app sang một thư mục tạm, phá đúng một chốt (sửa một dòng), cho bộ thử trong bản sao dừng ở phép thử hỏng đầu tiên, rồi chạy. Bản sao không sửa gì thì bộ thử đạt. 55 chốt được phá lần lượt, và cả 55 lần bộ thử đều hỏng; không đột biến nào sống sót:
+
+- Cửa (8): nghe ở mọi địa chỉ; chịu nghe ở `0.0.0.0` và `127.0.0.1`; whois hỏng vẫn coi là một máy; không đòi khoá đúng dạng; máy đã nhận thì khoá nào cũng được; bỏ chốt "chỉ máy đã nhận"; nhận ra máy bằng khoá thay vì bằng thiết bị; tin `X-Forwarded-For`.
+- Xin vào và gỡ (7): lời xin không có trần; không hết hạn; máy đang chờ xin đè bằng khoá khác; `/may/toi` trả lời dù khoá sai; máy chưa được nhận cũng biết tên miền đọc từ xa; gỡ máy mà không bỏ nó khỏi danh sách đã nhận; hai máy cùng tên thì nhận máy đầu tiên.
+- File đi qua cửa (19): nhận mọi tên file; đưa ra mọi tên file; không kiểm nội dung trang; không kiểm đường dẫn ảnh trong trang; ảnh không so mã băm với tên; ảnh không cần là ảnh; không trần cỡ file; file quá lớn thì đọc tới hết thay vì cắt kết nối; ghi cả file gửi dở; không trần số dự án, số việc, số ảnh; file việc không đòi file của từng vòng; file việc không so mã việc; nhận `.html` đè lên vòng có câu hỏi; thư mục dự án lấy thẳng từ đường dẫn máy kia gửi; không kiểm đường dẫn dự án; tên việc lấy thẳng từ yêu cầu; việc làm lại không cất bản sao cũ.
+- Khoá (5): máy chính lưu khoá thay vì mã băm; ghi khoá vào nhật ký; file trạng thái của cửa ai cũng đọc được; file nối ai cũng đọc được; bộ cài in khoá ra.
+- Máy chủ (5): `/api/may` gọi được từ xa; `/api/status` từ xa kể về cửa; cửa bật mà máy chủ vẫn tự thoát vì rảnh; máy chưa bật mở từ xa mà yêu cầu trông như từ xa vẫn được trả lời; yêu cầu mang tiêu đề của đường hầm được coi là yêu cầu tại máy.
+- Công cụ của AI ở máy chính (4): `create_round`, `add_html`, `add_option` ghi được vào bản sao; dự án mặc định có thể là một bản sao.
+- Máy phụ (5): lấy về mọi tên file máy chính kê; nhận file câu trả lời không phải JSON; gọi đi từ địa chỉ nào cũng được; một yêu cầu không có hạn giờ; một lần gọi công cụ không có trần thời gian.
+- Bộ cài (2): máy cài bản đầy đủ chạy được `noi`; máy phụ chạy được lệnh cài bản đầy đủ.
+
+Hai đột biến (thư mục dự án lấy từ đường dẫn gửi lên; gọi đi từ địa chỉ nào cũng được) làm hỏng một phép thử về chức năng ở đầu bộ, nên phép thử riêng của chúng chưa được chạy tới. Lần chạy đột biến đầu còn lộ ba chỗ yếu của chính bộ thử, đã sửa: bỏ hạn giờ của máy phụ thì bộ thử đứng chờ chứ không hỏng (nay mỗi lần gọi công cụ bị giết sau 20 giây); tiến trình giả địa chỉ nuốt gói tin sống sót khi bộ thử bị giết và giữ cổng của lần chạy sau (nay nó tự thoát sau một phút, và bộ thử không chờ nó vô hạn); phép thử "cửa bật thì máy chủ không tự thoát" dừng vì lỗi nối thay vì báo hỏng.
+
+Một lần kiểm với Tailscale thật, ngày 2026-12-06 (Tailscale 1.104.7), làm tay trên một máy: máy chủ thử ở cổng 8169 với thư mục dữ liệu riêng, cửa ở cổng 8175 nghe ở địa chỉ Tailscale thật của máy; "máy phụ" là một thư mục nhà giả trên chính máy đó, `PATH` chỉ có lệnh `tailscale` thật, `node` và vài công cụ nền. Kết quả: cửa trả lời ở địa chỉ Tailscale và ở tên máy trong mạng, không trả lời ở `127.0.0.1`; kết nối từ chính máy đó tới địa chỉ Tailscale của nó mang địa chỉ nguồn là địa chỉ ấy, và `tailscale whois` thật gọi đúng tên máy (`ComputedName`), mã máy khớp với lời xin máy chủ ghi; với chính máy mình thì whois không có hệ điều hành. `noi` dừng ở mã 24, được nhận, rồi xong; file nối ghi đúng địa chỉ Tailscale thật của máy ở cả `ip` và `tu`, và mọi lời gọi sau đó đi được từ địa chỉ `tu` ấy; một trang đi lên, câu trả lời đi về, hai file giống nhau từng byte; khoá không có trong nhật ký hay chữ in ra. Sửa `tu` thành một địa chỉ máy không có thì `status` trả lời sau 65 mili giây rằng Tailscale ở máy này đang tắt, dù cửa vẫn mở. Máy chủ thử được tắt theo PID. Chưa kiểm: gói tin đi từ một máy khác qua tường lửa của máy chính.
+
+Chưa có phép thử cho: hai máy thật; máy phụ chạy Windows hoặc macOS; lời nhắc tường lửa với firewalld thật đang chặn cổng (mới thử với lệnh giả; trên máy thật mới chạy các lệnh hỏi, và chúng nói cổng đang mở); whois của một máy khác đi qua cửa (mới qua cửa với chính máy mình); địa chỉ Tailscale đổi khi cửa đang mở mà không ai chạy lại `nhieu-may`; Tailscale tắt thật ở một máy phụ (mới thử bằng một địa chỉ máy không có), kể cả việc gói tin có rời máy hay không khi đó; lần hỏi whois hết hạn nhớ sau 30 giây; hai công cụ ở máy phụ gửi cùng một việc cùng lúc; gỡ một máy đúng lúc nó đang gửi; file hàng chục MB qua mạng chậm bằng `doc-lab gui`; máy chính có hơn 40 dự án (danh mục chỉ nhớ 40 dự án dùng gần nhất, kể cả bản sao); `claude mcp add` thật trên một máy phụ.
+
+Phần còn riêng của Linux trên đường của máy phụ, để việc đưa sang Windows biết phải đụng vào đâu. `app/phu.mjs`, `app/tools.mjs` và `app/nhieu-may.mjs` là Node thuần. Còn lại:
+
+- `cai-dat.mjs` từ chối mọi hệ khác Linux (mã 3), kể cả lệnh `noi`.
+- Lệnh `doc-lab` là hai file bash: file bộ cài sinh ra ở `~/.local/bin/doc-lab`, và `bin/doc-lab`. Máy chủ MCP được đăng ký bằng dòng lệnh `~/.local/bin/doc-lab mcp`; `doc-lab gui`, `doc-lab status`, `doc-lab goi` và `doc-lab cai-dat` cũng đi qua hai file đó.
+- Bộ cài tìm `claude` và `tailscale` bằng đúng tên đó trong `PATH`, và đòi file có quyền chạy: không biết tới `tailscale.exe` hay `claude.cmd`. Không thấy `tailscale` thì `noi` dừng ở mã 20.
+- Quyền 600 của `may-chinh.json` không có nghĩa trên Windows, và phép xét "file đã đúng chỗ chưa" của nó so đúng số 600: ở đó file sẽ bị ghi lại ở mỗi lần chạy.
+- Lời của các dòng `dừng` nêu lệnh Linux (`sudo tailscale up`), và các đường dẫn bộ cài ghi (`~/.local/bin`, `~/.claude/skills`) theo lối Linux.
 
 ## Skill quy trình
 

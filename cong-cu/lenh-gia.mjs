@@ -5,6 +5,8 @@
 //     nhat-ky.jsonl   mỗi lần gọi một dòng { ten, ts, cfg }; cfg là biến CLAUDE_CONFIG_DIR của lần gọi (null khi không đặt)
 //     kich-ban.json   phép thử viết: máy giả đang ở tình trạng nào (xem từng lệnh bên dưới)
 //     funnel.json     cấu hình Funnel mà tailscale giả đang giữ;  systemd.json  dịch vụ doc-lab;  linger  "yes" khi đã bật
+// Phép thử nhiều máy (cong-cu/thu-nhieu-may.mjs) dùng thêm: tailscale ip -4, tailscale whois --json <địa chỉ>, danh sách máy
+// trong tailscale status --json, và firewall-cmd. Ở đó các địa chỉ 127.0.0.x đóng vai địa chỉ Tailscale của từng máy.
 // Không lệnh nào ở đây đụng tới máy thật: mọi thứ nằm trong thư mục nhà giả (HOME) và thư mục GIA.
 import fs from 'node:fs';
 import path from 'node:path';
@@ -43,10 +45,21 @@ if (ten === 'claude') {
 if (ten === 'tailscale') {
   // kb.tailscale 'khong-chay': tailscaled không chạy. kb.trangThai: BackendState (mặc định Running). kb.quyen: các quyền của máy
   // (mặc định https và funnel). kb.funnel: lệnh `funnel --bg` làm gì: nối được (mặc định), 'chua-bat', 'can-quyen', 'hong'.
-  const tepF = path.join(GIA, 'funnel.json'), quyen = kb.quyen || ['https', 'funnel'];
+  // kb.ip: địa chỉ Tailscale của máy này (mặc định 127.0.0.2; '' là máy không có địa chỉ IPv4). kb.may: các máy khác trong mạng, [{ id, ten, os, ip, online }].
+  // kb.whois: { <địa chỉ>: { id, ten, os, taiKhoan } } là máy đứng sau từng địa chỉ; kb.whoisHong: lệnh whois hỏng.
+  const tepF = path.join(GIA, 'funnel.json'), quyen = kb.quyen || ['https', 'funnel'], KHONG_CHAY = "failed to connect to local tailscaled; it doesn't appear to be running (sudo systemctl start tailscaled ?)\n";
+  const MANG = TEN_MAY.split('.').slice(1).join('.'), may1 = m => ({ ID: m.id, HostName: m.ten, DNSName: `${m.ten}.${MANG}.`, OS: m.os || 'linux', TailscaleIPs: [m.ip, 'fd7a:115c:a1e0::1'], Online: m.online !== false });
   if (ts[0] === 'status' && ts.includes('--json')) {
-    if (kb.tailscale === 'khong-chay') loi("failed to connect to local tailscaled; it doesn't appear to be running (sudo systemctl start tailscaled ?)\n");
-    ra(JSON.stringify({ Version: '1.104.7', BackendState: kb.trangThai || 'Running', Self: { DNSName: TEN_MAY && TEN_MAY + '.', Online: true, CapMap: Object.fromEntries(quyen.map(q => [q, null])) }, CertDomains: quyen.includes('https') ? [TEN_MAY] : null }, null, 2) + '\n');
+    if (kb.tailscale === 'khong-chay') loi(KHONG_CHAY);
+    ra(JSON.stringify({ Version: '1.104.7', BackendState: kb.trangThai || 'Running', Self: { ...may1({ id: 'nMayNayCNTRL', ten: TEN_MAY.split('.')[0], ip: kb.ip ?? '127.0.0.2' }), DNSName: TEN_MAY && TEN_MAY + '.', CapMap: Object.fromEntries(quyen.map(q => [q, null])) }, CertDomains: quyen.includes('https') ? [TEN_MAY] : null,
+      Peer: Object.fromEntries((kb.may || []).map((m, i) => [`nodekey:${i}`, may1(m)])) }, null, 2) + '\n');
+  }
+  if (ts[0] === 'ip') { if (kb.tailscale === 'khong-chay') loi(KHONG_CHAY); ra(`${kb.ip || '127.0.0.2'}\n`); }
+  if (ts[0] === 'whois') {
+    const m = (kb.whois || {})[ts.at(-1)];
+    if (kb.tailscale === 'khong-chay') loi(KHONG_CHAY);
+    if (kb.whoisHong || !m) loi('peer not found\n');
+    ra(JSON.stringify({ Node: { ID: 1, StableID: m.id, Name: `${m.ten}.${MANG}.`, User: 1, Addresses: [`${ts.at(-1)}/32`], Hostinfo: { OS: m.os || 'linux', Hostname: m.ten }, ComputedName: m.ten }, UserProfile: { ID: 1, LoginName: m.taiKhoan || 'chu@thu.example', DisplayName: 'Chủ dự án' }, CapMap: null }, null, 2) + '\n');
   }
   if (ts[0] === 'funnel' && ts[1] === 'status') ra(JSON.stringify(docJSON(tepF), null, 2) + '\n');
   if (ts[0] === 'funnel' && ts[1] === '--bg') {
@@ -112,4 +125,16 @@ if (ten === 'kwriteconfig6') {   // ghi một khoá vào file cấu hình KDE tr
 }
 
 if (ten === 'flatpak') process.exit(ts[0] === 'info' ? (kb.chromeFlatpak ? 0 : 1) : 0);   // kb.chromeFlatpak: máy có Chrome bản Flatpak
+
+if (ten === 'firewall-cmd') {   // kb.tuongLua: { vung: tên vùng mặc định, cong: các cổng đang mở, ví dụ ['1025-65535/tcp'] }. Chỉ biết các lệnh đọc.
+  const t = kb.tuongLua || { vung: 'public', cong: [] }, lay = d => (ts.find(x => x.startsWith(d)) || '').slice(d.length);
+  if (ts.includes('--state')) ra('running\n');
+  if (ts.includes('--get-default-zone')) ra(`${t.vung}\n`);
+  if (lay('--get-zone-of-interface=')) t.vungTailscale ? ra(`${t.vungTailscale}\n`) : loi('no zone\n', 2);
+  if (lay('--query-port=')) {
+    const [c, kieu] = lay('--query-port=').split('/'), mo = t.cong.some(x => { const [kh, k] = x.split('/'), [a, b = a] = kh.split('-').map(Number); return k === kieu && +c >= a && +c <= b; });
+    mo ? ra('yes\n') : ra('no\n', 1);
+  }
+  loi(`firewall-cmd giả: không biết lệnh "${ts.join(' ')}"\n`, 2);
+}
 ra();   // các lệnh còn lại chỉ cần có mặt trong nhật ký

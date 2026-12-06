@@ -31,10 +31,14 @@ let viecCho = null;   // việc sẽ làm khi người dùng bấm nút trong l�
 function baoNut(chu, nhan, viec) { clearTimeout(henBao); viecCho = viec; $('bao').innerHTML = `${esc(chu)} <button class="nut nho" id="bao-nut">${esc(nhan)}</button>`; }
 function lapDS() {
   DS = [];
-  for (const d of ML.duAn) for (const v of d.viec) for (const g of v.vong) DS.push({ duAn: d.duong, tenDuAn: d.ten, viec: v.id, tenViec: v.ten, v: g, moiNhat: g.so === v.vong.at(-1).so, khoa: khoaCua(d.duong, v.id, g.so) });
+  for (const d of ML.duAn) for (const v of d.viec) for (const g of v.vong) DS.push({ duAn: d.duong, tenDuAn: d.ten, may: d.may, duongMay: d.duongMay, daGo: d.daGo, viec: v.id, tenViec: v.ten, v: g, moiNhat: g.so === v.vong.at(-1).so, khoa: khoaCua(d.duong, v.id, g.so) });
 }
+// Dự án nằm ở một máy khác của chủ dự án (máy chủ ghi `may`, tên máy đó, và `duongMay`, đường dẫn của dự án ở máy đó): chỗ nào nêu
+// tên dự án thì nêu kèm hai thứ này. Máy đã bị gỡ khỏi DOC.LAB thì ghi rõ. Dự án của chính máy này: chuỗi rỗng.
+const tenMay = x => (x.may ? `máy ${x.may}${x.daGo ? ' (đã gỡ)' : ''}` : '');
+const dongMay = (x, lop) => (x.may ? `<span class="${lop}">${esc(tenMay(x))} · ${esc(x.duongMay)}</span>` : '');
 const tim1 = khoa => DS.find(x => x.khoa === khoa);
-const khop = x => (!tim || boDau(`${x.tenViec} ${x.v.ten} ${x.tenDuAn}`).includes(boDau(tim)));
+const khop = x => (!tim || boDau(`${x.tenViec} ${x.v.ten} ${x.tenDuAn} ${x.may || ''}`).includes(boDau(tim)));
 const conRieng = r => (r.w ? !r.w.closed : Date.now() - r.luc <= 5000);
 
 /* ───────── danh mục ───────── */
@@ -43,18 +47,19 @@ function nutVong(x, phang) {
   const dem = x.v.loai === 'trang' ? `${x.v.daChon}/${x.v.soCau} câu đã chọn · ${x.v.soGhi} ghi chú` : 'chỉ để đọc';
   // Tên vòng đã mở đầu bằng "Vòng 3" thì dòng phụ không nhắc lại số vòng.
   const phu = phang ? `${x.tenDuAn} · ${x.v.ten}` : (new RegExp(`^vòng\\s*${x.v.so}(\\D|$)`, 'i').test(x.v.ten) ? '' : `Vòng ${x.v.so} · `) + dem;
-  return `<button class="vong${dangMo ? ' dang-mo' : ''}" draggable="${!HEP.matches}" data-mo="${esc(x.khoa)}" title="${esc(x.tenViec + ' · ' + x.v.ten)}">` +
+  return `<button class="vong${dangMo ? ' dang-mo' : ''}" draggable="${!HEP.matches}" data-mo="${esc(x.khoa)}" title="${esc(x.tenViec + ' · ' + x.v.ten + (x.may ? ' · ' + tenMay(x) : ''))}">` +
     `<span class="v-ten">${esc(phang ? x.tenViec : x.v.ten)}</span>` +
     `<span class="the ${oRieng ? 'rieng' : x.v.tinhTrang}">${oRieng ? 'Cửa sổ riêng' : TEN_TT[x.v.tinhTrang]}</span>` +
-    `<span class="v-phu">${esc(phu)}</span><span class="v-luc">${luc(x.v.sua)}</span></button>`;
+    `<span class="v-phu">${esc(phu)}</span><span class="v-luc">${luc(x.v.sua)}</span>${phang ? dongMay(x, 'v-may') : ''}</button>`;
 }
-const nhom = (ma, lop, ten, dem, than) => `<details class="nhom ${lop}" data-nhom="${esc(ma)}"${gap.has(ma) && !tim ? '' : ' open'}><summary><span>${esc(ten)}</span><span class="dem">${dem}</span></summary>${than}</details>`;
+// `them`: một dòng nhỏ dưới tên nhóm (đã là HTML), dùng cho dự án nằm ở máy khác.
+const nhom = (ma, lop, ten, dem, than, them = '') => `<details class="nhom ${lop}" data-nhom="${esc(ma)}"${gap.has(ma) && !tim ? '' : ' open'}><summary><span>${esc(ten)}${them}</span><span class="dem">${dem}</span></summary>${than}</details>`;
 function veMucLuc() {
   if (keo) { veLaiSauKeo = true; return; }   // đang kéo một dòng: vẽ lại lúc này sẽ gỡ mất chính dòng đang kéo
   const loc1 = DS.filter(khop);
   $('so-trang').textContent = DS.length ? `${ML.duAn.reduce((n, d) => n + d.viec.length, 0)} việc, ${DS.length} trang` : '';
   $('loc').hidden = xem !== 'moi' || ML.duAn.length < 2;
-  $('loc').innerHTML = '<option value="">Mọi dự án</option>' + ML.duAn.map(d => `<option value="${esc(d.duong)}"${loc === d.duong ? ' selected' : ''}>${esc(d.ten)}</option>`).join('');
+  $('loc').innerHTML = '<option value="">Mọi dự án</option>' + ML.duAn.map(d => `<option value="${esc(d.duong)}"${loc === d.duong ? ' selected' : ''}>${esc(d.ten + (d.may ? ` (${tenMay(d)})` : ''))}</option>`).join('');
   let h = '';
   if (!DS.length) h = '<p class="rong"><b>Chưa có trang nào.</b><br>Khi AI tạo trang đầu tiên cho một dự án, dự án đó hiện ở đây.</p>';
   else {
@@ -71,7 +76,7 @@ function veMucLuc() {
       for (const d of ML.duAn) {
         const viec = d.viec.map(v => ({ v, ds: loc1.filter(x => x.duAn === d.duong && x.viec === v.id).reverse() })).filter(k => k.ds.length).reverse();
         if (!viec.length) continue;
-        h += nhom('da:' + d.duong, 'du-an', d.ten, `${viec.length} việc`, viec.map(k => nhom(`v:${d.duong}|${k.v.id}`, 'viec', k.v.ten, `${k.ds.length} vòng`, `<div class="ds-vong">${k.ds.map(x => nutVong(x, false)).join('')}</div>`)).join(''));
+        h += nhom('da:' + d.duong, 'du-an', d.ten, `${viec.length} việc`, viec.map(k => nhom(`v:${d.duong}|${k.v.id}`, 'viec', k.v.ten, `${k.ds.length} vòng`, `<div class="ds-vong">${k.ds.map(x => nutVong(x, false)).join('')}</div>`)).join(''), dongMay(d, 'n-may'));
       }
     }
     if (!loc1.length) h += '<p class="rong">Không có việc hay trang nào khớp chữ đang tìm.</p>';
@@ -116,8 +121,8 @@ function veO(i) {
   el.hidden = i === 1 && !chia;
   el.classList.toggle('hoat', i === hoat);
   const tenO = el.querySelector('.o-ten');
-  tenO.textContent = x ? `${x.tenViec} · ${x.v.ten}${x.v.loai === 'trang' ? '' : ' (trang lưu, chỉ để đọc)'}` : 'Chưa mở trang nào';
-  tenO.title = x ? tenO.textContent : '';
+  tenO.textContent = x ? `${x.tenViec} · ${x.v.ten}${x.v.loai === 'trang' ? '' : ' (trang lưu, chỉ để đọc)'}${x.may ? ` · ${tenMay(x)}` : ''}` : 'Chưa mở trang nào';
+  tenO.title = x ? tenO.textContent + (x.may ? ` · ${x.duongMay}` : '') : '';
   el.querySelectorAll('[data-rieng], [data-dong]').forEach(b => { b.hidden = !x; });
   el.querySelector('.o-dau').draggable = !!x && !HEP.matches;
   const src = x ? duongTrang(x) : '', cu = than.querySelector('iframe');
@@ -179,8 +184,9 @@ setInterval(() => {
   kenh.postMessage({ hoi: 'trang' });
 }, 1500);
 // Mở theo lời gọi của AI (open_viewer) hoặc theo địa chỉ: không nói vòng thì lấy vòng mới nhất, không nói việc thì lấy việc vừa đổi gần nhất.
-function moTheo({ duAn, viec, vong }) {
-  const x = DS.filter(y => y.duAn === duAn && (!viec || y.viec === viec) && (vong ? y.v.so === +vong : y.moiNhat)).sort((a, b) => b.v.sua - a.v.sua)[0];
+// Có `may`: dự án nằm ở máy đó, và `duAn` là đường dẫn của nó ở đó (AI ở máy phụ mở trang của nó qua link đọc từ xa).
+function moTheo({ duAn, viec, vong, may }) {
+  const x = DS.filter(y => (may ? y.may === may && y.duongMay === duAn : y.duAn === duAn) && (!viec || y.viec === viec) && (vong ? y.v.so === +vong : y.moiNhat)).sort((a, b) => b.v.sua - a.v.sua)[0];
   if (x) mo(x.khoa);
 }
 
@@ -296,7 +302,7 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden && !l
   if (co(cu.o?.[0])) O[0].khoa = cu.o[0];
   if (cu.chia && co(cu.o?.[1]) && cu.o[1] !== O[0].khoa) O[1].khoa = cu.o[1];
   datChia(!!(cu.chia && O[1].khoa));
-  if (q.get('duAn')) moTheo({ duAn: q.get('duAn'), viec: q.get('viec'), vong: q.get('vong') });
+  if (q.get('duAn')) moTheo({ duAn: q.get('duAn'), viec: q.get('viec'), vong: q.get('vong'), may: q.get('may') });
   // Màn hẹp mở ra ở danh mục (trang đang chờ nằm trên cùng), không tự mở trang nào.
   else if (!O[0].khoa && !HEP.matches) { const cho = DS.filter(x => x.v.tinhTrang === 'cho-ban').sort((a, b) => b.v.sua - a.v.sua)[0]; if (cho) mo(cho.khoa, 0); }
   datMan(manTrang || !!(history.state && history.state.man === 'trang' && O[hoat].khoa));   // nạp lại khi đang ở màn trang: ở lại màn trang

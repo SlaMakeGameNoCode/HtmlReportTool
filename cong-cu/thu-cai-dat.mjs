@@ -15,7 +15,7 @@ import { spawnSync } from 'node:child_process';
 import { GOC, THU, chay, cho, soThu } from './chung.mjs';
 
 const { kiem, ket } = soThu('bộ cài');
-const CONG = 8170, TEN = 'may-thu.mang-thu.ts.net', URL_MC = `http://127.0.0.1:${CONG}/`, BAN = '0.3.0';
+const CONG = 8170, TEN = 'may-thu.mang-thu.ts.net', URL_MC = `http://127.0.0.1:${CONG}/`, BAN = '0.4.0';
 const goc = path.join(THU, 'cai-dat'), nha = path.join(goc, 'nha'), gia = path.join(goc, 'gia'), ngoai = path.join(goc, 'du-an-ngoai');
 const BIN = path.join(goc, 'bin'), BIN_NODE = path.join(goc, 'bin-node'), BIN_HE = path.join(goc, 'bin-he'), NODE_GIA = path.join(BIN_NODE, 'node');
 const CAI = path.join(GOC, 'cai-dat.mjs'), LENH = path.join(nha, '.local/bin/doc-lab'), DU_LIEU = path.join(nha, '.doc-lab'), KE = path.join(DU_LIEU, 'cai-dat.json');
@@ -142,7 +142,7 @@ kiem('--xem chỉ gọi lệnh đọc; hồ sơ chưa có file cấu hình thì 
 /* 3) Cài lần đầu */
 xoaNK();
 r = await cai(THAM_SO, envB);
-kiem('cài lần đầu: mã 0, mỗi việc một dòng "xong", không dòng lỗi', r.ma === 0 && dong(r).filter(d => d.startsWith('xong: ')).length === 14 && !coDong(r, /^(lỗi|sẽ làm|thiếu|dừng):/) && coDong(r, /^Đã cài DOC\.LAB 0\.3\.0\./), r.ra + r.loi);
+kiem('cài lần đầu: mã 0, mỗi việc một dòng "xong", không dòng lỗi', r.ma === 0 && dong(r).filter(d => d.startsWith('xong: ')).length === 14 && !coDong(r, /^(lỗi|sẽ làm|thiếu|dừng):/) && coDong(r, /^Đã cài DOC\.LAB 0\.4\.0\./), r.ra + r.loi);
 const boc = doc(LENH);
 kiem('lệnh ~/.local/bin/doc-lab: chạy được (755), ghi rõ là do bộ cài sinh ra, trỏ tới thư mục app', quyen(LENH) === 0o755 && boc.startsWith('#!/usr/bin/env bash\n') && /File do bộ cài sinh ra \(doc-lab-cai-dat\)/.test(boc) && boc.includes(`\nAPP='${GOC}'\n`) && boc.trimEnd().endsWith('exec "$APP/bin/doc-lab" "$@"'), boc);
 kiem('lệnh bọc ghi đường dẫn Node như PATH đang có (lối tắt), không lần ra file thật', boc.includes(`\nNODE_SAN='${NODE_GIA}'`) && !boc.includes(fs.realpathSync(NODE_GIA)) && boc.includes('DOCLAB_NODE="${DOCLAB_NODE:-$NODE_SAN}"'), boc);
@@ -167,7 +167,7 @@ const envKhongNode = { PATH: duongDan({ node: false }) };
 r = await dl(['--help'], envKhongNode);
 kiem('lệnh bọc chạy được: doc-lab --help in cách dùng của lệnh thật, có lệnh cai-dat', r.ma === 0 && /doc-lab cai-dat \.\.\./.test(r.ra) && /doc-lab xa khoa-moi/.test(r.ra) && r.ra.trim().endsWith('~/.t3/tools/cloudflared.'), r.ra + r.loi);
 r = await dl(['goi', 'status', '{}'], envKhongNode); j = jp(r.ra);
-kiem('PATH không có node: lệnh bọc dùng Node đã ghi; công cụ báo bản 0.3.0, và dự án được nằm ở thư mục nhà cùng thư mục thêm', r.ma === 0 && j.version === BAN && JSON.stringify(j.mayUse) === JSON.stringify([nha, ngoai]) && j.viewer?.running === false, r.ra + r.loi);
+kiem('PATH không có node: lệnh bọc dùng Node đã ghi; công cụ báo bản 0.4.0, và dự án được nằm ở thư mục nhà cùng thư mục thêm', r.ma === 0 && j.version === BAN && JSON.stringify(j.mayUse) === JSON.stringify([nha, ngoai]) && j.viewer?.running === false, r.ra + r.loi);
 r = await dl(['goi', 'status', '{}'], { DOCLAB_ROOTS: path.join(goc, 'x') });
 kiem('biến DOCLAB_ROOTS của người gọi thắng thiết lập trong lệnh bọc', jp(r.ra).mayUse?.join() === path.join(goc, 'x'), r.ra + r.loi);
 r = await dl(['goi', 'list_jobs', JSON.stringify({ project: ngoai })]); const r2 = await dl(['goi', 'list_jobs', JSON.stringify({ project: goc })]);
@@ -184,7 +184,7 @@ kiem('chạy lại không tham số: mọi việc "đã có", không dòng xong,
 kiem('chạy lại không đổi file nào trong thư mục nhà', giongAnh(chup(nha), anh));
 kiem('chạy lại chỉ gọi lệnh đọc, và vẫn xét đủ ba hồ sơ đã nhớ', nhatKy().every(chiDoc) && goiGia('claude').length === 3, nhatKy());
 r = await cai(['kiem']);
-kiem('kiem trên máy cài đủ: mã 0, lệnh chạy được từ đầu tới cuối và công cụ báo đúng bản; không ghi gì', r.ma === 0 && coDong(r, /^đã có: lệnh doc-lab chạy được$/) && coDong(r, /^đã có: công cụ trả lời, và báo đúng bản 0\.3\.0$/) && dong(r).at(-1) === 'Bản cài DOC.LAB 0.3.0 đủ và chạy được.' && !coDong(r, /^thiếu:/) && giongAnh(chup(nha), anh), r.ra + r.loi);
+kiem('kiem trên máy cài đủ: mã 0, lệnh chạy được từ đầu tới cuối và công cụ báo đúng bản; không ghi gì', r.ma === 0 && coDong(r, /^đã có: lệnh doc-lab chạy được$/) && coDong(r, /^đã có: công cụ trả lời, và báo đúng bản 0\.4\.0$/) && dong(r).at(-1) === 'Bản cài DOC.LAB 0.4.0 đủ và chạy được.' && !coDong(r, /^thiếu:/) && giongAnh(chup(nha), anh), r.ra + r.loi);
 const ngoai2 = path.join(goc, 'du-an-ngoai-2'); fs.mkdirSync(ngoai2);
 r = await cai(['--thu-muc', ngoai2]);
 kiem('thêm một thư mục ở lần chạy sau: nó được cộng vào, thư mục cũ vẫn còn; chỉ lệnh bọc và bản kê được ghi lại', r.ma === 0 && doc(LENH).includes(`\nTHU_MUC="$HOME"':${ngoai}:${ngoai2}'`) && docJSON(KE).thietLap?.thuMuc.join() === [ngoai, ngoai2].join() && dong(r).filter(d => d.startsWith('xong: ')).length === 2 && coDong(r, /^xong: lệnh doc-lab/) && coDong(r, /^xong: bản kê cài đặt/), r.ra + r.loi);
@@ -262,7 +262,7 @@ xoaNK();
 r = await dl(['cai-dat', 'tailscale']);
 kiem('doc-lab cai-dat tailscale (gọi bộ cài qua lệnh đã cài): cùng kết quả, cùng link, vẫn không đổi gì', r.ma === 0 && dong(r).at(-2) === link && await yNguyen() && nhatKy().every(chiDoc), r.ra + r.loi);
 r = await dl(['cai-dat', 'kiem']); const r3 = await dl(['cai-dat', '--help']);
-kiem('doc-lab cai-dat kiem và doc-lab cai-dat --help chạy bộ cài của app đã cài', r.ma === 0 && dong(r).at(-1) === 'Bản cài DOC.LAB 0.3.0 đủ và chạy được.' && r3.ma === 0 && /node cai-dat\.mjs go/.test(r3.ra), r.ra + r.loi + r3.loi);
+kiem('doc-lab cai-dat kiem và doc-lab cai-dat --help chạy bộ cài của app đã cài', r.ma === 0 && dong(r).at(-1) === 'Bản cài DOC.LAB 0.4.0 đủ và chạy được.' && r3.ma === 0 && /node cai-dat\.mjs go/.test(r3.ra), r.ra + r.loi + r3.loi);
 
 /* 10) Phép kiểm từ Internet không được nói dối: chỉ báo "vào được" khi yêu cầu thật sự đi tới một địa chỉ Internet */
 // Mỗi lượt là một lần chạy lại trên máy đã đặt xong: mã vẫn 0, link vẫn được in, chỉ dòng kết quả kiểm từ ngoài đổi.
@@ -296,7 +296,7 @@ xoaNK(); ngoaiNhan.length = 0; anh = chup(nha, NHAT_KY_APP);
 r = await cai(['--xem']); const rK = await cai(['kiem']), rT = await cai(['tailscale', '--xem']);
 kiem('máy cài tay, --xem: đúng hai việc sẽ làm (dời lệnh đặt tay sang bên cạnh, ghi bản kê); thứ đã đúng chỗ là "đã có"; nhắc thư mục dự án mà thiết lập mới chưa có', r.ma === 0 && dong(r).filter(d => d.startsWith('sẽ làm: ')).length === 2 && coDong(r, /^sẽ làm: lệnh doc-lab .*không do bộ cài sinh ra; nó được dời sang bên cạnh, không bị ghi đè\)$/) && coDong(r, /^sẽ làm: bản kê cài đặt .*\(chưa có\)$/)
   && ['mục DOC.LAB trong menu ứng dụng', 'biểu tượng', 'luật cửa sổ KWin', 'skill doc-lab', 'máy chủ MCP doc-lab'].every(t => dong(r).some(d => d.startsWith(`đã có: ${t}`))) && coDong(r, new RegExp(`^lưu ý: máy chủ đang chạy còn cho dự án nằm ở ${ngoai}, ${ngoai2}, .*--thu-muc '${ngoai}' --thu-muc '${ngoai2}'$`)), r.ra + r.loi);
-kiem('máy cài tay, kiem: mã 1, thiếu đúng hai thứ đó; lệnh đặt tay vẫn được chạy thử và công cụ trả lời', rK.ma === 1 && dong(rK).filter(d => d.startsWith('thiếu: ')).length === 2 && coDong(rK, /^thiếu: lệnh doc-lab /) && coDong(rK, /^thiếu: bản kê cài đặt /) && coDong(rK, /^đã có: lệnh doc-lab chạy được$/) && coDong(rK, /^đã có: công cụ trả lời, và báo đúng bản 0\.3\.0$/) && /^Thiếu 2 thứ\./.test(dong(rK).at(-1)), rK.ra + rK.loi);
+kiem('máy cài tay, kiem: mã 1, thiếu đúng hai thứ đó; lệnh đặt tay vẫn được chạy thử và công cụ trả lời', rK.ma === 1 && dong(rK).filter(d => d.startsWith('thiếu: ')).length === 2 && coDong(rK, /^thiếu: lệnh doc-lab /) && coDong(rK, /^thiếu: bản kê cài đặt /) && coDong(rK, /^đã có: lệnh doc-lab chạy được$/) && coDong(rK, /^đã có: công cụ trả lời, và báo đúng bản 0\.4\.0$/) && /^Thiếu 2 thứ\./.test(dong(rK).at(-1)), rK.ra + rK.loi);
 kiem('máy cài tay, tailscale --xem: mọi bước "đã có", kiểm nửa không khoá từ Internet', rT.ma === 0 && BUOC_XA.every(t => dong(rT).some(d => d.startsWith(`đã có: ${t}`))) && coDong(rT, /^đã có: từ Internet, địa chỉ công khai của may-thu\.mang-thu\.ts\.net trả lời và từ chối khi không có khoá/) && !coDong(rT, /^(xong|lỗi|dừng|sẽ làm):/) && ngoaiNhan.length === 1 && ngoaiNhan[0].cookie === null, rT.ra + rT.loi);
 kiem('máy cài tay: cả ba lệnh không ghi file nào trong thư mục nhà, chỉ gọi lệnh đọc, không in khoá hay link; máy chủ, link và xa.json y nguyên', giongAnh(chup(nha, NHAT_KY_APP), anh) && nhatKy().length > 0 && nhatKy().every(chiDoc) && ![r, rK, rT].some(y => (y.ra + y.loi).includes(khoa) || /[?&]k=|dl_k/.test(y.ra + y.loi)) && await yNguyen(), nhatKy().filter(g => !chiDoc(g)));
 fs.writeFileSync(KE, keGiu); fs.writeFileSync(LENH, bocGiu);
@@ -419,7 +419,7 @@ await mayMoi();
 const mayCu = http.createServer((req, res) => { const tt = req.url === '/api/status'; res.writeHead(tt ? 200 : 404, { 'Content-Type': 'application/json' }); res.end(JSON.stringify(tt ? { app: 'DOC.LAB', version: '0.2.0', pid: 1, windows: 1, pages: 0, roots: [nha, ngoai, path.join(nha, 'Documents'), path.join(goc, 'khong-con')] } : { error: 'không có' })); });
 await new Promise(x => mayCu.listen(CONG, '127.0.0.1', x));
 r = await cai();
-kiem('máy chủ đang chạy là bản khác: nói rõ hai bản và in lệnh khởi động lại; không tự làm', r.ma === 0 && dong(r).includes('lưu ý: máy chủ DOC.LAB đang chạy là bản 0.2.0, còn file của app là bản 0.3.0. Khởi động lại nó để dùng bản mới: doc-lab stop  rồi  doc-lab --no-open') && (await trangThai())?.version === '0.2.0', r.ra + r.loi);
+kiem('máy chủ đang chạy là bản khác: nói rõ hai bản và in lệnh khởi động lại; không tự làm', r.ma === 0 && dong(r).includes('lưu ý: máy chủ DOC.LAB đang chạy là bản 0.2.0, còn file của app là bản 0.4.0. Khởi động lại nó để dùng bản mới: doc-lab stop  rồi  doc-lab --no-open') && (await trangThai())?.version === '0.2.0', r.ra + r.loi);
 kiem('máy chủ đang cho dự án nằm ở một thư mục ngoài nhà mà thiết lập mới không có: nhắc đúng thư mục đó và cờ cần thêm', dong(r).filter(d => d.startsWith('lưu ý: máy chủ đang chạy còn cho dự án nằm ở')).join() === `lưu ý: máy chủ đang chạy còn cho dự án nằm ở ${ngoai}, nhưng thiết lập của bộ cài không có thư mục đó: sau lần khởi động lại, dự án ở đó sẽ không mở được. Muốn giữ thì chạy lại bộ cài với --thu-muc '${ngoai}'`, r.ra);
 fs.writeFileSync(path.join(gia, 'systemd.json'), JSON.stringify({ enabled: true, pid: process.pid }));
 r = await cai(['--thu-muc', ngoai]);

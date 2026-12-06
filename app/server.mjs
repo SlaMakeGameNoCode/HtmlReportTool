@@ -6,12 +6,16 @@
 // request, so a forgotten server does not keep running. 0 turns that off.
 // Remote access (app/xa.mjs) does not change where it listens: a tunnel brings requests to the same port, and those
 // requests follow rules of their own (see the request handler at the end).
+// On a machine made the "máy chính" of several (app/may.mjs), the same process has a second listener, the door for the
+// owner's other machines. It has its own handler: nothing that arrives here is ever answered as a machine, and nothing
+// that arrives there gets the window or /api.
+// Those two modules are the network side of the app. Each is loaded only on a machine where it is set up (its file is in
+// the data folder), or when this machine's owner asks for it; until then X and M below are null.
 import http from 'node:http';
 import fs from 'node:fs';
 import fsp from 'node:fs/promises';
 import path from 'node:path';
 import * as S from './trang.mjs';
-import * as X from './xa.mjs';
 import './tinh.mjs';
 
 const PORT = S.PORT, UI = path.join(S.APP_ROOT, 'ui');
@@ -59,8 +63,14 @@ async function dongBoDuAn() {
 }
 setInterval(() => dongBoDuAn().catch(() => {}), 2500);
 
+// The network side: remote access (X, app/xa.mjs) and the door for the owner's other machines (M, app/may.mjs). Each is
+// loaded once, the first time it is needed; the door is started as it is loaded.
+let X = null, M = null, napXa = null, napMay = null;
+const xaMod = () => (napXa ||= import('./xa.mjs').then(x => (X = x)));
+const may = () => (napMay ||= import('./may.mjs').then(m => { m.khoiDong({ xa: () => X?.trangThai().host ?? null, doi: () => emit('doi', { duAn: null, tep: null }), duAnMoi: () => { dongBoDuAn().catch(() => {}); } }); return (M = m); }));
+
 if (IDLE_MS > 0) setInterval(() => {
-  if (clients.size || X.dangBat()) { lastUse = Date.now(); return; }   // remote access keeps the server up; it has limits of its own
+  if (clients.size || X?.dangBat() || M?.dangBat()) { lastUse = Date.now(); return; }   // remote access and the door keep the server up
   if (Date.now() - lastUse < IDLE_MS) return;
   log(`no window and no request for ${IDLE_MIN} min: exiting (DOCLAB_IDLE_MIN)`);
   S.xaTinh().finally(() => process.exit(0));
@@ -83,6 +93,10 @@ const json = async req => { const b = await readBody(req, 8 << 20); try { return
 // shown by /api/html runs without an origin of its own, so its requests are refused here too.
 // These are the rules for a request made on this machine. One that comes from far away is judged by X.xet instead
 // (the tunnel's host name, the key, its own Origin), and by thieuDau like any other.
+// A request made on this machine names the server by its loopback address and carries none of the headers a tunnel adds.
+// Everything else is from far away, also a request that only looks like it: being taken for remote never gives more rights.
+const TAI_MAY = new Set([`127.0.0.1:${PORT}`, `localhost:${PORT}`]);
+const tuXa = req => !TAI_MAY.has(req.headers.host || '') || ['cf-connecting-ip', 'cf-ray', 'x-forwarded-for'].some(h => h in req.headers);
 const thieuDau = (req, url) => !(req.method === 'GET' && (!url.pathname.startsWith('/api/') || ['/api/file', '/api/html', '/api/events'].includes(url.pathname))) && req.headers['x-doclab'] !== '1';
 function allowed(req, url) {
   const host = req.headers.host || '';
@@ -126,12 +140,15 @@ async function api(req, res, url, xa) {
     case 'GET /api/status': {
       const chung = { app: 'DOC.LAB', version: S.VERSION }, cuaSo = { windows: soApp(), pages: dem('trang') };
       if (xa) return send(res, 200, { ...chung, ...cuaSo });   // from far away: nothing about this machine
-      return send(res, 200, { ...chung, pid: process.pid, url: `http://127.0.0.1:${PORT}/`, ...cuaSo, data: S.DATA, roots: S.ROOTS, autoStop: IDLE_MS > 0 ? `after ${IDLE_MIN} min with no window and no request` : 'off', remote: X.trangThai() });
+      return send(res, 200, { ...chung, pid: process.pid, url: `http://127.0.0.1:${PORT}/`, ...cuaSo, data: S.DATA, roots: S.ROOTS, autoStop: IDLE_MS > 0 ? `after ${IDLE_MIN} min with no window and no request` : 'off', remote: X ? X.trangThai() : { on: false, host: null, since: null }, machines: M ? M.tomTat() : { on: false } });
     }
+    // The door for the owner's other machines is turned on and off, and machines are admitted and removed, from this machine only:
+    // nobody who comes through the remote link can let a machine in.
+    case 'GET /api/may': case 'POST /api/may': { if (xa) return tro(res); const m = await may(); return send(res, 200, req.method === 'GET' ? m.xem() : await m.dat(await json(req))); }
     // Remote access is turned on, looked at and turned off from this machine only (X.xet refuses these routes from far away).
-    case 'POST /api/xa': return xa ? tro(res) : send(res, 200, await X.bat(await json(req)));
-    case 'GET /api/xa': return xa ? tro(res) : send(res, 200, X.xem());
-    case 'DELETE /api/xa': { if (xa) return tro(res); const wasOn = X.tat('asked to (DELETE /api/xa)', true); return send(res, 200, { ...X.xem(), wasOn }); }
+    case 'POST /api/xa': return xa ? tro(res) : send(res, 200, await (await xaMod()).bat(await json(req)));
+    case 'GET /api/xa': return xa ? tro(res) : send(res, 200, (await xaMod()).xem());
+    case 'DELETE /api/xa': { if (xa) return tro(res); const x = await xaMod(), wasOn = x.tat('asked to (DELETE /api/xa)', true); return send(res, 200, { ...x.xem(), wasOn }); }
     case 'GET /api/muc-luc': return send(res, 200, await S.mucLuc());
     case 'POST /api/mo': { const b = await json(req), p = duAnCoTrang(b.duAn); await S.rememberProject(p); await dongBoDuAn(); emit('mo', { duAn: p, viec: b.viec ?? null, vong: b.vong ?? null }); return send(res, 200, { ok: true, windows: soApp() }); }
     case 'GET /api/vong': return send(res, 200, await S.readVong(duAnCoTrang(q.duAn), q.viec, q.vong));
@@ -144,11 +161,11 @@ async function api(req, res, url, xa) {
     case 'GET /api/events': {
       res.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-store', Connection: 'keep-alive', 'X-Accel-Buffering': 'no' });
       clients.set(res, xa ? 'xa' : q.vai === 'trang' ? 'trang' : 'app'); dongBoDuAn().catch(() => {});
-      if (xa) X.luong.add(res);
+      if (xa) X?.luong.add(res);
       res.write(`event: hello\ndata: ${JSON.stringify({ version: S.VERSION })}\n\n`);
       // The beat is an event, not a comment: a window can tell a stream that is open but delivers nothing (some tunnels hold it back).
       const beat = setInterval(() => res.write('event: nhip\ndata: 1\n\n'), 20000);
-      req.on('close', () => { clearInterval(beat); clients.delete(res); X.luong.delete(res); lastUse = Date.now(); });
+      req.on('close', () => { clearInterval(beat); clients.delete(res); X?.luong.delete(res); lastUse = Date.now(); });
       return;
     }
     default: return send(res, 404, { error: `no route ${route}` });
@@ -157,11 +174,11 @@ async function api(req, res, url, xa) {
 
 const CSP_UI = "default-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; connect-src 'self'; frame-src 'self'; frame-ancestors 'self'; base-uri 'none'; form-action 'none'";
 const server = http.createServer(async (req, res) => {
-  const xa = X.tuXa(req);   // from far away (through the tunnel, or made to look like it): its own rules, and no reason given when refused
+  const xa = tuXa(req);   // from far away (through the tunnel, or made to look like it): its own rules, and no reason given when refused
   if (xa) res.setHeader('Referrer-Policy', 'no-referrer');
   let url; try { url = new URL(req.url, `http://127.0.0.1:${PORT}`); } catch { return xa ? tro(res) : send(res, 400, 'bad url'); }
   if (xa) {
-    const r = X.xet(req, url);
+    const r = X ? X.xet(req, url) : { tuChoi: true };   // remote access was never set up on this machine: nothing from far away is answered
     if (r.tuChoi || thieuDau(req, url)) return tro(res, r.cham);
     if (r.den) return vaoBangLink(req, res, r);
   } else {
@@ -183,10 +200,13 @@ const server = http.createServer(async (req, res) => {
   }
 });
 // Asked to stop (doc-lab stop, Ctrl+C): close the tunnel first, finish the .html copies that were waiting, then go.
-for (const sig of ['SIGTERM', 'SIGINT', 'SIGHUP']) process.on(sig, () => { log(`${sig}: exiting`); X.tat('the server is stopping'); S.xaTinh().finally(() => process.exit(0)); setTimeout(() => process.exit(0), 3000).unref(); });
-process.on('exit', () => { X.tat('the server is stopping'); });   // whatever the way out, the tunnel this server started does not outlive it
+for (const sig of ['SIGTERM', 'SIGINT', 'SIGHUP']) process.on(sig, () => { log(`${sig}: exiting`); X?.tat('the server is stopping'); S.xaTinh().finally(() => process.exit(0)); setTimeout(() => process.exit(0), 3000).unref(); });
+process.on('exit', () => { X?.tat('the server is stopping'); });   // whatever the way out, the tunnel this server started does not outlive it
 server.on('error', e => { console.error(e.code === 'EADDRINUSE' ? `Port ${PORT} is in use. Is DOC.LAB already running? Open http://127.0.0.1:${PORT}/ to see.` : e); process.exit(1); });
+// A machine with a kept address has remote access loaded before the port opens, so that the first request already finds it on.
+if (fs.existsSync(path.join(S.DATA, 'xa.json'))) await xaMod().catch(e => log('remote access was not loaded:', e.message || e));
 server.listen(PORT, '127.0.0.1', () => {
   log(`DOC.LAB ${S.VERSION} at http://127.0.0.1:${PORT}/  data: ${S.DATA}  auto-stop: ${IDLE_MS > 0 ? IDLE_MIN + ' min' : 'off'}`);
-  try { X.khoiDong(); } catch (e) { log('the kept address was not turned on:', e.message || e); }   // only once the port is this server's
+  try { X?.khoiDong(); } catch (e) { log('the kept address was not turned on:', e.message || e); }   // only once the port is this server's
+  if (fs.existsSync(path.join(S.DATA, 'nhieu-may.json'))) may().catch(e => log('the door for other machines was not started:', e.message || e));
 });

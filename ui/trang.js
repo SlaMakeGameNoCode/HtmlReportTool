@@ -227,8 +227,9 @@ function veTrangThai() {
   else if (canLuu || dangLuu) l = 'Đang lưu…';
   else if (S.gui) l = `Đã gửi cho AI lúc ${gio(S.gui)}.`;
   else if (suaSauGui) l = 'Bạn vừa sửa sau khi gửi: bấm Gửi cho AI lần nữa.';
-  else if (luuLuc) l = `Đã lưu vào thư mục dự án lúc ${gio(luuLuc)}.`;
-  else l = 'Mọi thay đổi tự lưu vào thư mục dự án.';
+  // Dự án nằm ở máy khác: câu trả lời được lưu ở DOC.LAB này, và tới thư mục dự án ở máy đó khi AI ở đó đọc.
+  else if (luuLuc) l = R.may ? `Đã lưu lúc ${gio(luuLuc)}; AI ở máy ${R.may.ten} đọc là thấy.` : `Đã lưu vào thư mục dự án lúc ${gio(luuLuc)}.`;
+  else l = R.may ? `Mọi thay đổi tự lưu; AI ở máy ${R.may.ten} đọc là thấy.` : 'Mọi thay đổi tự lưu vào thư mục dự án.';
   tt.innerHTML = dau + esc(l); tt.classList.toggle('loi', !!loiLuu);
   if (!TINH) { $('sau-gui').hidden = !S.gui || khoa; $('gui').textContent = S.gui ? 'Đã gửi cho AI' : 'Gửi cho AI'; }
 }
@@ -426,7 +427,10 @@ function giuConTro(e) {
 }
 
 /* ───────── gửi cho AI ───────── */
-const loiNhan = () => `Tôi trả lời xong trên DOC.LAB: việc “${R.viec.ten}”, vòng ${R.vong.so}. File câu trả lời: ${R.duAn}/${R.tepTraLoi}`;
+// Lời nhắn để dán vào chat. Dự án nằm ở máy khác thì lời nhắn dành cho AI ở máy đó: nó nêu tên máy, và file câu trả lời theo đường
+// dẫn ở máy đó (máy chủ ghép sẵn, đúng dấu ngăn thư mục của máy đó). File đó có nội dung mới sau khi AI ở đó gọi get_answers.
+const loiNhan = () => (R.may ? `Tôi trả lời xong trên DOC.LAB, phần của máy “${R.may.ten}”: việc “${R.viec.ten}”, vòng ${R.vong.so}. Đọc bằng get_answers; câu trả lời được lưu về file ${R.may.tepTraLoi}`
+  : `Tôi trả lời xong trên DOC.LAB: việc “${R.viec.ten}”, vòng ${R.vong.so}. File câu trả lời: ${R.duAn}/${R.tepTraLoi}`);
 function gui() {
   chotNhap();
   const dangViet = chotRieng();
@@ -634,7 +638,11 @@ async function khoiDong() {
   $('ten-trang').textContent = `${R.viec.ten} · ${R.vong.ten}`; document.title = `${R.vong.ten} · DOC.LAB`;
   if (TINH) { $('chu-doc').textContent = `Đây là bản lưu của vòng ${R.vong.so}, ghi lúc ${R.luc}. Muốn trả lời thì mở việc này trong DOC.LAB.`; $('canh-doc').hidden = false; }
   else if (khoa) { $('chu-doc').textContent = `Vòng này đã đóng vì việc đã có vòng mới hơn (vòng ${R.moiNhat}). Trang chỉ để đọc.`; $('canh-doc').hidden = false; }
-  else $('tep-tra-loi').textContent = `${R.duAn}/${R.tepTraLoi}`;
+  else $('tep-tra-loi').textContent = R.may ? R.may.tepTraLoi : `${R.duAn}/${R.tepTraLoi}`;
+  if (R.may) {   // dự án nằm ở một máy khác của chủ dự án: nêu tên máy đó và đường dẫn của dự án ở đó
+    $('noi-may').textContent = `Trang của AI ở máy ${R.may.ten}${R.may.daGo ? ' (máy đã gỡ khỏi DOC.LAB: không còn ai đọc câu trả lời)' : ''} · dự án ${R.may.duong}`; $('noi-may').hidden = false;
+    $('noi-gui').textContent = `Đã gửi. AI ở máy ${R.may.ten} đọc bằng công cụ; câu trả lời được lưu về thư mục dự án ở máy đó:`;
+  }
   ve(); ganSuKien(); baoCuaSoMe();
   if (!TINH) noiKenh();
 }

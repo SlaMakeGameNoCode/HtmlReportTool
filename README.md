@@ -29,6 +29,7 @@ Bộ cài in mỗi việc một dòng: `xong`, `đã có`, `bỏ qua` kèm lý d
 Dự án của bạn nằm ngoài thư mục nhà (ổ khác, `/mnt/...`) thì khai thêm: `node cai-dat.mjs --thu-muc <thư mục>`. Thêm `--xem` vào lệnh nào của bộ cài cũng được: nó chỉ in ra việc sẽ làm, không đổi gì. Mọi tham số: `node cai-dat.mjs --help`. Công cụ và skill có mặt ở các phiên AI mở sau khi cài. Máy đã cài thì gọi bộ cài bằng `doc-lab cai-dat`.
 
 - **Đọc từ xa** (không bắt buộc): `doc-lab cai-dat tailscale` đặt một link cố định để đọc và trả lời trang từ điện thoại hoặc máy khác. Việc này dùng Tailscale (miễn phí, cần một tài khoản) và tạo một link công khai trên Internet: ai cầm link kèm khoá thì mở được. Lệnh dừng lại ở mỗi việc chỉ bạn làm được (đăng nhập Tailscale, bấm bật hai tính năng trên trang tài khoản, chạy một lệnh `sudo`) và nói rõ việc đó; làm xong thì chạy lại nó, tới khi nó in ra link. Xem "Địa chỉ cố định".
+- **Nhiều máy, một DOC.LAB** (không bắt buộc): bạn làm việc trên vài máy và muốn đọc trang của mọi máy ở một chỗ, qua một link. Xem mục "Nhiều máy, một DOC.LAB".
 - **Cập nhật:** `git pull` trong thư mục app, rồi `doc-lab cai-dat`. Nó nhắc khi máy chủ đang chạy cần khởi động lại.
 - **Gỡ:** `doc-lab cai-dat go`. Trang và câu trả lời trong các dự án không bị đụng tới; thư mục dữ liệu của app được giữ, trừ khi thêm `--ca-du-lieu`.
 
@@ -48,9 +49,11 @@ doc-lab xa                   mở từ xa: in ra link có khoá để mở app t
 doc-lab xa tat               tắt mở từ xa
 doc-lab xa co-dinh <tên>     đặt một địa chỉ cố định cho mở từ xa: link dùng mãi (xem "Địa chỉ cố định")
 doc-lab xa khoa-moi          đổi khoá của địa chỉ cố định
+doc-lab may                  nhiều máy, ở máy chính: xem, nhận (may cho <tên>), gỡ (may bo <tên>) các máy khác; xem "Nhiều máy, một DOC.LAB"
+doc-lab gui                  nhiều máy, ở máy phụ: gửi lên máy chính các trang chưa lên
 doc-lab mcp                  máy chủ MCP qua stdio (dòng lệnh đăng ký với công cụ AI)
 doc-lab goi <công cụ> ...    gọi một công cụ từ dòng lệnh; doc-lab goi liệt kê công cụ
-doc-lab cai-dat ...          bộ cài: cập nhật, kiểm (kiem), đặt đọc từ xa (tailscale), gỡ (go); xem "Cài đặt"
+doc-lab cai-dat ...          bộ cài: cập nhật, kiểm (kiem), đặt đọc từ xa (tailscale), nhiều máy (nhieu-may, noi <tên>), gỡ (go); xem "Cài đặt"
 ```
 
 Không ngồi ở máy đang chạy app thì mở app từ xa bằng `doc-lab xa`: xem mục "Dùng từ xa".
@@ -127,6 +130,50 @@ Máy không có lệnh `doc-lab` thì gọi thẳng máy chủ, từ chính máy
 
 Không dùng được đường hầm (máy không có `cloudflared`, mạng chặn) thì AI dựng một bản chỉ để đọc của trang bằng `node cong-cu/trang-cho-chat.mjs <vong-<n>.json> <file .html>` rồi hiện nó trong khung chat (T3 Code: công cụ `html_render`); chủ dự án trả lời trong chat bằng số câu và tên phương án.
 
+## Nhiều máy, một DOC.LAB
+
+Bạn làm việc trên vài máy, mỗi máy có AI và dự án của riêng nó, và muốn đọc trang của mọi máy ở một chỗ, qua một link. Khi đó chọn một máy làm **máy chính**: máy đó chạy DOC.LAB như thường, có cửa sổ app và link đọc từ xa nếu bạn đã đặt. Các máy còn lại là **máy phụ**: ở đó chỉ có công cụ cho AI, không có máy chủ, không có cửa sổ app, không có đường hầm. AI ở máy phụ viết trang như ở bất kỳ máy nào; trang đi qua mạng Tailscale lên máy chính và hiện trong cùng danh mục, có ghi tên máy. Bạn trả lời ở máy chính, hoặc qua link đọc từ xa đang dùng; AI ở máy phụ đọc câu trả lời bằng công cụ. AI máy nào vẫn chạy ở máy đó, dự án máy nào vẫn nằm ở máy đó.
+
+Mỗi máy cần gì:
+
+- Mọi máy: Tailscale đã cài và đăng nhập cùng một mạng. Tài khoản miễn phí là đủ.
+- Máy chính: đã cài DOC.LAB theo mục "Cài đặt", và nên bật gần như suốt. Các máy phụ gọi tới cổng 8162 của nó qua mạng Tailscale; tường lửa của máy đang chặn cổng đó thì bộ cài in ra đúng một lệnh cần chạy.
+- Máy phụ: Linux, Node 20 trở lên và `git`. Máy phụ chạy Windows: xem "Chưa có".
+
+Làm bằng lời, mỗi lần một câu:
+
+1. Ở máy chính, nói với AI: "cho các máy khác của tôi gửi trang lên DOC.LAB này". AI chạy `doc-lab cai-dat nhieu-may`. Lệnh kiểm Tailscale, cho systemd giữ máy chủ của app chạy, mở "cửa cho máy khác" ở địa chỉ Tailscale của máy, rồi in ra tên của máy trong mạng và địa chỉ của cửa.
+2. Ở mỗi máy phụ, nói với AI: "cài DOC.LAB làm máy phụ của máy `<máy-chính>`, từ https://github.com/SlaMakeGameNoCode/HtmlReportTool". AI tải mã về rồi chạy `node cai-dat.mjs noi <máy-chính>`. Máy đó gửi lời xin vào, và lệnh dừng lại chờ bạn.
+3. Về máy chính, nói với AI: "cho máy `<tên máy phụ>` vào DOC.LAB". AI cho bạn xem các máy đang chờ (`doc-lab may`), rồi nhận đúng máy bạn nêu (`doc-lab may cho <tên>`). Chỉ nhận máy bạn biết là của mình.
+4. Ở máy phụ, AI chạy lại lệnh của bước 2: lần này nó xong. Từ đó AI ở máy phụ viết trang như thường.
+
+Trong cửa sổ app, chỗ nào nêu tên dự án (danh mục, danh sách "Mới nhất", đầu trang) thì dự án của máy khác có thêm tên máy đó và đường dẫn của dự án ở máy đó. Ô tìm tìm được theo tên máy. Bấm "Gửi cho AI" trên một trang như vậy thì lời nhắn để chép nêu tên máy, và nêu file câu trả lời theo đường dẫn ở máy đó: dán nó vào chat với AI ở máy đó.
+
+File nằm ở đâu:
+
+- File trang nằm trong `docs/trang` của dự án, trên máy phụ, như mọi khi. Máy chính giữ một bản sao để hiện, trong thư mục dữ liệu của nó (`may/<phần của máy đó>/<dự án>/docs/trang/`).
+- Câu trả lời của bạn được lưu ở máy chính. Mỗi lần AI ở máy phụ gọi `get_answers` hoặc `status`, công cụ lấy câu trả lời và ảnh bạn dán về thư mục dự án ở máy phụ.
+- File trang chỉ đi từ máy phụ lên máy chính, file câu trả lời chỉ đi chiều ngược lại: không file nào bị ghi từ hai phía.
+
+Máy chính đang tắt, hoặc máy phụ không vào được mạng Tailscale: AI ở máy phụ vẫn viết trang, file vẫn nằm trong thư mục dự án, và công cụ nói rõ là trang chưa tới DOC.LAB. Trang tự lên ở lần gọi công cụ đầu tiên sau khi máy chính chạy lại, hoặc ngay khi chạy `doc-lab gui` trên máy phụ. Không gì bị mất. Trong lúc đó `get_answers` trả bản câu trả lời đã lấy về lần trước và nói rõ điều đó. Công cụ không bao giờ treo: mỗi lần gọi chỉ chờ máy chính vài giây, và khi Tailscale ở máy phụ đang tắt thì nó không gọi đi đâu cả, trả lời ngay.
+
+```
+doc-lab may                  máy chính: cửa đang mở hay tắt, các máy đã nhận, các máy đang chờ, các máy đã gỡ
+doc-lab may cho <tên>        máy chính: nhận một máy đang chờ
+doc-lab may bo <tên>         máy chính: gỡ một máy; thêm --xoa thì xoá cả các trang của nó ở máy chính
+doc-lab may tat              máy chính: tắt cửa cho máy khác; mở lại bằng doc-lab cai-dat nhieu-may
+doc-lab gui                  máy phụ: gửi các trang chưa lên, lấy câu trả lời mới về
+doc-lab status               máy phụ: máy chính có trả lời không, và đã nhận máy này chưa
+```
+
+- **Gỡ một máy.** Ở máy chính, nói với AI: "bỏ máy `<tên>` khỏi DOC.LAB" (`doc-lab may bo <tên>`). Khoá của máy đó hết dùng ngay. Các trang nó đã gửi vẫn đọc được, có ghi "đã gỡ"; thêm `--xoa` thì chúng bị xoá khỏi máy chính, còn file trong thư mục dự án trên máy đó không bị đụng tới. Máy đã gỡ muốn vào lại: `doc-lab cai-dat noi <máy-chính> --xin-lai` trên máy đó, rồi bạn nhận lại nó ở máy chính.
+- **Gỡ DOC.LAB khỏi một máy phụ:** `doc-lab cai-dat go` trên máy đó. Máy chính vẫn nhớ máy đó và giữ các trang của nó cho tới khi bạn gỡ nó ở máy chính.
+- **Đổi kiểu của một máy** (máy phụ thành máy có DOC.LAB riêng, hoặc ngược lại): gỡ bằng `doc-lab cai-dat go`, rồi cài lại theo kiểu kia. Hai kiểu không ở chung một máy, và bộ cài từ chối khi bạn thử.
+- **Đọc trang khi đang ngồi ở máy phụ:** mở link đọc từ xa của máy chính trong trình duyệt của máy đó (mục "Địa chỉ cố định"). Khi link đó đang bật, AI ở máy phụ gọi `open_viewer` thì trình duyệt mở đúng trang qua link đó.
+- **Lời xin vào** được máy chính giữ 7 ngày, mỗi lúc nhiều nhất 8 lời xin. Bỏ một lời xin: `doc-lab may bo <tên>`.
+- **Tailscale cấp địa chỉ mới cho một máy** (hiếm): máy chính thì chạy lại `doc-lab cai-dat nhieu-may` ở đó; rồi ở mỗi máy phụ chạy lại `doc-lab cai-dat noi <máy-chính>`. Máy phụ đổi địa chỉ thì chỉ cần chạy lại lệnh `noi` ở máy đó.
+- **Thôi nhận trang của máy khác:** `doc-lab may tat` trên máy chính. Cửa đóng, các máy đã nhận vẫn được nhớ, trang chúng viết nằm chờ ở máy chúng; `doc-lab cai-dat nhieu-may` mở cửa lại.
+
 ## Trang nằm ở đâu
 
 ```
@@ -140,6 +187,8 @@ Không dùng được đường hầm (máy không có `cloudflared`, mạng ch�
 
 Một trang HTML có sẵn (báo cáo, trang cũ) cũng đưa vào được bằng công cụ `add_html`: nó được chép thành `vong-<n>.html`, hiện nguyên như cũ và không nhận câu trả lời.
 
+Trên một máy chính (mục "Nhiều máy, một DOC.LAB"), bản sao trang của các máy phụ nằm trong thư mục dữ liệu, dưới `may/`, xếp đúng như trên: `may/<phần của máy đó>/<dự án>/docs/trang/<việc>/`. Chỉ cửa cho máy khác ghi vào đó; file câu trả lời ở đó do cửa sổ app ghi như với mọi dự án.
+
 App nhớ các dự án đã có trang trong `state.json` của thư mục dữ liệu (`DOCLAB_DATA`; mặc định `~/DataRam/doc-lab`, máy không có `~/DataRam` thì `~/.doc-lab`). Dự án phải nằm trong các thư mục được phép (`DOCLAB_ROOTS`, cách nhau như `PATH`; mặc định là thư mục nhà). Bộ cài ghi danh sách của máy vào lệnh `doc-lab`; thêm một thư mục bằng `doc-lab cai-dat --thu-muc <thư mục>`.
 
 ## Bên trong
@@ -150,6 +199,7 @@ App nhớ các dự án đã có trang trong `state.json` của thư mục dữ 
 - `app/tools.mjs`: chín công cụ cho AI (`status`, `get_guide`, `list_jobs`, `create_round`, `add_option`, `add_html`, `get_answers`, `get_round`, `open_viewer`). `app/mcp.mjs` đưa chúng ra qua MCP, `app/cli.mjs` đưa ra qua dòng lệnh.
 - `app/server.mjs`: máy chủ của cửa sổ app, cổng 8161 (`DOCLAB_PORT`).
 - `app/xa.mjs`: mở từ xa. Giữ khoá, xét từng yêu cầu từ xa, chạy và tắt `cloudflared`, tự tắt khi hết giờ, nhớ địa chỉ cố định trong `xa.json`.
+- `app/may.mjs`: cửa cho máy khác, trên máy chính. Nghe ở địa chỉ Tailscale của máy, cổng 8162 (`DOCLAB_MAY_PORT`); xét từng yêu cầu của máy phụ, giữ bản sao trang của chúng, nhớ các máy đã nhận trong `nhieu-may.json`. `app/phu.mjs`: phần của máy phụ, gửi trang lên máy chính và lấy câu trả lời về. `app/nhieu-may.mjs`: các lệnh `doc-lab may` và `doc-lab gui`. Ba file này cùng `app/xa.mjs` là phần dùng mạng của app: máy chủ và công cụ chỉ nạp chúng trên máy đã bật phần đó.
 - `ui/`: cửa sổ app (`index.html`, `app.js`, `style.css`) và trang làm việc (`trang.html`, `trang.js`, `trang.css`, `khoi.mjs`). Cách bày cho điện thoại nằm ở cuối `style.css` và cuối `trang.css`.
 - `rules/doc-rules.md`: luật viết trang, AI đọc bằng `get_guide`.
 - `bin/doc-lab`: lệnh `doc-lab` (file lệnh của Linux). `cai-dat.mjs`: bộ cài; nó sinh ra lệnh `~/.local/bin/doc-lab`, một file nhỏ mang thiết lập của máy rồi gọi `bin/doc-lab`.
@@ -170,13 +220,27 @@ AI thêm phương án bằng công cụ `add_option` (việc, tab của câu h�
 - Yêu cầu do một trang web khác gây ra bị từ chối cả khi trình duyệt đã có khoá. Riêng lần bấm link có khoá từ một trang khác, ví dụ từ khung chat, thì được nhận.
 - Máy chủ chỉ chạy lệnh `cloudflared` nằm ở `PATH` của nó, ở `~/.t3/tools/cloudflared`, hoặc đúng file mà biến `DOCLAB_CLOUDFLARED` của chính nó trỏ tới. Nó không chạy một đường dẫn bất kỳ do yêu cầu gửi tới.
 
+Nhiều máy (cửa cho máy khác, trên máy chính):
+
+- Cửa là một cổng nghe thứ hai của máy chủ, chỉ ở địa chỉ Tailscale của máy, và tắt cho tới khi bạn bật bằng `doc-lab cai-dat nhieu-may`. Nó chỉ trả lời các yêu cầu của máy phụ: không đưa cửa sổ app, không đưa `/api`. Cổng tại máy (`127.0.0.1`) thì không bao giờ trả lời như một máy phụ. Cửa không mở gì ra Internet.
+- Một yêu cầu tới cửa chỉ được trả lời khi đủ ba điều: địa chỉ gọi tới là một máy trong mạng Tailscale của bạn (máy chủ hỏi lệnh `tailscale whois`; hỏi không được thì từ chối), bạn đã nhận máy đó, và yêu cầu mang khoá riêng của máy đó. Thiếu một điều thì câu trả lời là mã 403 với thân trống, không nói lý do. Cửa nhận ra người gọi bằng địa chỉ thật của kết nối, không bằng tiêu đề nào trong yêu cầu. Riêng máy đã gửi lời xin thì được biết nó đang chờ, đã được nhận hay đã bị gỡ.
+- Khoá của mỗi máy phụ là 32 byte ngẫu nhiên, sinh ở chính máy đó, nằm trong `may-chinh.json` của thư mục dữ liệu ở đó (chỉ người dùng của máy đọc được). Máy chính chỉ giữ mã băm SHA-256 của khoá. Không ai phải gõ, dán hay đọc khoá: nó không được in ra, không vào nhật ký, không vào bản kê cài đặt.
+- Nhận và gỡ máy, bật và tắt cửa chỉ làm được từ chính máy chính. Qua link đọc từ xa không làm được việc nào trong đó, và không xem được danh sách máy.
+- Một máy đã nhận chỉ làm được ba việc: gửi trang của các dự án của nó, đọc lại câu trả lời và tình trạng các việc của nó, và hỏi tên miền của link đọc từ xa khi link đang bật (không bao giờ là khoá của link). Nó không đọc được trang hay câu trả lời của máy khác, kể cả của máy chính.
+- Máy chính không tin thứ gì một máy đã nhận gửi tới. Tên file phải thuộc bốn loại của một việc (file việc, trang của một vòng, file `.html` của một vòng lưu sẵn, ảnh của trang); file câu trả lời và mọi thứ khác đều bị từ chối. Trang đi qua đúng phép kiểm của một trang viết tại máy. Cỡ file, số dự án, số việc và số ảnh đều có trần. Mọi thứ nằm trong phần riêng của máy đó trong thư mục dữ liệu; đường dẫn dự án máy đó nêu chỉ là một cái nhãn.
+- Phía máy phụ cũng vậy: nó chỉ lấy về file câu trả lời và ảnh bạn dán, và chỉ ghi vào thư mục của đúng việc đó.
+- Máy phụ chỉ gọi máy chính từ địa chỉ Tailscale của chính nó. Tailscale ở máy phụ đang tắt thì công cụ không gửi gì đi (khoá, trang) và không nhận câu trả lời từ ai: một máy lạ đứng ở cùng địa chỉ trên mạng khác, như Wi-Fi công cộng, không đóng giả máy chính được.
+- AI ở máy chính đọc được bản sao trang của máy khác nhưng không ghi được vào đó.
+- Đường truyền giữa các máy do Tailscale mã hoá; bên trong đường đó, cửa nói HTTP thường. Người quản trị mạng Tailscale của bạn quyết máy nào gọi được tới máy nào; DOC.LAB chỉ thêm hai lớp nhận máy và khoá ở trên đó.
+
 ## Chưa có
 
 - Nghiệm thu (chấm từng kết quả), video trong trang, bản tóm tắt trong chat.
 - Sửa một trang đã tạo: AI chỉ thêm được phương án vào câu hỏi của trang đang chờ. Đổi chữ, bỏ một phương án, thêm vào trang đã gửi hoặc vào vòng cũ thì viết vòng mới.
 - Phương án của bạn: chưa kèm được ảnh. Chữ đang gõ trong khung mà chưa bấm "Lưu phương án" thì mất khi trang nạp lại (chữ trong ô câu hỏi và góp ý thì không mất); bấm "Gửi cho AI" khi khung còn mở và đã có tên thì nó được lưu luôn. Dấu "mới" trên nút tab được nhớ theo từng trình duyệt: mở trang trên máy khác thì nó báo lại một lần.
 - Tìm trong nội dung trang; xoá việc hoặc trang từ trong app.
-- Mở từ xa: dán ảnh từ điện thoại, một trang chung cho nhiều máy. Địa chỉ cố định cần một đường hầm do thứ khác giữ; bộ cài chỉ biết đặt đường hầm của Tailscale Funnel.
-- Windows và macOS: bộ cài từ chối chạy, và lệnh `doc-lab` là một file lệnh của Linux. Các công cụ cho AI và máy chủ của app là Node thuần nhưng chưa được thử ở hai hệ đó.
+- Mở từ xa: dán ảnh từ điện thoại. Địa chỉ cố định cần một đường hầm do thứ khác giữ; bộ cài chỉ biết đặt đường hầm của Tailscale Funnel.
+- Nhiều máy: máy phụ chạy Windows hoặc macOS. Xoá khỏi máy chính một việc hay một dự án của máy phụ (mới xoá được mọi trang của một máy, bằng `doc-lab may bo <tên> --xoa`); xoá một việc ở máy phụ không xoá bản sao của nó ở máy chính. Dự án ở máy phụ bị dời sang thư mục khác thì máy chính coi là một dự án mới. Gộp danh mục của hai máy cùng có DOC.LAB riêng. Địa chỉ Tailscale của máy chính đổi thì phải chạy lại `doc-lab cai-dat nhieu-may` ở máy chính và `doc-lab cai-dat noi <máy-chính>` ở từng máy phụ. Phần này mới được thử trên các máy giả trong một máy, và một lần với Tailscale thật trên chính một máy; chưa thử giữa hai máy thật.
+- Windows và macOS: bộ cài từ chối chạy, và lệnh `doc-lab` là một file lệnh của Linux. Các công cụ cho AI, phần gửi trang của máy phụ và máy chủ của app là Node thuần nhưng chưa được thử ở hai hệ đó.
 - Codex và các công cụ AI khác: bộ cài chưa đăng ký máy chủ MCP và chưa chép skill cho chúng; nó chỉ làm việc đó cho Claude Code. Tự đăng ký một máy chủ MCP có dòng lệnh `~/.local/bin/doc-lab mcp`, hoặc để AI gọi công cụ bằng `doc-lab goi`.
 - Trên điện thoại thật chưa thử: cách bày cho màn hẹp mới chạy trong Chrome giả lập điện thoại.

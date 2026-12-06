@@ -4,6 +4,10 @@
 //   node cai-dat.mjs kiem        chỉ kiểm. Mã thoát 0 khi mọi thứ cần có đều có; thiếu gì thì mỗi thứ một dòng "thiếu: …".
 //   node cai-dat.mjs tailscale   đặt đường đọc từ xa qua Tailscale Funnel: một link cố định, mở được từ điện thoại hoặc máy khác.
 //                                Dừng ở đâu thì nói rõ phải làm gì; làm xong thì chạy lại đúng lệnh này, tới khi mã thoát là 0.
+//   node cai-dat.mjs nhieu-may   biến máy đã cài này thành máy chính: DOC.LAB ở đây nhận trang của các máy khác trong mạng Tailscale.
+//   node cai-dat.mjs noi <tên máy chính>
+//                                cài máy này làm máy phụ: chỉ có công cụ cho AI (không máy chủ, không cửa sổ app), rồi xin vào DOC.LAB
+//                                của máy chính. Chạy lại tới khi mã thoát là 0. Thêm --xin-lai: sau khi bị gỡ, xin lại bằng khoá mới.
 //   node cai-dat.mjs go          gỡ những gì bộ cài đã cài. Thư mục dữ liệu được giữ, trừ khi thêm --ca-du-lieu.
 //   --xem                        dùng với lệnh nào cũng được: chỉ in ra việc sẽ làm, không đổi gì trên máy.
 //   --thu-muc <thư mục>          thêm một thư mục dự án được nằm (lặp lại được). Thư mục nhà luôn được phép, không cần nêu.
@@ -15,11 +19,18 @@
 //
 // Mỗi việc in một dòng, bắt đầu bằng một trong các từ: xong, đã có, bỏ qua, lỗi, lưu ý; "sẽ làm" khi có --xem; "thiếu" ở lệnh
 // kiem; "dừng" khi phải có người làm một việc thì bộ cài mới chạy tiếp được.
-// Mã thoát: 0 xong · 1 có việc hỏng · 2 tham số sai · 3 máy không chạy Linux · 4 Node cũ hơn 20 · 5 máy chưa cài (tailscale, go)
+// Mã thoát: 0 xong · 1 có việc hỏng · 2 tham số sai · 3 máy không chạy Linux · 4 Node cũ hơn 20 · 5 máy chưa cài (tailscale, nhieu-may, go)
+//           6 máy đang cài kiểu khác (bản đầy đủ và máy phụ không ở chung một máy): gỡ bằng go rồi cài lại
 //   lệnh tailscale: 10 máy chưa có Tailscale · 11 Tailscale chưa chạy hoặc chưa đăng nhập · 12 mạng chưa bật chứng chỉ HTTPS
 //                   13 mạng chưa bật Funnel · 14 cần quyền quản trị cho một lệnh · 15 cổng 443 đang phục vụ thứ khác
+//   lệnh nhieu-may: 10 và 11 như trên
+//   lệnh noi:       20 máy chưa có Tailscale · 21 Tailscale chưa chạy, chưa đăng nhập, hoặc chưa có địa chỉ IPv4 · 22 mạng không có máy tên đó
+//                   23 máy chính không trả lời ở cửa của nó · 24 đã xin, đang chờ chủ dự án nhận ở máy chính
+//                   25 chủ dự án đã gỡ máy này · 26 máy chính từ chối lời xin
+// Khoá của máy phụ nằm trong <thư mục dữ liệu>/may-chinh.json, chỉ người dùng của máy đọc được. Bộ cài không bao giờ in nó ra.
 // Link có khoá chỉ hiện ở một chỗ: hai dòng cuối của một lần chạy "tailscale" thành công, không có --xem.
 // Chỉ dùng trong phép thử (cong-cu/thu-cai-dat.mjs): các biến DOCLAB_THU_HE, DOCLAB_THU_DOH, DOCLAB_THU_NOI.
+import crypto from 'node:crypto';
 import fs from 'node:fs';
 import https from 'node:https';
 import os from 'node:os';
@@ -33,7 +44,7 @@ const dung = (ma, chu) => { in1(ma <= 2 ? 'lỗi' : 'dừng', chu); process.exit
 
 /* ───────── tham số, và hai điều kiện phải có trước khi làm bất cứ việc gì ───────── */
 const co = { thuMuc: [], themSkill: [], hoSo: [] };
-let lenh = 'cai', xem = false, caDuLieu = false;
+let lenh = 'cai', xem = false, caDuLieu = false, xinLai = false, mayChinh = '';
 for (let a = process.argv.slice(2), i = 0; i < a.length; i++) {
   const lay = () => (i + 1 < a.length ? a[++i] : dung(2, `thiếu giá trị sau ${a[i]} (xem: node cai-dat.mjs --help)`));
   if (a[i] === '--help' || a[i] === '-h') {   // lời đầu file này, từ dòng 2 tới hết khối chú thích
@@ -42,10 +53,12 @@ for (let a = process.argv.slice(2), i = 0; i < a.length; i++) {
     process.exit(0);
   } else if (a[i] === '--xem') xem = true;
   else if (a[i] === '--ca-du-lieu') caDuLieu = true;
+  else if (a[i] === '--xin-lai') xinLai = true;
+  else if (a[i] === 'noi' && lenh === 'cai') { lenh = 'noi'; mayChinh = lay(); }
   else if (a[i] === '--thu-muc') co.thuMuc.push(lay());
   else if (a[i] === '--them-skill') co.themSkill.push(lay());
   else if (a[i] === '--ho-so') co.hoSo.push(lay());
-  else if (['kiem', 'tailscale', 'go'].includes(a[i]) && lenh === 'cai') lenh = a[i];
+  else if (['kiem', 'tailscale', 'nhieu-may', 'go'].includes(a[i]) && lenh === 'cai') lenh = a[i];
   else dung(2, `không hiểu tham số "${a[i]}" (xem: node cai-dat.mjs --help)`);
 }
 if ((process.env.DOCLAB_THU_HE || process.platform) !== 'linux') dung(3, 'Bộ cài DOC.LAB mới chạy trên Linux. Windows và macOS chưa được hỗ trợ. Chưa có gì được ghi lên máy.');
@@ -87,6 +100,15 @@ const trangThai = () => fetch(`http://127.0.0.1:${PORT}/api/status`, { headers: 
 /* ───────── thiết lập: lựa chọn của lần chạy này cộng với lựa chọn đã nhớ ───────── */
 const ke = (() => { try { return JSON.parse(doc(KE)) || {}; } catch { return {}; } })();   // bản kê của lần cài trước
 const CLAUDE = tim('claude'), NHA_CLAUDE = path.join(HOME, '.claude'), cu = ke.thietLap || {};
+// Hai kiểu cài không ở chung một máy: bản đầy đủ (máy chủ, cửa sổ app) và máy phụ (chỉ công cụ cho AI, trang đi lên DOC.LAB của máy chính).
+const PHU = ke.kieu === 'phu', CONG_MAY = +process.env.DOCLAB_MAY_PORT || 8162;
+if (lenh === 'noi' && !/^[A-Za-z0-9]([A-Za-z0-9.-]{0,252})$/.test(mayChinh)) dung(2, `"${mayChinh}" không phải tên một máy trong mạng Tailscale (chữ, số, dấu gạch ngang, dấu chấm). Ví dụ: node cai-dat.mjs noi <máy-chính>`);
+if (lenh === 'noi' && ke.app && !PHU) dung(6, `Máy này đang cài DOC.LAB bản đầy đủ, có máy chủ và cửa sổ app của riêng nó, nên không làm máy phụ được. Muốn đổi thì gỡ trước bằng  doc-lab cai-dat go , rồi chạy lại lệnh này. Chưa có gì trên máy bị đổi.`);
+// Một máy chính, dù được gọi bằng tên ngắn hay tên đầy đủ. `tenNoi`: máy chính mà máy này đã gửi lời xin vào (file nối đã có).
+const nhan1 = t => { const s = String(t).toLowerCase(); return /^\d+(\.\d+){3}$/.test(s) ? s : s.split('.')[0]; };
+const tenNoi = (() => { try { return JSON.parse(fs.readFileSync(path.join(DATA, 'may-chinh.json'), 'utf8')).ten || null; } catch { return null; } })();
+if (lenh === 'noi' && PHU && tenNoi && nhan1(tenNoi) !== nhan1(mayChinh)) dung(6, `Máy này đang là máy phụ của DOC.LAB trên máy "${tenNoi}". Muốn nối sang máy "${mayChinh}" thì gỡ trước bằng  doc-lab cai-dat go , rồi chạy lại lệnh này. Chưa có gì trên máy bị đổi.`);
+if (PHU && ['cai', 'tailscale', 'nhieu-may'].includes(lenh)) dung(6, `Máy này đang là máy phụ của DOC.LAB trên máy "${ke.mayChinh}": ở đây không có máy chủ và cửa sổ app, nên lệnh này không chạy. Cập nhật máy phụ:  doc-lab cai-dat noi ${ke.mayChinh} . Muốn cài bản đầy đủ thì gỡ trước bằng  doc-lab cai-dat go . Chưa có gì trên máy bị đổi.`);
 for (const d of [...co.thuMuc, ...co.hoSo]) if (!laThuMuc(tuyet(d))) dung(2, `${d} không phải một thư mục có trên máy`);
 for (const d of co.thuMuc) if (tuyet(d).includes(path.delimiter)) dung(2, `${d}: tên thư mục dự án không được có dấu "${path.delimiter}"`);
 for (const s of co.themSkill) if (!/^[a-z0-9][a-z0-9-]*$/.test(s) || !fs.existsSync(path.join(APP, 'skill', s, 'SKILL.md'))) dung(2, `không có skill "${s}". Các skill đi kèm app: ${fs.readdirSync(path.join(APP, 'skill')).join(', ')}`);
@@ -210,7 +232,8 @@ function chepThuMuc(a, b) {
 }
 
 /* ───────── cài, cập nhật, và kiểm (lệnh kiem đi cùng các bước này nhưng không làm gì) ───────── */
-async function cai() {
+// `phu`: máy phụ. Chỉ có lệnh doc-lab, skill và đăng ký MCP; không có mục menu, biểu tượng, luật cửa sổ hay dịch vụ.
+async function cai(phu = PHU) {
   const co1 = { tep: [], mcp: [], kwin: false };   // những gì đang ở đúng chỗ, để ghi vào bản kê
   // Lệnh doc-lab
   await viec(`lệnh doc-lab (${gon(LENH)})`, () => {
@@ -229,12 +252,13 @@ async function cai() {
   if (!(process.env.PATH || '').split(path.delimiter).some(d => d && thuc(d) === thuc(path.dirname(LENH)))) in1('lưu ý', `${gon(path.dirname(LENH))} chưa nằm trong PATH, nên gõ "doc-lab" sẽ chưa chạy. Thêm dòng  export PATH="$HOME/.local/bin:$PATH"  vào ~/.bashrc (hoặc file tương ứng của shell đang dùng) rồi mở terminal mới. Trước lúc đó gọi bằng đường dẫn đầy đủ: ${gon(LENH)}`);
   // Mục trong menu ứng dụng và biểu tượng
   let doiMenu = false; const hinh = fs.readFileSync(path.join(APP, 'ui', 'icon.svg'));
-  await viec(`mục DOC.LAB trong menu ứng dụng (${gon(MUC)})`, () => (doc(MUC) === mucMenu() ? '' : coDo(MUC) ? 'khác bản của bộ cài' : 'chưa có'), () => { ghi(MUC, mucMenu()); doiMenu = true; }, () => co1.tep.push(MUC));
-  await viec(`biểu tượng (${gon(HINH)})`, () => { try { return fs.readFileSync(HINH).equals(hinh) ? '' : 'khác bản trong app'; } catch { return 'chưa có'; } }, () => { ghi(HINH, hinh); doiMenu = true; }, () => co1.tep.push(HINH));
+  if (!phu) await viec(`mục DOC.LAB trong menu ứng dụng (${gon(MUC)})`, () => (doc(MUC) === mucMenu() ? '' : coDo(MUC) ? 'khác bản của bộ cài' : 'chưa có'), () => { ghi(MUC, mucMenu()); doiMenu = true; }, () => co1.tep.push(MUC));
+  if (!phu) await viec(`biểu tượng (${gon(HINH)})`, () => { try { return fs.readFileSync(HINH).equals(hinh) ? '' : 'khác bản trong app'; } catch { return 'chưa có'; } }, () => { ghi(HINH, hinh); doiMenu = true; }, () => co1.tep.push(HINH));
   if (doiMenu) lamMoiMenu();
   // Luật cửa sổ KWin
   const tenLuat = 'luật cửa sổ KWin cho biểu tượng riêng trên thanh tác vụ';
-  if (!tim('kwriteconfig6')) boQua(tenLuat, 'máy không có lệnh kwriteconfig6, tức không dùng KDE Plasma 6');
+  if (phu) { /* máy phụ không có cửa sổ app */ }
+  else if (!tim('kwriteconfig6')) boQua(tenLuat, 'máy không có lệnh kwriteconfig6, tức không dùng KDE Plasma 6');
   else if (!tim('flatpak') || chay('flatpak', ['info', 'com.google.Chrome']).ma !== 0) boQua(tenLuat, 'chỉ cần khi Chrome trên máy là bản Flatpak');
   else await viec(tenLuat, () => { const g = nhomKDE(NHOM); return !Object.entries(LUAT).every(([k, v]) => g[k] === v) ? 'chưa có hoặc khác' : trongDanhSach() ? '' : 'chưa nằm trong danh sách luật'; },
     () => { for (const [k, v] of Object.entries(LUAT)) kwrite(NHOM, k, v); danhSachLuat(true); napLaiKWin(); }, () => { co1.kwin = true; });
@@ -254,11 +278,13 @@ async function cai() {
     const r = claude(h, 'add', '--scope', 'user', 'doc-lab', '--', LENH, 'mcp');
     if (r.ma !== 0) throw new Error(`${(r.loi || r.ra).trim() || 'lệnh claude không chạy được'}. Tự đăng ký bằng: ${lenhTay(h)}`);
   }, () => co1.mcp.push(h));
-  // Bản kê: thứ lệnh kiem và lệnh go dựa vào. Không có khoá, không có link trong đó.
-  const moi = { app: APP, version: VERSION, thietLap: TL, tep: gop(co1.tep, (ke.tep || []).filter(f => f === DICH_VU && coDo(f))), mcp: co1.mcp, kwin: co1.kwin, xa: !!ke.xa };
+  // Bản kê: thứ lệnh kiem và lệnh go dựa vào. Không có khoá, không có link trong đó. Máy phụ: ghi kiểu cài và tên máy chính.
+  const moi = phu ? { app: APP, version: VERSION, kieu: 'phu', mayChinh: mayChinh || ke.mayChinh, thietLap: TL, tep: co1.tep, mcp: co1.mcp }
+    : { app: APP, version: VERSION, thietLap: TL, tep: gop(co1.tep, (ke.tep || []).filter(f => f === DICH_VU && coDo(f))), mcp: co1.mcp, kwin: co1.kwin, xa: !!ke.xa, ...(ke.nhieuMay ? { nhieuMay: true } : {}) };
   await viec(`bản kê cài đặt (${gon(KE)})`, () => (!ke.app ? 'chưa có' : ke.app !== APP ? `đang ghi app nằm ở ${ke.app}` : ke.version !== VERSION ? `đang ghi bản ${ke.version}, còn file của app là bản ${VERSION}` : lenh === 'kiem' || JSON.stringify(ke) === JSON.stringify(moi) ? '' : 'cần ghi lại'), () => ghi(KE, JSON.stringify(moi, null, 1) + '\n'));
-  // Máy chủ đang chạy: bộ cài không tự khởi động lại nó
-  const tt = await trangThai();
+  if (lenh === 'noi') return;   // phần còn lại của lệnh noi (xin vào DOC.LAB của máy chính) nằm ở hàm noi
+  // Máy chủ đang chạy: bộ cài không tự khởi động lại nó. Máy phụ không có máy chủ.
+  const tt = phu ? null : await trangThai();
   const khoiDongLai = () => (tim('systemctl') && sd('is-active', 'doc-lab').ra.trim() === 'active' ? 'systemctl --user restart doc-lab' : 'doc-lab stop  rồi  doc-lab --no-open');
   const trong = (d, ds) => ds.some(g => thuc(d) === thuc(g) || thuc(d).startsWith(thuc(g) + path.sep)), moiCo = [HOME, ...TL.thuMuc], dangCo = tt?.roots || moiCo;
   const ngoai = dangCo.filter(d => laThuMuc(d) && !trong(d, moiCo)), chuaNhan = moiCo.filter(d => !trong(d, dangCo));
@@ -269,19 +295,62 @@ async function cai() {
     // Lệnh chạy được từ đầu tới cuối. Câu trả lời của `goi status` không bao giờ được in ra: khi mở từ xa đang bật, nó có link kèm khoá.
     await viec('lệnh doc-lab chạy được', () => { const r = dl('--help'); return r.ma === 0 && r.ra.includes('doc-lab') ? '' : r.ma === null ? 'không chạy được lệnh đó' : `doc-lab --help kết thúc với mã ${r.ma}`; });
     await viec(`công cụ trả lời, và báo đúng bản ${VERSION}`, () => { const r = dl('goi', 'status', '{}'); let v = null; try { v = JSON.parse(r.ra).version; } catch { /* không phải JSON */ } return v === VERSION ? '' : v ? `doc-lab goi status báo bản ${v}` : r.ma === null ? 'không chạy được lệnh doc-lab goi status' : `doc-lab goi status kết thúc với mã ${r.ma} mà không trả lời đúng`; });
-    if (ke.xa && coSystemd()) {
-      await viec(`file dịch vụ giữ máy chủ chạy (${gon(DICH_VU)})`, () => (doc(DICH_VU) === DON_VI ? '' : 'chưa có hoặc khác bản của bộ cài; chạy lại: doc-lab cai-dat tailscale'));
-      await viec('dịch vụ doc-lab đang chạy và tự bật khi máy khởi động', () => thieuDichVu() && `${thieuDichVu()}; chạy lại: doc-lab cai-dat tailscale`);
+    const lai = `chạy lại: doc-lab cai-dat ${ke.xa ? 'tailscale' : 'nhieu-may'}`;
+    if ((ke.xa || ke.nhieuMay) && coSystemd()) {
+      await viec(`file dịch vụ giữ máy chủ chạy (${gon(DICH_VU)})`, () => (doc(DICH_VU) === DON_VI ? '' : `chưa có hoặc khác bản của bộ cài; ${lai}`));
+      await viec('dịch vụ doc-lab đang chạy và tự bật khi máy khởi động', () => thieuDichVu() && `${thieuDichVu()}; ${lai}`);
     }
-    console.log(hong ? `Thiếu ${hong} thứ. Cài nốt bằng: node cai-dat.mjs (trong thư mục app), hoặc doc-lab cai-dat` : `Bản cài DOC.LAB ${VERSION} đủ và chạy được.`);
+    if (ke.nhieuMay) await viec('cửa cho máy khác đang mở', async () => { const m = await cuaMay(); return m?.on && m.address ? '' : 'đang tắt, hoặc máy chủ không chạy; chạy lại: doc-lab cai-dat nhieu-may'; });
+    if (phu) {
+      const P = await import('./app/phu.mjs'), c = P.cauHinh();
+      await viec(`file nối với máy chính (${gon(P.TEP)})`, () => (c ? '' : `chưa có hoặc hỏng; chạy lại: doc-lab cai-dat noi ${ke.mayChinh}`));
+      const t = c ? await P.toi(c, 4000) : null, CHU = { nhan: 'trả lời và đã nhận máy này', cho: `trả lời; máy này đang chờ chủ dự án nhận ở máy đó (doc-lab may cho ${t?.ten})`, go: 'trả lời; chủ dự án đã gỡ máy này', la: `trả lời nhưng không biết máy này; chạy lại: doc-lab cai-dat noi ${ke.mayChinh}` };
+      if (t) in1('lưu ý', `máy chính "${c.ten}" ${t.toi ? CHU[t.tinhTrang] : t.tat ? `chưa gọi được: Tailscale trên máy này đang tắt. Trang viết ở đây sẽ lên khi Tailscale chạy lại (Tailscale đang chạy mà vẫn vậy thì địa chỉ của máy này đã đổi: doc-lab cai-dat noi ${ke.mayChinh})` : 'không trả lời lúc này (máy đó tắt, hoặc không ở trong mạng Tailscale): trang viết ở đây sẽ lên khi nó chạy lại'}`);
+    }
+    console.log(hong ? `Thiếu ${hong} thứ. Cài nốt bằng: ${phu ? `doc-lab cai-dat noi ${ke.mayChinh}` : 'node cai-dat.mjs (trong thư mục app), hoặc doc-lab cai-dat'}` : `Bản cài ${phu ? 'máy phụ ' : ''}DOC.LAB ${VERSION} đủ và chạy được.`);
   } else if (xem) console.log('Chỉ xem: chưa có gì trên máy bị đổi.');
   else console.log(hong ? `Còn ${hong} việc hỏng (các dòng "lỗi" ở trên). Làm theo lời từng dòng rồi chạy lại bộ cài.` : `Đã cài DOC.LAB ${VERSION}. Công cụ doc-lab và skill có mặt ở các phiên AI mở sau lúc này. Kiểm lại: doc-lab cai-dat kiem\nĐọc và trả lời từ điện thoại hoặc máy khác (không bắt buộc): doc-lab cai-dat tailscale`);
 }
 
-/* ───────── đọc từ xa qua Tailscale Funnel ───────── */
+/* ───────── dùng chung cho đọc từ xa và nhiều máy: Tailscale có chạy không, và dịch vụ giữ máy chủ chạy ───────── */
 const sd = (...thamSo) => chay('systemctl', ['--user', ...thamSo]);
 const coSystemd = () => !!tim('systemctl') && sd('show-environment').ma === 0;
 const thieuDichVu = () => (sd('is-active', 'doc-lab').ra.trim() !== 'active' ? 'dịch vụ chưa chạy' : sd('is-enabled', 'doc-lab').ra.trim() !== 'enabled' ? 'dịch vụ chưa được đặt tự bật' : '');
+// Dừng với mã `ma` khi máy chưa có lệnh tailscale, mã `ma + 1` khi Tailscale chưa chạy hoặc chưa đăng nhập.
+function tsChay(ma, lai) {
+  const ts = tim('tailscale');
+  if (!ts) dung(ma, `Máy chưa có Tailscale. Người dùng cài nó theo https://tailscale.com/download/linux rồi đăng nhập bằng  sudo tailscale up  (lệnh đó in ra một link để mở trong trình duyệt); tài khoản miễn phí là đủ. ${lai}`);
+  const r = chay(ts, ['status', '--json'], { han: 15000 }); let st = null;
+  try { st = JSON.parse(r.ra); } catch { /* không phải JSON: tailscaled không chạy */ }
+  if (!st?.Self || st.BackendState !== 'Running') dung(ma + 1, `Tailscale trên máy chưa chạy hoặc chưa đăng nhập (${st?.BackendState ? `trạng thái ${st.BackendState}` : che((r.loi || r.ra).trim().split('\n')[0]) || 'lệnh tailscale status không trả lời'}). Người dùng chạy  sudo tailscale up  rồi đăng nhập theo link nó in ra. ${lai}`);
+  return { ts, st };
+}
+// Dịch vụ giữ máy chủ chạy. Dịch vụ đang chạy thì không bao giờ bị khởi động lại. `khong`: câu in ra khi máy không có systemd của
+// người dùng; `cai` và `de`: thứ phụ thuộc vào dịch vụ, để lời về linger nói đúng việc.
+async function dichVu(buoc, khong, cai, de) {
+  if (!coSystemd()) return boQua('dịch vụ giữ máy chủ chạy', khong);
+  await buoc(`file dịch vụ (${gon(DICH_VU)})`, () => (doc(DICH_VU) === DON_VI ? '' : coDo(DICH_VU) ? 'khác bản của bộ cài' : 'chưa có'), () => { ghi(DICH_VU, DON_VI); sd('daemon-reload'); });
+  await buoc('dịch vụ doc-lab giữ máy chủ chạy, và tự bật khi máy khởi động', thieuDichVu, async () => {
+    if (sd('is-active', 'doc-lab').ra.trim() === 'active') { sd('enable', 'doc-lab'); return ''; }
+    // Máy chủ bật theo yêu cầu đang chạy thì tắt nó trước, để dịch vụ là thứ giữ máy chủ. Không làm vậy thì lệnh của dịch vụ
+    // thấy đã có máy chủ, thoát với mã 0, và không ai bật lại khi máy chủ đó tắt.
+    const dangChay = !!(await trangThai());
+    if (dangChay) { dl('stop'); if (await cho(async () => !(await trangThai()), 8000) !== true) throw new Error(`máy chủ đang chạy ở cổng ${PORT} không tắt được. Tắt nó bằng  doc-lab stop  rồi chạy lại lệnh này`); }
+    const b = sd('enable', '--now', 'doc-lab');
+    if (b.ma !== 0 || !(await cho(trangThai, 12000))) throw new Error(`dịch vụ không bật được máy chủ${b.ma !== 0 ? ` (${(b.loi || b.ra).trim()})` : ''}. Xem lý do bằng: systemctl --user status doc-lab`);
+    return dangChay ? 'Máy chủ bật theo yêu cầu đang chạy đã được tắt, và dịch vụ bật lại máy chủ' : '';
+  });
+  const nguoi = os.userInfo().username, linger = () => chay('loginctl', ['show-user', nguoi, '--property=Linger', '--value']).ra.trim() === 'yes';
+  const tenLinger = 'dịch vụ chạy từ lúc máy khởi động, chưa cần ai đăng nhập (linger)';
+  if (!tim('loginctl')) boQua(tenLinger, 'máy không có lệnh loginctl');
+  else if (linger()) in1('đã có', tenLinger);
+  else if (xem) in1('sẽ làm', `${tenLinger}: loginctl enable-linger ${nguoi}`);
+  else { chay('loginctl', ['--no-ask-password', 'enable-linger', nguoi]); if (linger()) in1('xong', tenLinger); else in1('lưu ý', `chưa bật được linger khi không có quyền quản trị: dịch vụ, và cả ${cai}, chỉ chạy sau khi bạn đăng nhập vào máy. Muốn ${de} ngay từ lúc máy khởi động thì chạy: sudo loginctl enable-linger ${nguoi}`); }
+}
+// Cửa cho máy khác, hỏi và đặt qua máy chủ của app ở chính máy này. null khi máy chủ không trả lời.
+const cuaMay = than => fetch(`http://127.0.0.1:${PORT}/api/may`, { method: than ? 'POST' : 'GET', headers: { 'X-DocLab': '1', ...(than ? { 'Content-Type': 'application/json' } : {}) }, body: than ? JSON.stringify(than) : undefined, signal: AbortSignal.timeout(20000) }).then(r => (r.ok ? r.json() : null), () => null);
+
+/* ───────── đọc từ xa qua Tailscale Funnel ───────── */
 // Cổng 443 của tên Tailscale đang nối tới đâu: `ta` là tới cổng của app, `funnel` là đã mở ra Internet, `khac` tả thứ khác đang ở đó.
 function cong443(ts, ten) {
   const r = chay(ts, ['funnel', 'status', '--json']); let c;
@@ -346,11 +415,7 @@ async function tailscale() {
   const buoc = async (...a) => { await viec(...a); if (hong) process.exit(1); };
   const lai = 'Xong thì chạy lại: doc-lab cai-dat tailscale';
   if (!chayDuoc(LENH)) dung(5, `Máy chưa có lệnh doc-lab (${gon(LENH)}). Cài trước bằng  node cai-dat.mjs  trong thư mục app, rồi chạy lại lệnh này.`);
-  const ts = tim('tailscale');
-  if (!ts) dung(10, `Máy chưa có Tailscale. Người dùng cài nó theo https://tailscale.com/download/linux rồi đăng nhập bằng  sudo tailscale up  (lệnh đó in ra một link để mở trong trình duyệt); tài khoản miễn phí là đủ. ${lai}`);
-  const r = chay(ts, ['status', '--json'], { han: 15000 }); let st = null;
-  try { st = JSON.parse(r.ra); } catch { /* không phải JSON: tailscaled không chạy */ }
-  if (!st?.Self || st.BackendState !== 'Running') dung(11, `Tailscale trên máy chưa chạy hoặc chưa đăng nhập (${st?.BackendState ? `trạng thái ${st.BackendState}` : che((r.loi || r.ra).trim().split('\n')[0]) || 'lệnh tailscale status không trả lời'}). Người dùng chạy  sudo tailscale up  rồi đăng nhập theo link nó in ra. ${lai}`);
+  const { ts, st } = tsChay(10, lai);
   const ten = String(st.Self.DNSName || '').replace(/\.$/, '').toLowerCase(), coQuyen = c => c in (st.Self.CapMap || {}) || (st.Self.Capabilities || []).includes(c);
   if (!ten || !(coQuyen('https') || (st.CertDomains || []).length)) dung(12, `Mạng Tailscale này chưa bật chứng chỉ HTTPS, thứ Funnel cần. Người dùng mở https://login.tailscale.com/admin/dns bằng tài khoản quản trị mạng, bật MagicDNS nếu chưa bật, rồi bấm "Enable HTTPS" ở mục HTTPS Certificates. ${lai}`);
   in1('đã có', `Tailscale đang chạy và đã đăng nhập; mạng đã bật chứng chỉ HTTPS; tên máy trên Internet là ${ten}`);
@@ -368,28 +433,7 @@ async function tailscale() {
     else if (/access denied|sudo tailscale/i.test(chu)) dung(14, `Nối Funnel tới cổng của app cần quyền quản trị của máy, và bộ cài không tự gọi sudo. Chạy đúng một lệnh dưới đây. ${lai}\n  sudo tailscale funnel --bg ${PORT}`);
     else dung(1, `Lệnh  tailscale funnel --bg ${PORT}  không nối được. Tailscale nói: ${che(chu.trim()) || 'không nói gì'}`);
   }
-  // Dịch vụ giữ máy chủ chạy. Dịch vụ đang chạy thì không bao giờ bị khởi động lại.
-  if (!coSystemd()) {
-    boQua('dịch vụ giữ máy chủ chạy', 'máy không có systemd của người dùng, nên không có gì bật lại máy chủ khi nó tắt: link chỉ vào được khi máy chủ của app đang chạy (bật lại bằng: doc-lab xa)');
-  } else {
-    await buoc(`file dịch vụ (${gon(DICH_VU)})`, () => (doc(DICH_VU) === DON_VI ? '' : coDo(DICH_VU) ? 'khác bản của bộ cài' : 'chưa có'), () => { ghi(DICH_VU, DON_VI); sd('daemon-reload'); });
-    await buoc('dịch vụ doc-lab giữ máy chủ chạy, và tự bật khi máy khởi động', thieuDichVu, async () => {
-      if (sd('is-active', 'doc-lab').ra.trim() === 'active') { sd('enable', 'doc-lab'); return ''; }
-      // Máy chủ bật theo yêu cầu đang chạy thì tắt nó trước, để dịch vụ là thứ giữ máy chủ. Không làm vậy thì lệnh của dịch vụ
-      // thấy đã có máy chủ, thoát với mã 0, và không ai bật lại khi máy chủ đó tắt.
-      const dangChay = !!(await trangThai());
-      if (dangChay) { dl('stop'); if (await cho(async () => !(await trangThai()), 8000) !== true) throw new Error(`máy chủ đang chạy ở cổng ${PORT} không tắt được. Tắt nó bằng  doc-lab stop  rồi chạy lại lệnh này`); }
-      const b = sd('enable', '--now', 'doc-lab');
-      if (b.ma !== 0 || !(await cho(trangThai, 12000))) throw new Error(`dịch vụ không bật được máy chủ${b.ma !== 0 ? ` (${(b.loi || b.ra).trim()})` : ''}. Xem lý do bằng: systemctl --user status doc-lab`);
-      return dangChay ? 'Máy chủ bật theo yêu cầu đang chạy đã được tắt, và dịch vụ bật lại máy chủ' : '';
-    });
-    const nguoi = os.userInfo().username, linger = () => chay('loginctl', ['show-user', nguoi, '--property=Linger', '--value']).ra.trim() === 'yes';
-    const tenLinger = 'dịch vụ chạy từ lúc máy khởi động, chưa cần ai đăng nhập (linger)';
-    if (!tim('loginctl')) boQua(tenLinger, 'máy không có lệnh loginctl');
-    else if (linger()) in1('đã có', tenLinger);
-    else if (xem) in1('sẽ làm', `${tenLinger}: loginctl enable-linger ${nguoi}`);
-    else { chay('loginctl', ['--no-ask-password', 'enable-linger', nguoi]); if (linger()) in1('xong', tenLinger); else in1('lưu ý', `chưa bật được linger khi không có quyền quản trị: dịch vụ, và cả link, chỉ chạy sau khi bạn đăng nhập vào máy. Muốn link vào được ngay từ lúc máy khởi động thì chạy: sudo loginctl enable-linger ${nguoi}`); }
-  }
+  await dichVu(buoc, 'máy không có systemd của người dùng, nên không có gì bật lại máy chủ khi nó tắt: link chỉ vào được khi máy chủ của app đang chạy (bật lại bằng: doc-lab xa)', 'link', 'link vào được');
   // Địa chỉ cố định. Đang bật ở đúng tên này thì không đụng tới: khoá và link người dùng đang cầm phải giữ nguyên.
   if (!xem && !(await trangThai())) dl('--no-open');
   const giu = async () => { const tt = await trangThai(); return !!tt?.remote?.on && tt.remote.kept === true && tt.remote.host === ten; };
@@ -414,6 +458,73 @@ async function tailscale() {
   process.stdout.write(x.ra);
 }
 
+/* ───────── nhiều máy, một DOC.LAB: máy này làm máy chính (nhieu-may), hoặc làm máy phụ của một máy chính (noi) ───────── */
+// Tường lửa của máy có chặn cổng của cửa không. Chỉ nói khi biết chắc: firewalld đang chạy, và vùng của giao diện Tailscale (không
+// có thì vùng mặc định) không mở cổng đó. Trả về đúng một lệnh cần chạy với quyền quản trị, hoặc rỗng.
+function tuongLua(cong) {
+  const fw = tim('firewall-cmd');
+  if (!fw || chay(fw, ['--state']).ra.trim() !== 'running') return '';
+  const z = chay(fw, ['--get-zone-of-interface=tailscale0']), vung = (z.ma === 0 && z.ra.trim()) || chay(fw, ['--get-default-zone']).ra.trim();
+  if (!/^[\w-]+$/.test(vung) || vung === 'trusted' || chay(fw, [`--zone=${vung}`, `--query-port=${cong}/tcp`]).ra.trim() !== 'no') return '';
+  return `sudo sh -c 'firewall-cmd --zone=${vung} --add-port=${cong}/tcp && firewall-cmd --permanent --zone=${vung} --add-port=${cong}/tcp'`;
+}
+async function nhieuMay() {
+  const buoc = async (...a) => { await viec(...a); if (hong) process.exit(1); };
+  if (!chayDuoc(LENH) || !ke.app) dung(5, `Máy chưa cài DOC.LAB bằng bộ cài (chưa có ${!chayDuoc(LENH) ? `lệnh doc-lab, ${gon(LENH)}` : `bản kê cài đặt, ${gon(KE)}`}). Cài trước bằng  node cai-dat.mjs  trong thư mục app, rồi chạy lại lệnh này.`);
+  const { st } = tsChay(10, 'Xong thì chạy lại: doc-lab cai-dat nhieu-may');
+  const tenNay = String(st.Self.HostName || os.hostname()), ipTS = [...(st.Self.TailscaleIPs || []), ...(st.TailscaleIPs || [])].find(a => /^\d+(\.\d+){3}$/.test(a)) || '';
+  in1('đã có', `Tailscale đang chạy và đã đăng nhập; tên máy này trong mạng là ${tenNay}`);
+  await dichVu(buoc, 'máy không có systemd của người dùng, nên không có gì bật lại máy chủ khi nó tắt: máy khác chỉ gửi trang lên được khi máy chủ của app đang chạy (bật lại bằng: doc-lab --no-open)', 'cửa cho máy khác', 'máy khác gửi trang lên được');
+  if (!xem && !(await trangThai())) dl('--no-open');
+  // Cửa cho máy khác được bật ngay trên máy chủ đang chạy: máy chủ không bị khởi động lại, link đọc từ xa đang dùng không đứt.
+  const thieuCua = async () => { const m = await cuaMay(); return !m ? 'máy chủ của app không trả lời, hoặc đang chạy là bản cũ chưa có phần này' : !m.on ? 'đang tắt' : !m.address ? `đã bật nhưng chưa mở được (${m.why || 'chưa rõ lý do'})` : ipTS && m.address.split(':')[0] !== ipTS ? 'đang nghe ở một địa chỉ Tailscale cũ' : ''; };
+  await buoc('cửa cho máy khác trong mạng Tailscale', thieuCua, async () => {
+    if ((await cuaMay())?.address) await cuaMay({ bat: false });   // đang nghe ở địa chỉ cũ: đóng, rồi mở lại ở địa chỉ mới
+    const m = await cuaMay({ bat: true });
+    if (!m?.address) throw new Error(m ? `cửa đã bật nhưng chưa mở được: ${m.why || 'chưa rõ lý do'}. Máy chủ tự thử lại 15 giây một lần; chạy lại lệnh này sau ít phút` : `máy chủ của app ở cổng ${PORT} không nhận lệnh bật cửa. Nếu máy chủ đang chạy là bản cũ thì khởi động lại nó (xem dòng lưu ý của  doc-lab cai-dat ), rồi chạy lại lệnh này`);
+  });
+  if (xem) return console.log('Chỉ xem: chưa có gì trên máy bị đổi.');
+  const diaChi = (await cuaMay())?.address || `${ipTS}:${CONG_MAY}`, lenhFW = tuongLua(diaChi.split(':')[1]);
+  if (lenhFW) in1('lưu ý', `tường lửa của máy (firewalld) đang chặn cổng ${diaChi.split(':')[1]}, nên máy khác chưa gọi tới cửa được. Chạy đúng một lệnh dưới đây; bộ cài không tự gọi sudo.\n  ${lenhFW}`);
+  const moi = { ...ke, tep: gop(ke.tep, coDo(DICH_VU) && DICH_VU), nhieuMay: true };
+  if (JSON.stringify(moi) !== JSON.stringify(ke)) ghi(KE, JSON.stringify(moi, null, 1) + '\n');
+  console.log(`Máy này (${tenNay}) là máy chính: DOC.LAB ở đây nhận trang của các máy khác trong mạng Tailscale của bạn, qua cửa http://${diaChi}/ . Chỉ máy trong mạng đó gọi tới được, và chỉ máy bạn đã nhận mới gửi được trang.
+Ở mỗi máy khác, nói với AI ở đó: "cài DOC.LAB làm máy phụ của máy ${tenNay}" (lệnh: node cai-dat.mjs noi ${tenNay}). Máy đó xin vào; ở máy này xem máy đang chờ bằng  doc-lab may , nhận bằng  doc-lab may cho <tên máy> .
+Thử đường đi: từ một máy khác trong mạng, mở http://${diaChi}/ phải thấy một dòng chữ DOC.LAB.`);
+}
+async function noi() {
+  await cai(true);
+  if (hong) return console.log(`Còn ${hong} việc hỏng (các dòng "lỗi" ở trên). Làm theo lời từng dòng rồi chạy lại: node cai-dat.mjs noi ${mayChinh}`);
+  const P = await import('./app/phu.mjs'), lai = `Xong thì chạy lại: doc-lab cai-dat noi ${mayChinh}`, k = mayChinh.toLowerCase();
+  // Hai địa chỉ IPv4 trong mạng Tailscale, hỏi lệnh tailscale của máy này: của máy chính (cửa của nó không nghe IPv6) và của chính
+  // máy này. Công cụ ở đây chỉ gọi máy chính từ địa chỉ của chính máy này: Tailscale tắt thì địa chỉ đó không còn, lời gọi hỏng ngay
+  // tại chỗ, và không gói nào mang khoá hay trang đi ra một mạng khác.
+  const { st } = tsChay(20, lai), ten1 = m => String(m.DNSName || '').replace(/\.$/, '').toLowerCase(), ds = [...Object.values(st.Peer || {}), st.Self];
+  const v4 = x => (x?.TailscaleIPs || []).find(a => /^\d+(\.\d+){3}$/.test(a)) || null;
+  const m = ds.find(x => String(x.HostName || '').toLowerCase() === k || ten1(x) === k || ten1(x).split('.')[0] === k);
+  const tenNay = String(st.Self.HostName || os.hostname()), ip = v4(m), tu = v4(st.Self);
+  if (!ip) dung(22, `Mạng Tailscale của máy này không có máy nào tên "${mayChinh}"${m ? ' có địa chỉ IPv4' : ''}. Các máy đang thấy: ${ds.filter(x => x !== st.Self && v4(x)).map(x => x.HostName).slice(0, 12).join(', ') || 'không có máy nào'}. Dùng đúng tên của máy đang chạy DOC.LAB (trên máy đó: tailscale status), rồi chạy lại: node cai-dat.mjs noi <tên máy chính>`);
+  if (!tu) dung(21, `Tailscale trên máy này chưa có địa chỉ IPv4, nên chưa gọi được máy chính. Người dùng xem lại bằng  tailscale ip -4 . ${lai}`);
+  // Khoá riêng của máy này: sinh ở đây, nằm trong thư mục dữ liệu, đi tới máy chính trong lời xin. Không bao giờ được in ra.
+  // --xin-lai: khoá mới chỉ được sinh khi máy chính nói máy này đã bị gỡ, nên chạy lại lệnh có --xin-lai không sinh thêm khoá.
+  const cu = P.cauHinh(), cungMay = !!cu && nhan1(cu.ten) === nhan1(mayChinh), cong = +process.env.DOCLAB_MAY_PORT || (cungMay && cu.cong) || 8162;
+  const moi = !cungMay || (xinLai && (await P.toi({ ...cu, ip, tu, cong }, 5000)).tinhTrang === 'go');
+  const c = { ten: mayChinh, ip, tu, cong, khoa: moi ? crypto.randomBytes(32).toString('base64url') : cu.khoa };
+  await viec(`file nối với máy chính, kèm khoá riêng của máy này (${gon(P.TEP)})`, () => (moi ? (cungMay ? 'máy này đã bị gỡ: xin lại bằng một khoá mới' : 'chưa có') : JSON.stringify(cu) !== JSON.stringify(c) ? 'địa chỉ của máy chính hoặc của máy này đã đổi' : (fs.statSync(P.TEP).mode & 0o777) !== 0o600 ? 'người khác trên máy còn đọc được file' : ''), () => ghi(P.TEP, JSON.stringify(c, null, 1) + '\n', 0o600));
+  if (hong) return;
+  if (xem) { in1('sẽ làm', `xin vào DOC.LAB của máy "${mayChinh}", rồi chờ chủ dự án nhận ở máy đó`); return console.log('Chỉ xem: chưa có gì trên máy bị đổi.'); }
+  const t = await P.xin(c, 5000), cua = `http://${ip}:${c.cong}/`;
+  if (!t.toi) dung(23, `Máy "${mayChinh}" có trong mạng nhưng cửa DOC.LAB của nó (${cua}) không trả lời. Ở máy đó cần đủ: đã cài DOC.LAB, đã chạy  doc-lab cai-dat nhieu-may , máy chủ của app đang chạy, và tường lửa cho cổng ${c.cong} đi qua. Thử: mở ${cua} trên máy này phải thấy một dòng chữ DOC.LAB. ${lai}. Nếu nhầm tên máy: gỡ bằng  doc-lab cai-dat go , rồi chạy lại với tên đúng.`);
+  if (t.tinhTrang === 'cho') dung(24, `Máy này (tên trong mạng: ${t.ten}) đã xin vào DOC.LAB của máy "${mayChinh}" và đang chờ chủ dự án nhận. Chủ dự án nói với AI ở máy "${mayChinh}": "cho máy ${t.ten} vào DOC.LAB" (lệnh ở máy đó: doc-lab may cho ${t.ten}). Lời xin được giữ 7 ngày. Trang viết trong lúc chờ vẫn nằm trong thư mục dự án và tự lên sau khi được nhận. Được nhận rồi thì chạy lại: doc-lab cai-dat noi ${mayChinh}`);
+  if (t.tinhTrang === 'go') dung(25, `Chủ dự án đã gỡ máy này (${t.ten}) khỏi DOC.LAB của máy "${mayChinh}". Hỏi họ trước; họ đồng ý cho vào lại thì chạy: doc-lab cai-dat noi ${mayChinh} --xin-lai`);
+  if (t.tinhTrang !== 'nhan') dung(26, `Máy "${mayChinh}" trả lời nhưng từ chối lời xin, không nói lý do. Thường là một trong hai: máy này đã xin trước đó bằng một khoá khác (thư mục dữ liệu ở đây đã bị xoá), hoặc ở đó đã đủ 8 máy đang chờ. Chủ dự án nói với AI ở máy "${mayChinh}": "bỏ máy ${tenNay} khỏi DOC.LAB" (lệnh ở máy đó: doc-lab may bo ${tenNay}), rồi chạy lại: doc-lab cai-dat noi ${mayChinh}`);
+  in1('đã có', `máy này (tên trong mạng: ${t.ten}) đã được nhận vào DOC.LAB của máy "${mayChinh}"`);
+  const g = await P.guiHet();
+  if (g.hong.length) in1('lưu ý', `các trang đã viết ở máy này: ${g.xong.length} việc đã ở máy chính, ${g.hong.length} việc chưa lên (gửi lại bằng: doc-lab gui)`);
+  else if (g.xong.length) in1(g.moi ? 'xong' : 'đã có', g.moi ? `gửi lên máy chính các trang đã viết ở máy này (${g.moi} việc)` : `các trang đã viết ở máy này đều đã ở máy chính (${g.xong.length} việc)`);
+  console.log(`Đã cài máy phụ DOC.LAB ${VERSION}. AI ở máy này viết trang như thường: file trang nằm trong thư mục docs của dự án ở đây, và trang hiện trong DOC.LAB của máy "${mayChinh}", có ghi tên máy này. Chủ dự án đọc và trả lời ở đó; AI ở đây đọc câu trả lời bằng công cụ.\nCông cụ doc-lab và skill có mặt ở các phiên AI mở sau lúc này. Kiểm lại: doc-lab cai-dat kiem`);
+}
+
 /* ───────── gỡ ───────── */
 async function go() {
   if (!ke.app) dung(5, `Không thấy bản kê cài đặt (${gon(KE)}), nên không biết bộ cài đã ghi những gì: không gỡ gì cả. Bản cài bằng tay thì gỡ theo mục "Gỡ" của PHAT-TRIEN.md.`);
@@ -434,6 +545,11 @@ async function go() {
   }
   if (ke.kwin && tim('kwriteconfig6') && (Object.keys(nhomKDE(NHOM)).length || trongDanhSach())) await bo('luật cửa sổ KWin', () => { for (const k of Object.keys(nhomKDE(NHOM))) kwrite(NHOM, k, null); danhSachLuat(false); napLaiKWin(); });
   if (!xem) lamMoiMenu();
+  if (PHU) {   // máy phụ: khoá của máy này không nằm lại trên đĩa
+    const P = await import('./app/phu.mjs');
+    for (const f of [P.TEP, P.TEP_CHO].filter(coDo)) await bo(f === P.TEP ? `file nối với máy chính, kèm khoá riêng của máy này (${gon(f)})` : `danh sách trang chờ gửi (${gon(f)})`, () => fs.rmSync(f, { force: true }));
+    in1('lưu ý', `máy chính "${ke.mayChinh}" vẫn nhớ máy này và giữ các trang nó đã gửi. Muốn máy chính thôi nhận nó thì chủ dự án nói với AI ở máy đó: "bỏ máy này khỏi DOC.LAB" (lệnh ở máy đó: doc-lab may bo <tên máy>)`);
+  }
   await bo(`bản kê cài đặt (${gon(KE)})`, () => fs.rmSync(KE, { force: true }));
   if (caDuLieu) await bo(`thư mục dữ liệu ${gon(DATA)}, cùng hồ sơ trình duyệt của cửa sổ app`, () => { fs.rmSync(DATA, { recursive: true, force: true }); fs.rmSync(path.join(HOME, '.var', 'app', 'com.google.Chrome', 'data', 'doc-lab-app'), { recursive: true, force: true }); });
   else boQua(`thư mục dữ liệu ${gon(DATA)}`, 'được giữ lại; muốn xoá cả nó thì thêm --ca-du-lieu');
@@ -446,5 +562,5 @@ async function go() {
 }
 
 // Lỗi không lường trước chỉ được in thành một dòng đã che khoá, không in cả khối lỗi của Node.
-try { await ({ cai, kiem: cai, tailscale, go })[lenh](); } catch (e) { in1('lỗi', che(e?.message || e)); process.exit(1); }
+try { await ({ cai, kiem: cai, tailscale, 'nhieu-may': nhieuMay, noi, go })[lenh](); } catch (e) { in1('lỗi', che(e?.message || e)); process.exit(1); }
 process.exit(hong ? 1 : 0);

@@ -19,7 +19,7 @@ import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { lapKhoi, tenPA, tron } from '../ui/khoi.mjs';
 
-export const VERSION = '0.3.0';
+export const VERSION = '0.4.0';
 const HOME = os.homedir();
 const split = v => String(v).split(path.delimiter).filter(Boolean);
 export const DATA = process.env.DOCLAB_DATA || (fs.existsSync(path.join(HOME, 'DataRam')) ? path.join(HOME, 'DataRam', 'doc-lab') : path.join(HOME, '.doc-lab'));
@@ -51,9 +51,24 @@ export function checkProject(project) {
   const p = path.resolve(project);
   let st; try { st = fs.statSync(p); } catch { fail(`${p}: no such folder`, 'NOT_FOUND'); }
   if (!st.isDirectory()) fail(`${p} is not a folder`);
-  if (!ROOTS.some(root => within(p, root))) fail(`${p} is outside the folders DOC.LAB may use (${ROOTS.join(', ')}). Set DOCLAB_ROOTS to change that.`, 'FORBIDDEN');
+  if (![...ROOTS, KHO_MAY].some(root => within(p, root))) fail(`${p} is outside the folders DOC.LAB may use (${ROOTS.join(', ')}). Set DOCLAB_ROOTS to change that.`, 'FORBIDDEN');
   return p;
 }
+// Pages written on another machine of the owner (a "máy phụ") are kept under <data>/may/<machine>/<project>/docs/trang, laid
+// out like a project, so the window shows them and saves the owner's answers with the code it uses for any project. The door
+// in app/may.mjs is the only code that writes those pages; `may.json` in such a folder says whose they are. A tool for agents
+// on this machine may read a copy and never writes one (khongBanSao): only the AI of that machine writes its pages.
+export const KHO_MAY = path.join(DATA, 'may');
+export const laBanSao = p => within(p, KHO_MAY);
+/** For the copy of another machine's project: that machine's name and the project's path there. null for a project of this machine. */
+export function banSao(project) {
+  if (!laBanSao(project)) return null;
+  let m = null; try { m = JSON.parse(fs.readFileSync(path.join(project, 'may.json'), 'utf8')); } catch { /* no marker: a folder no machine sent */ }
+  return { ten: typeof m?.may === 'string' ? m.may : '?', duong: typeof m?.duong === 'string' ? m.duong : '', ...(m?.daGo ? { daGo: true } : {}) };
+}
+export function khongBanSao(project) { const m = banSao(project); if (m) fail(`${project} holds DOC.LAB's copy of pages written on the machine "${m.ten}"${m.duong ? ` (project ${m.duong} there)` : ''}. Only the AI on that machine writes them: here they are read-only.`, 'FORBIDDEN'); }
+/** A path inside such a project as that machine writes it: with its separators, not this machine's. */
+export const duongMay = (duong, rel) => { const s = duong.includes('\\') && !duong.startsWith('/') ? '\\' : '/'; return duong.replace(/[\\/]+$/, '') + s + rel.split('/').join(s); };
 export const trangDir = project => path.join(project, 'docs', 'trang');
 const checkId = (id, what) => { if (!ID.test(String(id))) fail(`${what} "${id}": use lower-case letters, digits and "-"`); return String(id); };
 export const viecDir = (project, viec) => path.join(trangDir(project), checkId(viec, 'job'));
