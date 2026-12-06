@@ -34,7 +34,7 @@ import * as S from './trang.mjs';
 export const CONG = +process.env.DOCLAB_MAY_PORT || 8162;
 const TEP = path.join(S.DATA, 'nhieu-may.json'), CHO_TOI_DA = 8, CHO_HAN = 7 * 86400000;   // waiting requests: at most 8, each for 7 days
 const MAX = { 'viec.json': 1 << 20, trang: 8 << 20, html: 20 << 20, anh: 12 << 20, duAn: 200, viec: 500, anhMoiViec: 1000, duong: 400,
-  cungLuc: 4, may: (+process.env.DOCLAB_MAY_MAX_MB > 0 ? +process.env.DOCLAB_MAY_MAX_MB : 2048) * 1048576 };   // cungLuc: files one machine may be sending at one moment; may: bytes one machine's space may hold
+  cungLuc: 4, viecMay: 2000, may: (+process.env.DOCLAB_MAY_MAX_MB > 0 ? +process.env.DOCLAB_MAY_MAX_MB : 2048) * 1048576 };   // cungLuc: requests of one machine answered at one moment; viecMay: jobs one machine may have here, over all its projects; may: bytes one machine's space may hold
 const CODES = { NOT_FOUND: 404, FORBIDDEN: 403, CONFLICT: 409, BUSY: 423, BAD_REQUEST: 400 }, KHOA = /^[A-Za-z0-9_-]{43}$/;
 const log = (...a) => console.log(new Date().toLocaleString('sv-SE'), ...a);
 const bam = s => crypto.createHash('sha256').update(s).digest('hex');
@@ -131,14 +131,18 @@ function bo(ten, xoa) {
     ghi(); noi.doi();
   });
 }
-// How much one machine's space holds, in bytes: counted on disk at most once a minute, and added to as its files come in.
-const dung = new Map();   // machine id → { n, het }
+// What one machine's space holds: bytes (`n`) and jobs (`v`, the folders under docs/trang of its projects, those set aside too).
+// Counted on disk at most once a minute, and added to as its files come in. A file counts as the 4 KB blocks it takes, so a
+// flood of tiny files fills the space as one large file would, and the number of files a machine can leave here is bounded too.
+const chiem = n => Math.max(1, Math.ceil(n / 4096)) * 4096;
+const dung = new Map();   // machine id → { n, v, het }
 async function dungLuong(id) {
   const c = dung.get(id);
   if (c && Date.now() < c.het) return c;
-  const o = { n: 0, het: Date.now() + 60000 };
-  const dem = async d => { for (const e of await fsp.readdir(d, { withFileTypes: true }).catch(() => [])) { const f = path.join(d, e.name); if (e.isDirectory()) await dem(f); else if (e.isFile()) o.n += await fsp.stat(f).then(s => s.size, () => 0); } };
-  await dem(khoCua(id));
+  const o = { n: 0, v: 0, het: Date.now() + 60000 };
+  // sau: how deep `d` is below the machine's space. 0 holds its projects, 3 (<project>/docs/trang) holds its jobs.
+  const dem = async (d, sau) => { for (const e of await fsp.readdir(d, { withFileTypes: true }).catch(() => [])) { const f = path.join(d, e.name); if (e.isDirectory()) { if (sau === 3) o.v++; await dem(f, sau + 1); } else if (e.isFile()) o.n += chiem(await fsp.stat(f).then(s => s.size, () => 0)); } };
+  await dem(khoCua(id), 0);
   dung.set(id, o);
   return o;
 }
@@ -193,32 +197,38 @@ function viecJson(b, goc, id) {
   });
   return { version: 1, id, ten: ten(raw.ten, 'ten'), tao: luc(raw.tao, 'tao'), vong };
 }
-const dangGui = new Map();   // machine id → how many of its files are on their way in right now
 async function nhanTep(m, q, req) {
   const ten = String(q.ten), loai = VAO.find(([mau]) => mau.test(ten))?.[1];
   if (!loai) S.fail(`ten "${ten}": not a file a job is made of (viec.json, vong-<n>.json, vong-<n>.html of a stored HTML page, anh/nd-<hash>.<ext> of a page's picture)`, 'FORBIDDEN');
   const goc = gocDuAn(m, q.duAn), dir = S.viecDir(goc, q.viec), so = +(ten.match(/^vong-(\d+)\./)?.[1] || 0), dem = async d => (await fsp.readdir(d).catch(() => [])).length;
-  // What one machine can hold in this server's memory at one moment is a few files, whatever it opens.
-  if ((dangGui.get(m.id) || 0) >= MAX.cungLuc) S.fail(`at most ${MAX.cungLuc} files at a time from one machine: send this one again in a moment`, 'BUSY');
-  dangGui.set(m.id, (dangGui.get(m.id) || 0) + 1);
-  let b; try { b = await than(req, MAX[loai]); } finally { const n = dangGui.get(m.id) - 1; if (n > 0) dangGui.set(m.id, n); else dangGui.delete(m.id); }
+  const b = await than(req, MAX[loai]);
   return lanLuot(m.id, async () => {
     if (!conNhan(m)) return null;   // the owner removed this machine while the file was on its way: nothing of it is kept
+    const cho = await dungLuong(m.id), viecMoi = !fs.existsSync(dir);
     if (!fs.existsSync(goc) && await dem(khoCua(m.id)) >= MAX.duAn) S.fail(`this machine already has ${MAX.duAn} projects here`, 'FORBIDDEN');
-    if (!fs.existsSync(dir) && await dem(S.trangDir(goc)) >= MAX.viec) S.fail(`this project already has ${MAX.viec} jobs here`, 'FORBIDDEN');
+    if (viecMoi && await dem(S.trangDir(goc)) >= MAX.viec) S.fail(`this project already has ${MAX.viec} jobs here`, 'FORBIDDEN');
+    if (viecMoi && cho.v >= MAX.viecMay) S.fail(`this machine already has ${MAX.viecMay} jobs here, over all its projects`, 'FORBIDDEN');
     const json = v => JSON.stringify(v, null, 1) + '\n';   // written as the store writes, so an unchanged file has the same bytes on both machines
     let ra = b;
     if (loai === 'trang') ra = json(trang(b));
-    else if (loai === 'viec.json') ra = json(viecJson(b, goc, q.viec));
+    else if (loai === 'viec.json') {
+      // The job copied here under this name is the same job for as long as its file is here: a job begun again there (another
+      // `tao`) comes in by way of /may/viec, which sets the old copy and the answers given to it aside first. A round keeps its
+      // `tao` too: the answers stored next to it were given to that page.
+      const moi = viecJson(b, goc, q.viec), cu = await S.readJSONor(S.viecFile(goc, q.viec), null).catch(() => null);
+      if (cu && (cu.tao !== moi.tao || moi.vong.some(v => { const c = Array.isArray(cu.vong) ? cu.vong.find(x => x?.so === v.so) : null; return c && c.tao !== v.tao; })))
+        S.fail(`the job "${q.viec}" copied here is another one (begun at another time, or a round of it was): ask GET /may/viec with this job's tao first, so the old copy is set aside`, 'CONFLICT');
+      ra = json(moi);
+    }
     else if (loai === 'html') { if (fs.existsSync(S.vongFile(goc, q.viec, so, 'json'))) S.fail(`round ${so} is a page with questions: its .html copy is built on this machine, never taken from another`, 'FORBIDDEN'); }
     else {   // a page's picture: named by the hash of its bytes, so it can never take the place of another file
       const h = b.subarray(0, 12), laAnh = (h[0] === 0xff && h[1] === 0xd8) || h.subarray(1, 4).toString('latin1') === 'PNG' || (h.subarray(0, 4).toString('latin1') === 'RIFF' && h.subarray(8, 12).toString('latin1') === 'WEBP') || h.subarray(0, 3).toString('latin1') === 'GIF';
       if (!laAnh || bam(b).slice(0, 12) !== ten.slice(7, 19)) S.fail(`${ten}: a JPEG, PNG, WebP or GIF picture, named by the hash of its bytes`);
       if (!fs.existsSync(path.join(dir, ten)) && await dem(path.join(dir, 'anh')) >= MAX.anhMoiViec) S.fail(`this job already has ${MAX.anhMoiViec} pictures here`, 'FORBIDDEN');
     }
-    const cho = await dungLuong(m.id), nang = Buffer.byteLength(ra);
+    const nang = chiem(Buffer.byteLength(ra));
     if (cho.n + nang > MAX.may) S.fail(`the pages of this machine already take ${Math.round(cho.n / 1048576)} MB here, and ${Math.round(MAX.may / 1048576)} MB is the most one machine may take. To free room the owner removes this machine together with its pages on the main machine (doc-lab may bo ${m.ten} --xoa) and admits it again; single jobs cannot be removed there yet.`, 'FORBIDDEN');
-    await S.writeFileAtomic(path.join(dir, ten), ra); cho.n += nang;
+    await S.writeFileAtomic(path.join(dir, ten), ra); cho.n += nang; if (viecMoi) cho.v++;
     // A round with questions has no .html of that machine's making: one sent before the page itself is dropped as the page arrives.
     if (loai === 'trang') await fsp.rm(S.vongFile(goc, q.viec, so, 'html'), { force: true });
     if (loai !== 'viec.json') return { ok: true };
@@ -265,6 +275,7 @@ async function danhSach(m) {
 
 /* ───────── the door ───────── */
 const tra = (res, ma, v) => { res.writeHead(ma, { 'Content-Type': typeof v === 'string' ? 'text/plain; charset=utf-8' : 'application/json; charset=utf-8', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff', ...(ma === 403 ? { Connection: 'close' } : {}) }); res.end(typeof v === 'string' ? v : JSON.stringify(v)); };
+const dangLam = new Map();   // machine id → how many of its requests are being answered right now
 const DUONG = { 'POST /may/xin': [xin], 'GET /may/toi': [toi], 'GET /may/ds': [danhSach, true], 'GET /may/viec': [lietKe, true], 'PUT /may/tep': [nhanTep, true], 'GET /may/tep': [duaTep, true] };   // true: for an admitted machine only
 async function xuLy(req, res) {
   let url; try { url = new URL(req.url, 'http://cua'); } catch { return tra(res, 403, ''); }
@@ -274,6 +285,11 @@ async function xuLy(req, res) {
   if (!ai) return tra(res, 403, '');
   const h = bam(k), m = cua(tt.may, ai.id), nhan = m && bang(m.bam, h) ? m : null;
   if (d[1] && !nhan) return tra(res, 403, '');
+  // What one admitted machine can make this server hold in memory and do at one moment is a few requests, whatever it opens:
+  // a file on its way in, a job being listed (every file of it is read), a file on its way out.
+  const dangCo = d[1] ? dangLam.get(ai.id) || 0 : 0;
+  if (dangCo >= MAX.cungLuc) return tra(res, 423, { error: `at most ${MAX.cungLuc} requests at a time from one machine: ask again in a moment`, code: 'BUSY' });
+  if (d[1]) dangLam.set(ai.id, dangCo + 1);
   try {
     const kq = d[1] ? await d[0]({ id: ai.id, ten: nhan.ten, bam: nhan.bam }, Object.fromEntries(url.searchParams), req, res) : d[0](ai, h);
     if (!kq) { if (!res.headersSent) tra(res, 403, ''); return; }   // a file was sent, or the request is refused
@@ -283,6 +299,8 @@ async function xuLy(req, res) {
     if (e instanceof S.DocError) return tra(res, CODES[e.code] || 400, { error: e.message, code: e.code });   // said to an admitted machine only: what was wrong with what it sent
     log('machines: error', req.method, url.pathname, e.stack || e);
     tra(res, 500, { error: 'DOC.LAB could not do that' });
+  } finally {
+    if (d[1]) { const n = dangLam.get(ai.id) - 1; if (n > 0) dangLam.set(ai.id, n); else dangLam.delete(ai.id); }
   }
 }
 let nghe = null, ipNghe = null, loi = '', hen = null, dangMo = null;

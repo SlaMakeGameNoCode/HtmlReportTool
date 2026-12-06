@@ -514,9 +514,9 @@ async function noi() {
   // Khoá riêng của máy này: sinh ở đây, nằm trong thư mục dữ liệu, đi tới máy chính trong lời xin. Không bao giờ được in ra.
   // --xin-lai: khoá mới chỉ được sinh khi máy chính nói máy này đã bị gỡ, nên chạy lại lệnh có --xin-lai không sinh thêm khoá.
   const cu = P.cauHinh(), cungMay = !!cu && nhan1(cu.ten) === nhan1(mayChinh), cong = +process.env.DOCLAB_MAY_PORT || (cungMay && cu.cong) || 8162;
-  // File nối ghi cả mã Tailscale đánh cho máy chính. Lần chạy sau, cái tên đó mà trỏ tới một máy mang mã khác thì dừng trước khi gửi
-  // bất cứ gì: khoá của máy này và các trang của nó chỉ đi tới đúng máy đã nối.
-  if (cungMay && cu.id && idMay && cu.id !== idMay) dung(27, `Tên "${mayChinh}" giờ là của một máy khác với máy chính mà máy này đã nối. Chưa có gì được gửi tới máy đó, và file nối còn nguyên. Hỏi người dùng: máy chính có vừa được cài lại Tailscale hoặc đổi tên không? Đúng vậy thì gỡ bằng  doc-lab cai-dat go , rồi nối lại: node cai-dat.mjs noi ${mayChinh} (máy này xin vào lại bằng một khoá mới). Không phải vậy thì đừng nối: một máy khác trong mạng đang mang tên của máy chính.`);
+  // File nối ghi cả mã Tailscale đánh cho máy chính. Lần chạy sau, cái tên đó mà trỏ tới một máy mang mã khác, hoặc một máy
+  // Tailscale không nêu mã, thì dừng trước khi gửi bất cứ gì: khoá của máy này và các trang của nó chỉ đi tới đúng máy đã nối.
+  if (cungMay && cu.id && cu.id !== idMay) dung(27, `Tên "${mayChinh}" giờ là của một máy khác với máy chính mà máy này đã nối. Chưa có gì được gửi tới máy đó, và file nối còn nguyên. Hỏi người dùng: máy chính có vừa được cài lại Tailscale hoặc đổi tên không? Đúng vậy thì gỡ bằng  doc-lab cai-dat go , rồi nối lại: node cai-dat.mjs noi ${mayChinh} (máy này xin vào lại bằng một khoá mới). Không phải vậy thì đừng nối: một máy khác trong mạng đang mang tên của máy chính.`);
   const moi = !cungMay || (xinLai && (await P.toi({ ...cu, ip, tu, cong }, 5000)).tinhTrang === 'go');
   const c = { ten: mayChinh, ...(idMay ? { id: idMay } : {}), ip, tu, cong, khoa: moi ? crypto.randomBytes(32).toString('base64url') : cu.khoa };
   await viec(`file nối với máy chính, kèm khoá riêng của máy này (${gon(P.TEP)})`, () => (moi ? (cungMay ? 'máy này đã bị gỡ: xin lại bằng một khoá mới' : 'chưa có') : JSON.stringify(cu) !== JSON.stringify(c) ? 'địa chỉ của máy chính hoặc của máy này đã đổi' : (fs.statSync(P.TEP).mode & 0o777) !== 0o600 ? 'người khác trên máy còn đọc được file' : ''), () => ghi(P.TEP, JSON.stringify(c, null, 1) + '\n', 0o600));

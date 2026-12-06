@@ -724,6 +724,12 @@ try {
 // (d) Vòng có câu hỏi không mang file .html do máy khác làm, kể cả khi file .html tới trước
 x = [await dat('vong-5.html', '<p>của máy</p>', { ...F, duAn: duAnF, viec: 'viec-h' }), await dat('vong-5.json', PA2('A', 'B'), { ...F, duAn: duAnF, viec: 'viec-h' })];
 kiem('một máy gửi file .html cho một vòng rồi mới gửi trang có câu hỏi của vòng đó: file .html bị bỏ khi trang tới', x.every(k => k.ma === 200) && co(path.join(banF, 'docs/trang/viec-h/vong-5.json')) && !co(path.join(banF, 'docs/trang/viec-h/vong-5.html')), x.map(loiCua));
+// File việc của một bản sao không đổi giờ tạo tại chỗ: việc làm lại thì phải đi qua bước hỏi (/may/viec kèm tao), là bước cất bản cũ cùng câu trả lời của nó
+const GIO3 = '2026-12-02T00:00:00.000Z', viec1 = path.join(banF, 'docs/trang/viec-1/viec.json'), viec1Truoc = doc(viec1);
+x = [await dat('viec.json', viecF('viec-1', 'Kế hoạch', GIO3), { ...F, viec: 'viec-1', duAn: duAnF }), await dat('viec.json', viecF('viec-1', 'Kế hoạch', LUC, [{ so: 1, tao: GIO3, ten: 'Vòng 1', loai: 'trang' }]), { ...F, viec: 'viec-1', duAn: duAnF })];
+const viec1Sau = doc(viec1); x2 = await dat('viec.json', viecF('viec-1', 'Kế hoạch tuần', LUC), { ...F, viec: 'viec-1', duAn: duAnF });
+kiem('một máy gửi thẳng một file việc mang giờ tạo khác (của việc, hoặc của một vòng) đè lên việc đã có ở máy chính, không qua bước hỏi: bị từ chối (409), file việc ở máy chính còn nguyên từng byte; cùng giờ tạo mà đổi tên việc thì vẫn được', x.every(k => k.ma === 409 && jp(k.than).code === 'CONFLICT') && viec1Truoc.includes(`"tao": "${LUC}"`) && viec1Sau === viec1Truoc
+  && x2.ma === 200 && dj(viec1).ten === 'Kế hoạch tuần' && dj(viec1).tao === LUC, [x.map(loiCua), loiCua(x2)]);
 // (e) Yêu cầu sai dạng: mã 400 kèm lý do, không lỗi 500, không thư mục "undefined"; thứ không phải HTTP thì không được trả lời
 x = [await cua(IP_F, `/may/tep?duAn=${enc(duAnF)}&ten=vong-1.json`, { method: 'PUT', khoa: khoaF, than: PA2('A', 'B') }), await cua(IP_F, `/may/tep?${qs(duAnF, 'Tên Sai', 'vong-1.tra-loi.json')}`, { khoa: khoaF }),
   await dat('vong-1.json', JSON.stringify({ tab: [{ id: { toString: null }, nhan: 'A', ten: 'T', khoi: [{ k: 'p', c: 'x' }] }] }), { ...F, duAn: duAnF, viec: 'viec-1' })];
@@ -735,15 +741,31 @@ kiem('yêu cầu thiếu mã việc, mã việc sai lúc lấy file, mã tab kh�
 const moDo = (duong, dai = 2000) => new Promise(xong => { const sk = net.connect({ host: IP, port: CUA, localAddress: IP_F }, () => { sk.write(`PUT ${duong} HTTP/1.1\r\nHost: x\r\nX-DocLab-Khoa: ${khoaF}\r\nConnection: close\r\nContent-Length: ${dai}\r\n\r\n${'x'.repeat(dai - 1)}`); xong(sk); }); sk.on('error', () => {}); });
 const docTra = sk => new Promise(xong => { let b = ''; sk.on('data', d => { b += d; }); sk.on('close', () => xong(b)); setTimeout(() => xong(b), 4000); });
 const giuDo = []; for (let i = 1; i <= 4; i++) giuDo.push(await moDo(`/may/tep?${qs(duAnF, 'viec-g', `vong-${i}.html`)}`)); await nghi(300);
-x = await dat('vong-9.html', '<p>thứ năm</p>', { ...F, duAn: duAnF, viec: 'viec-g' });
-const traDo = giuDo.map(docTra); for (const sk of giuDo) sk.write('x'); x2 = await Promise.all(traDo);   // gửi nốt byte cuối mà không đóng chiều gửi: đóng sớm thì máy chủ bỏ luôn câu trả lời x3 = await dat('vong-9.html', '<p>thứ năm</p>', { ...F, duAn: duAnF, viec: 'viec-g' });
-kiem('một máy đang gửi dở bốn file thì file thứ năm được bảo gửi lại sau (423) chứ không được nhận vào bộ nhớ; bốn file kia xong thì file ấy vào được', x.ma === 423 && jp(x.than).code === 'BUSY' && x2.every(c => /^HTTP\/1\.1 200 /.test(c)) && x3.ma === 200, [loiCua(x), x2.map(c => c.slice(0, 15)), loiCua(x3)]);
-await tatMC(); mc = await batMayChu(mt, { DOCLAB_MAY_MAX_MB: '1' }); await cho(async () => (await cua(IP_LA, '/')).ma === 200, 8000, 'cửa mở lại');
-const NANG = `<p>${'x'.repeat(600000)}</p>`;
-x = [await dat('vong-1.html', NANG, { ...F, duAn: '/nha/f/nang', viec: 'v' }), await dat('vong-2.html', NANG, { ...F, duAn: '/nha/f/nang', viec: 'v' })];
-const banNang = path.join(kho(MAY_F), `nang-${bam('/nha/f/nang').slice(0, 12)}`, 'docs/trang/v');
-kiem('chỗ một máy được chiếm ở máy chính có trần (ở đây đặt 1 MB): file làm vượt trần bị từ chối kèm lý do, file trước đó vẫn vào', x[0].ma === 200 && x[1].ma === 403 && /MB is the most one machine may take/.test(x[1].than) && co(path.join(banNang, 'vong-1.html')) && !co(path.join(banNang, 'vong-2.html')), x.map(loiCua));
-await tatMC(); mc = await batMayChu(mt); await cho(async () => (await cua(IP_LA, '/')).ma === 200, 8000, 'cửa mở lại');
+const thuNam = () => Promise.all([dat('vong-9.html', '<p>thứ năm</p>', { ...F, duAn: duAnF, viec: 'viec-g' }), cua(IP_F, `/may/viec?${qs(duAnF, 'viec-1')}`, { khoa: khoaF })]);
+x = [...await thuNam(), await cua(IP_F, '/may/toi', { khoa: khoaF })];
+// Gửi nốt byte cuối mà không đóng chiều gửi: đóng sớm thì máy chủ bỏ luôn câu trả lời.
+const traDo = giuDo.map(docTra); for (const sk of giuDo) sk.write('x'); x2 = await Promise.all(traDo);
+x3 = await thuNam();
+kiem('một máy đang được trả lời bốn yêu cầu (bốn file gửi dở) thì yêu cầu thứ năm, gửi một file hay hỏi về một việc, được bảo hỏi lại sau (423) chứ không được nhận; hỏi "tôi đã được nhận chưa" thì vẫn được trả lời; bốn file kia xong thì cả hai yêu cầu đều qua', x[0].ma === 423 && jp(x[0].than).code === 'BUSY' && x[1].ma === 423 && x[2].ma === 200 && jp(x[2].than).tinhTrang === 'nhan'
+  && x2.length === 4 && x2.every(c => /^HTTP\/1\.1 200 /.test(c)) && x3.every(k => k.ma === 200) && !!jp(x3[1].than).tep && co(path.join(banF, 'docs/trang/viec-g/vong-9.html')), [x.map(loiCua), x2.map(c => c.slice(0, 15)), x3.map(loiCua)]);
+// Trần số việc của một máy (2.000, tính trên mọi dự án của nó) và trần chỗ nó chiếm trên đĩa. Hai nghìn việc không đi qua cửa: phép thử
+// dựng sẵn thư mục việc trống trong phần của máy F rồi bật lại máy chủ, vì máy chủ đếm lại phần của một máy nhiều nhất mỗi phút một lần.
+await tatMC();
+const DAY = Array.from({ length: 5 }, (_, i) => path.join(kho(MAY_F), `day-${i}`));
+for (const d of DAY) for (let i = 0; i < 400; i++) fs.mkdirSync(path.join(d, 'docs/trang', `v-${i}`), { recursive: true });
+const KHOI4K = 4096, chiem4k = n => Math.max(1, Math.ceil(n / KHOI4K)) * KHOI4K;   // một file tính bằng các khối 4 KB nó chiếm
+const coSan = fs.readdirSync(kho(MAY_F), { recursive: true }).reduce((n, t) => { const s = fs.statSync(path.join(kho(MAY_F), t), { throwIfNoEntry: false }); return s?.isFile() ? n + chiem4k(s.size) : n; }, 0), TRAN_MB = Math.floor(coSan / 1048576) + 2;
+mc = await batMayChu(mt, { DOCLAB_MAY_MAX_MB: String(TRAN_MB) }); await cho(async () => (await cua(IP_LA, '/')).ma === 200, 8000, 'cửa mở lại');
+x = [await dat('vong-1.html', '<p>việc mới</p>', { ...F, duAn: duAnF, viec: 'viec-thu-2001' }), await dat('vong-10.html', '<p>việc đã có</p>', { ...F, duAn: duAnF, viec: 'viec-g' })];
+kiem('một máy đã có 2.000 việc ở máy chính, tính trên mọi dự án của nó: việc mới bị từ chối kèm lý do và không để lại thư mục nào; việc đã có vẫn nhận file', x[0].ma === 403 && /already has 2000 jobs here, over all its projects/.test(x[0].than) && !co(path.join(banF, 'docs/trang/viec-thu-2001')) && x[1].ma === 200, x.map(loiCua));
+const NANG = `<p>${'x'.repeat(600000)}</p>`, conLai = TRAN_MB * 1048576 - coSan - chiem4k(20) - chiem4k(Buffer.byteLength(NANG)), nenVao = Math.floor(conLai / KHOI4K);
+x = await dat('vong-11.html', NANG, { ...F, duAn: duAnF, viec: 'viec-g' });
+const tiNho = []; for (let i = 12; i <= 500 && tiNho.filter(k => k.ma !== 200).length < 3; i++) tiNho.push(await dat(`vong-${i}.html`, 'x', { ...F, duAn: duAnF, viec: 'viec-g' }));
+const daVao = tiNho.findIndex(k => k.ma !== 200);
+kiem(`chỗ một máy được chiếm ở máy chính có trần (ở đây đặt ${TRAN_MB} MB, đã dùng ${Math.round(coSan / 1024)} KB): file 600 KB vào được; rồi các file một byte, mỗi file tính là một khối 4 KB, chỉ vào được tới khi đầy (khoảng ${nenVao} file), sau đó file nào cũng bị từ chối kèm lý do và không được ghi`, x.ma === 200 && daVao >= 0 && Math.abs(daVao - nenVao) <= 3 && tiNho.slice(daVao).length === 3
+  && tiNho.slice(daVao).every(k => k.ma === 403 && /MB is the most one machine may take\. To free room the owner removes this machine together with its pages on the main machine \(doc-lab may bo may-f --xoa\)/.test(k.than)) && co(path.join(banF, `docs/trang/viec-g/vong-${11 + daVao}.html`)) && !co(path.join(banF, `docs/trang/viec-g/vong-${12 + daVao}.html`)), [loiCua(x), daVao, nenVao, tiNho.slice(-3).map(loiCua)]);
+await tatMC(); for (const d of DAY) fs.rmSync(d, { recursive: true, force: true });
+mc = await batMayChu(mt); await cho(async () => (await cua(IP_LA, '/')).ma === 200, 8000, 'cửa mở lại');
 for (let i = 0; i < 6; i++) fs.writeFileSync(path.join(mt.duAn, `anh-to-${i}.png`), Buffer.concat([PNG, crypto.randomBytes(3900000 + i)]));
 r = await goi(mt, 'create_round', { project: mt.duAn, job_title: 'Trang nhiều ảnh to', content: { tab: [{ id: 'a', nhan: 'A', ten: 'Ảnh', khoi: Array.from({ length: 6 }, (_, i) => ({ k: 'anh', tep: `anh-to-${i}.png` })) }] } });
 const nhung = r.ma === 0 ? JSON.parse(doc(path.join(mt.duAn, 'docs/trang', r.kq.job, 'vong-1.html')).match(/<script type="application\/json" id="du-lieu">(.*?)<\/script>/s)?.[1] || '{}').anh : null;
@@ -751,11 +773,15 @@ kiem('bản lưu .html của một trang có sáu ảnh, mỗi ảnh gần 4 MB:
 for (let i = 0; i < 6; i++) fs.rmSync(path.join(mt.duAn, `anh-to-${i}.png`));
 // (h) Máy phụ: câu trả lời mới ở máy chính mà chưa lấy về được thì công cụ không nói là đã khớp
 const noiA16 = doc(A.tepNoi);
-const catTra = http.createServer((req, res) => { req.resume(); const u = new URL(req.url, 'http://x'); if (u.pathname === '/may/tep' && req.method === 'GET') return res.destroy(); res.writeHead(200, { 'Content-Type': 'application/json' }); res.end(u.pathname === '/may/viec' ? JSON.stringify({ tep: { 'vong-1.tra-loi.json': 'f'.repeat(64) } }) : u.pathname === '/may/toi' ? '{"tinhTrang":"nhan","ten":"may-a"}' : '{"ok":true}'); });
+let kieuCat = 'dut';   // 'dut': lần lấy file câu trả lời về bị đứt; 'ban': máy chính bảo hỏi lại sau (423) ngay từ câu hỏi đầu
+const catTra = http.createServer((req, res) => { req.resume(); const u = new URL(req.url, 'http://x'); if (kieuCat === 'ban' && u.pathname === '/may/viec') { res.writeHead(423, { 'Content-Type': 'application/json' }); return res.end('{"error":"at most 4 requests at a time from one machine: ask again in a moment","code":"BUSY"}'); } if (u.pathname === '/may/tep' && req.method === 'GET') return res.destroy(); res.writeHead(200, { 'Content-Type': 'application/json' }); res.end(u.pathname === '/may/viec' ? JSON.stringify({ tep: { 'vong-1.tra-loi.json': 'f'.repeat(64) } }) : u.pathname === '/may/toi' ? '{"tinhTrang":"nhan","ten":"may-a"}' : '{"ok":true}'); });
 await new Promise(xong => catTra.listen(8178, '127.0.0.6', xong)); donDep.push(() => { catTra.close(); catTra.closeAllConnections(); });
 fs.writeFileSync(A.tepNoi, JSON.stringify({ ...JSON.parse(noiA16), ip: '127.0.0.6', cong: 8178 }, null, 1) + '\n', { mode: 0o600 });
 r = await A.goi('get_answers', { project: A.duAn, job: V2 }); x = await A.dl(['gui']);
+kieuCat = 'ban'; const rBan = await A.goi('get_answers', { project: A.duAn, job: V2 });
 catTra.close(); catTra.closeAllConnections(); fs.writeFileSync(A.tepNoi, noiA16, { mode: 0o600 });
+kiem('máy chính đang bận với các lời gọi khác của chính máy này (423): công cụ nói đã tới nơi nhưng chưa xong, không nói là máy này bị từ chối hay chưa được nhận', rBan.ma === 0 && rBan.kq.mainMachine?.synced === false
+  && /was reached, but sending did not finish in the few seconds a tool may take \(a large file, or another call sending at the same moment\)\. These are the answers as last fetched: the owner may have written more since\.$/.test(rBan.kq.mainMachine.note), rBan.loi || rBan.kq.mainMachine);
 kiem('máy chính có câu trả lời mới mà lần lấy về bị đứt giữa chừng: get_answers nói rõ đây chưa phải bản mới nhất (synced: false) chứ không nói là đã khớp; doc-lab gui cũng báo việc đó chưa xong (mã 1)', r.ma === 0 && r.kq.mainMachine?.synced === false
   && /was reached, but the owner's newest answers did not come down in the few seconds a tool may take\. These are the answers as last fetched: the owner may have written more since\. Call get_answers again, or fetch them with the command: doc-lab gui$/.test(r.kq.mainMachine.note) && x.ma === 1 && /trang đã lên, nhưng câu trả lời mới của chủ dự án chưa về kịp/.test(x.ra), [r.loi || r.kq.mainMachine, x.ra]);
 // (i) Lệnh noi: cái tên phải chỉ ra đúng một máy, và lần chạy sau không đi theo cái tên sang một máy khác
@@ -771,9 +797,11 @@ kiem('noi với một cái tên mà hai máy cùng tự đặt: mã 22, kể c�
   && x2.ma === 24 && dj(H.tepNoi).ip === IP && dj(H.tepNoi).id === CHINH.id && goiToiGia.length === 0, [x.ra, x2.ma, goiToiGia]);
 const noiH = doc(H.tepNoi), khoaH = H.khoa();
 H.kichBan({ ...H.kb, may: [{ ...GIA_MAO, dns: undefined }] });   // về sau cái tên may-chinh thuộc về một máy khác (mã khác)
-x = await H.cai(['noi', 'may-chinh']); const noiH2 = doc(H.tepNoi); x2 = await H.cai(['go']);
-kiem('máy phụ đã nối, về sau tên của máy chính thuộc về một máy mang mã khác: noi dừng ở mã 27, không gửi khoá hay trang tới máy đó, file nối còn nguyên từng byte', x.ma === 27 && coDong(x, /^dừng: Tên "may-chinh" giờ là của một máy khác với máy chính mà máy này đã nối\. Chưa có gì được gửi tới máy đó, và file nối còn nguyên\. Hỏi người dùng: máy chính có vừa được cài lại Tailscale hoặc đổi tên không\?/)
-  && noiH2 === noiH && noiH.includes(khoaH) && goiToiGia.length === 0 && x2.ma === 0 && !co(H.tepNoi), [x.ra, goiToiGia, x2.ma]);
+x = await H.cai(['noi', 'may-chinh']); const noiH2 = doc(H.tepNoi);
+H.kichBan({ ...H.kb, may: [{ ...GIA_MAO, dns: undefined, id: undefined }] });   // hoặc về một máy mà Tailscale không nêu mã
+x3 = await H.cai(['noi', 'may-chinh']); const noiH3 = doc(H.tepNoi); x2 = await H.cai(['go']);
+kiem('máy phụ đã nối, về sau tên của máy chính thuộc về một máy mang mã khác, hoặc một máy Tailscale không nêu mã: noi dừng ở mã 27, không gửi khoá hay trang tới máy đó, file nối còn nguyên từng byte', [x, x3].every(k => k.ma === 27 && coDong(k, /^dừng: Tên "may-chinh" giờ là của một máy khác với máy chính mà máy này đã nối\. Chưa có gì được gửi tới máy đó, và file nối còn nguyên\. Hỏi người dùng: máy chính có vừa được cài lại Tailscale hoặc đổi tên không\?/))
+  && noiH2 === noiH && noiH3 === noiH && noiH.includes(khoaH) && goiToiGia.length === 0 && x2.ma === 0 && !co(H.tepNoi), [x.ra, x3.ra, goiToiGia, x2.ma]);
 giaMao.close(); giaMao.closeAllConnections();
 // (k) Gỡ một máy đang gửi dở một file: file đó bị bỏ, không gì của máy đó được ghi sau khi gỡ. Việc cuối của máy F.
 const sk7 = await moDo(`/may/tep?${qs('/nha/f/sau-khi-go', 'viec-do', 'vong-1.html')}`, 1000); await nghi(250);

@@ -70,7 +70,7 @@ async function dongBo(c, project, viec, het, hanMoi = HAN) {
   if (!meta || !Array.isArray(meta.vong)) return { len: true, ve: [], gui: 0 };   // the job is no longer here: nothing to send
   if (han() <= 0) return { len: false, vi: 'chua-xong' };
   const r = await goi(c, 'GET', `/may/viec?${q()}${typeof meta.tao === 'string' ? `&tao=${encodeURIComponent(meta.tao)}` : ''}`, { han: han() });
-  if (r.loi || r.ma !== 200) return { len: false, vi: r.loi === TAT ? 'tat' : r.loi ? 'khong-toi' : 'tu-choi' };
+  if (r.loi || r.ma !== 200) return { len: false, vi: r.loi === TAT ? 'tat' : r.loi ? 'khong-toi' : r.ma === 423 ? 'chua-xong' : 'tu-choi' };   // 423: too many calls of this machine there at once
   const o = jp(r)?.tep || {}, doc = f => fsp.readFile(f).then(b => [b, bam(b)], () => [null, null]), len = [];
   for (const v of meta.vong) {
     if (v.loai !== 'trang') { len.push(`vong-${v.so}.html`); continue; }
