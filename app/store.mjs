@@ -76,10 +76,13 @@ export function cacBanSao() {
   return thuMuc(KHO_MAY).flatMap(thuMuc).filter(p => fs.existsSync(path.join(p, 'may.json')));
 }
 // Text that is shown on one line and may come from another machine (a job's title, a round's title, a project's path there):
-// no control character, no line separator and no character that turns the reading direction, so it cannot break out of its line
-// or show as something else than it is. LA finds such a character; motDong takes them out of a title written on this machine.
-export const LA = /[\p{Cc}\p{Zl}\p{Zp}؜‎‏‪-‮⁦-⁩﻿]/u;
-export const motDong = s => String(s).replace(new RegExp(LA.source + '+', 'gu'), ' ').trim();
+// no control character, no line separator, no character that turns the reading direction, and no character that does not
+// show at all (zero-width and tag characters, private-use and unassigned code points, variation selectors other than the two
+// used with emoji): it cannot break out of its line, show as something else than it is, or carry words a person does not see
+// and a program reads. The two joiners scripts and emoji need (U+200C, U+200D) stay. LA finds such a character; motDong takes
+// them out of a title written on this machine.
+export const LA = /[\p{Cc}\p{Zl}\p{Zp}\p{Co}\p{Cs}\p{Cn}\uFE00-\uFE0D\u{E0100}-\u{E01EF}]|[^\P{Cf}\u200C\u200D]/u;
+export const motDong = s => String(s).replace(new RegExp(`(?:${LA.source})+`, 'gu'), ' ').trim();
 export const trangDir = project => path.join(project, 'docs', 'trang');
 const checkId = (id, what) => { const s = typeof id === 'number' ? String(id) : id; if (typeof s !== 'string' || !ID.test(s)) fail(`${what} ${typeof s === 'string' ? `"${s}"` : '(missing, or not text)'}: use lower-case letters, digits and "-"`); return s; };
 export const viecDir = (project, viec) => path.join(trangDir(project), checkId(viec, 'job'));
@@ -114,9 +117,6 @@ async function withLock(file, fn) {
   for (let i = 0; ; i++) {
     try { const h = await fsp.open(lock, 'wx'); await h.close(); break; }
     catch (e) {
-      // The folder went away while this writer waited (a job's copy set aside by the door in app/may.mjs): it is made again, and
-      // what runs under the lock sees for itself that the job is no longer there.
-      if (e.code === 'ENOENT' && i < 200) { await fsp.mkdir(path.dirname(file), { recursive: true }); continue; }
       if (e.code !== 'EEXIST') throw e;
       try { if (Date.now() - (await fsp.stat(lock)).mtimeMs > 15000) { await fsp.rm(lock, { force: true }); continue; } } catch { continue; }
       if (i > 200) fail(`${path.basename(file)} is being written by something else; try again`, 'BUSY');
@@ -124,6 +124,22 @@ async function withLock(file, fn) {
     }
   }
   try { return await fn(); } finally { await fsp.rm(lock, { force: true }); }
+}
+// What is written into the copies of one machine's projects goes one at a time, inside the server process: a file that machine
+// sends, a job of it being set aside, the removal of the machine (all three in app/may.mjs), and what the server itself writes
+// there (the owner's answers, a picture they pasted, the .html copy of a page). None of them ever finds a folder half gone, and
+// none writes into a folder that was removed a moment before. A file lock cannot do this: the folder it would lie in is the
+// very thing that is moved away.
+const hangMay = new Map();   // the name of a machine's folder under <data>/may → the last of those writes
+export function lanLuotMay(khoa, lam) {
+  const p = (hangMay.get(khoa) || Promise.resolve()).then(() => lam()), q = p.catch(() => {});
+  hangMay.set(khoa, q); q.then(() => { if (hangMay.get(khoa) === q) hangMay.delete(khoa); });
+  return p;
+}
+/** Runs `lam` in that order when `project` is the copy of another machine's project; at once for a project of this machine. */
+export function lanLuotBanSao(project, lam) {
+  const khoa = laBanSao(project) ? path.relative(KHO_MAY, path.resolve(project)).split(path.sep)[0] : '';
+  return khoa && khoa !== '..' ? lanLuotMay(khoa, lam) : lam();
 }
 
 /* ───────── what the app remembers between runs: the projects it has shown ───────── */
@@ -145,12 +161,18 @@ export async function rememberProject(project) {
 }
 
 /* ───────── a page's content, checked ───────── */
+// Text of a page carries no character that does not show and that a program still reads (tag characters, variation selectors
+// other than the two used with emoji, direction overrides), and no control character other than a line break or a tab: the
+// owner reads the page and may copy from it, and what they copy holds exactly what they saw.
+const AN = /[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F-\u009F‪-‮⁦-⁩︀-︍\u{E0000}-\u{E01EF}]/u;
 const str = (v, where, max = DAI.chu, need = true) => {
   if (v === undefined || v === null || v === '') { if (need) fail(`${where}: missing`); return undefined; }
   if (typeof v !== 'string') fail(`${where}: must be text`);
   if (v.length > max) fail(`${where}: longer than ${max} characters`);
+  if (AN.test(v)) fail(`${where}: holds a character that does not show (a control character, a direction override, a tag character or a variation selector). Write it as plain text.`);
   return v;
 };
+const motDongThoi = (v, where) => (v !== undefined && LA.test(v) ? fail(`${where}: one line of plain text`) : v);
 /** One option of a question, checked and in the stored shape. Only these fields are kept: "moi" (the mark of an option added
  *  to a page later) is set by addOption in app/trang.mjs alone, never taken from a caller. */
 export function checkPA(p, w) {
@@ -169,7 +191,7 @@ export function checkNoiDung(raw, project) {
     if (!t || typeof t !== 'object') fail(`${w}: an object`);
     const id = checkId(t.id, `${w}.id`);
     if (seen.has(id)) fail(`${w}.id "${id}" is used twice`); seen.add(id);
-    const out = { id, nhan: str(t.nhan, `${w}.nhan`, DAI.nhan), ten: str(t.ten, `${w}.ten`, DAI.ten) };
+    const out = { id, nhan: motDongThoi(str(t.nhan, `${w}.nhan`, DAI.nhan), `${w}.nhan`), ten: str(t.ten, `${w}.ten`, DAI.ten) };   // the label of the tab's button is one line
     if (Array.isArray(t.pa)) {
       if (t.pa.length < 2 || t.pa.length > 4) fail(`${w}.pa: 2 to 4 options, only the ones that are real`);
       for (const f of ['loi', 'nhanLo', 'vi']) { const v = str(t[f], `${w}.${f}`, DAI.chu, false); if (v) out[f] = v; }

@@ -189,6 +189,10 @@ figure{margin:0}
 .noi-may{margin-top:6px;max-width:none;color:var(--but);overflow-wrap:anywhere}
 /* Trang lưu sẵn mở ở cửa sổ riêng: một khung phủ kín cửa sổ (ui/trang.js, hienTrangLuu) */
 .khung-luu{position:fixed;inset:0;width:100%;height:100%;border:0;background:#fff}
+/* Trang lưu sẵn do máy khác gửi lên: một dòng của DOC.LAB nằm trên khung, cao bao nhiêu tuỳ chữ; khung lấy phần còn lại của cửa sổ */
+body.co-thanh{display:flex;flex-direction:column;height:100vh;height:100dvh;padding:0;background:var(--giay)}
+.thanh-luu{flex:none;padding:6px 12px;font-size:13px;line-height:1.4;color:var(--muc);background:var(--da-nen);border-bottom:1px solid var(--da-vien);overflow-wrap:anywhere}
+.khung-luu.duoi-thanh{position:static;flex:1;min-height:0;height:auto}
 /* Trang nằm trong một ô của cửa sổ app: tên trang đã ghi ở đầu ô, không nhắc lại */
 html.trong-khung #ten-trang{display:none}
 html.trong-khung .tt{flex:1 1 260px}

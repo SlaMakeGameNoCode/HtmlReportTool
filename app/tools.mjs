@@ -145,7 +145,8 @@ export const IMPL = {
     const tabs = r.noiDung.tab;
     if (args.tab != null && args.tab !== '') { // one tab in full: by id, else by position counted from 1
       const want = String(args.tab).trim(), t = tabs.find(x => x.id === want) || (/^\d+$/.test(want) ? tabs[Number(want) - 1] : null);
-      if (!t) throw new S.DocError(`round ${r.vong.so} of job "${args.job}" has no tab "${want}". Its tabs: ${tabs.map((x, k) => `${k + 1} "${x.id}" (${x.nhan})`).join(', ')}. Pass an id or a position.`, 'NOT_FOUND');
+      // A refusal carries no word another machine wrote: for the copy of its page the tabs are listed by id alone (an id is lower-case letters, digits and "-").
+      if (!t) throw new S.DocError(`round ${r.vong.so} of job "${args.job}" has no tab "${want}". Its tabs: ${tabs.map((x, k) => `${k + 1} "${x.id}"${out.otherMachine ? '' : ` (${x.nhan})`}`).join(', ')}. Pass an id or a position.`, 'NOT_FOUND');
       return { ...out, tab: t };
     }
     if (args.full) return { ...out, content: r.noiDung };

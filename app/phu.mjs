@@ -62,7 +62,8 @@ const suaCho = (project, viec, them) => S.withLock(TEP_CHO, async () => {
  *  came down, the number of files that went up, the number of answer files that differ there and did not come down) or
  *  { len: false, vi, chu }:
  *  vi 'tat' Tailscale is off here · 'khong-toi' no answer · 'tu-choi' refused without a reason · 'chua-xong' reached, not finished
- *  in time, or told to send again in a moment · 'loi' a file was refused. */
+ *  in time, or told to send again in a moment · 'loi' a file, or the question itself, was refused with a reason (`chu`) ·
+ *  'doi-viec' the job was deleted or begun again here while this ran. */
 async function dongBo(c, project, viec, het, hanMoi = HAN) {
   const han = () => Math.min(hanMoi, het - Date.now()), dir = S.viecDir(project, viec);
   const q = ten => `duAn=${encodeURIComponent(project)}&viec=${encodeURIComponent(viec)}${ten ? `&ten=${encodeURIComponent(ten)}` : ''}`;
@@ -70,8 +71,13 @@ async function dongBo(c, project, viec, het, hanMoi = HAN) {
   if (!meta || !Array.isArray(meta.vong)) return { len: true, ve: [], gui: 0 };   // the job is no longer here: nothing to send
   if (han() <= 0) return { len: false, vi: 'chua-xong' };
   const r = await goi(c, 'GET', `/may/viec?${q()}${typeof meta.tao === 'string' ? `&tao=${encodeURIComponent(meta.tao)}` : ''}`, { han: han() });
-  if (r.loi || r.ma !== 200) return { len: false, vi: r.loi === TAT ? 'tat' : r.loi ? 'khong-toi' : r.ma === 423 ? 'chua-xong' : 'tu-choi' };   // 423: too many calls of this machine there at once
+  // 423: too many calls of this machine there at once. An empty 403: not admitted (or no longer). Any other refusal comes with the
+  // door's reason (a project path it does not take, a job id): that reason is passed on, not mistaken for "not admitted".
+  if (r.loi || r.ma !== 200) return { len: false, vi: r.loi === TAT ? 'tat' : r.loi ? 'khong-toi' : r.ma === 423 ? 'chua-xong' : r.ma === 403 && !r.than.length ? 'tu-choi' : 'loi', chu: jp(r)?.error };
   const o = jp(r)?.tep || {}, doc = f => fsp.readFile(f).then(b => [b, bam(b)], () => [null, null]), len = [];
+  // The list above is of the job as it is here now (its `tao` went with the question). Should the job be deleted and begun again
+  // while this call runs, nothing more of it goes up and nothing that comes down is kept: those files belong to the other job.
+  const conDo = async () => (await S.readJSONor(path.join(dir, 'viec.json'), null).catch(() => null))?.tao === meta.tao;
   for (const v of meta.vong) {
     if (v.loai !== 'trang') { len.push(`vong-${v.so}.html`); continue; }
     const nd = await S.readJSONor(S.vongFile(project, viec, v.so, 'json'), null).catch(() => null);
@@ -83,6 +89,7 @@ async function dongBo(c, project, viec, het, hanMoi = HAN) {
     const [b, h] = await doc(path.join(dir, ten));
     if (!b || o[ten] === h) continue;
     if (han() <= 0) return { len: false, vi: 'chua-xong' };
+    if (!(await conDo())) return { len: false, vi: 'doi-viec' };
     const p = await goi(c, 'PUT', `/may/tep?${q(ten)}`, { than: b, han: han() });
     // 409: the job file names a round another call on this machine is still sending; 423: too many files of this machine on their
     // way at once. Both pass: the job stays in the list of what has not gone up.
@@ -97,7 +104,11 @@ async function dongBo(c, project, viec, het, hanMoi = HAN) {
     if (han() <= 0) { thieu++; continue; }
     const g = await goi(c, 'GET', `/may/tep?${q(ten)}`, { han: han() });
     if (g.ma !== 200 || (so && !jp(g))) { thieu++; continue; }
-    await S.withLock(f, () => S.writeFileAtomic(f, g.than));
+    // Written under the job's lock, the one create_round takes, after looking once more that the job is still the one asked about.
+    if (!fs.existsSync(dir) || !(await S.withLock(path.join(dir, 'viec.json'), async () => { if (!(await conDo())) return false; await S.withLock(f, () => S.writeFileAtomic(f, g.than)); return true; }))) {
+      await fsp.rmdir(dir).catch(() => {});   // the lock may have made the folder of a job that is gone: an empty folder is taken away again
+      return { len: false, vi: 'doi-viec' };
+    }
     if (so) ve.add(so);
   }
   for (const so of ve) await dungTinh(project, viec, so).catch(() => {});   // the read-only .html copy here shows the owner's answers too
@@ -131,6 +142,7 @@ export async function dongBoViec(project, viec, doc = false, het = hanChot()) {
   const note = r.vi === 'tat' ? `${ten} was not called: Tailscale is off on this machine (if it is on, this machine's address changed: doc-lab cai-dat noi ${c.ten}). ${sau}${roi}${doc ? '' : '.'}`
     : r.vi === 'khong-toi' ? `${ten} did not answer: that machine is off, or off the tailnet. ${sau}${roi}${doc ? '' : '.'}`
     : r.vi === 'chua-xong' ? `${ten} was reached, but sending did not finish in the few seconds a tool may take (a large file, or another call sending at the same moment). ${sau}${doc ? '' : '. Send it now with the command: doc-lab gui'}`
+    : r.vi === 'doi-viec' ? `The job "${viec}" was deleted or begun again on this machine while it was being sent, so this call stopped half-way: nothing of the old job was mixed into the new one. Call the tool again.`
     : r.vi === 'loi' ? `${ten} refused a file: ${r.chu || 'no reason given'}. ${sau}${doc ? '' : ' only.'}`
     : t.tinhTrang === 'cho' ? `This machine still waits for the owner to admit it to ${ten}. The owner says to the AI on "${c.ten}": "cho máy ${t.ten} vào DOC.LAB". ${sau}${doc ? '' : ' and goes up at the first doc-lab tool call after that.'}`
     : t.tinhTrang === 'go' ? `The owner has removed this machine from ${ten}. ${sau}${doc ? '' : ' only.'} To ask to join again: doc-lab cai-dat noi ${c.ten} --xin-lai`
@@ -184,7 +196,7 @@ export async function guiHet() {
     const k = await dongBo(c, p, v, Date.now() + 180000, 60000).catch(e => ({ len: false, vi: 'loi', chu: String(e.message || e) }));
     await suaCho(p, v, !k.len);
     if (k.len && !k.thieu) { xong.push([p, v]); if (k.gui) moi++; }
-    else hong.push([p, v, k.len ? 'trang đã lên, nhưng câu trả lời mới của chủ dự án chưa về kịp' : k.vi === 'loi' ? k.chu || 'máy chính từ chối một file' : k.vi === 'tu-choi' ? 'máy chính từ chối' : 'máy chính không trả lời kịp']);
+    else hong.push([p, v, k.len ? 'trang đã lên, nhưng câu trả lời mới của chủ dự án chưa về kịp' : k.vi === 'loi' ? k.chu || 'máy chính từ chối một file' : k.vi === 'tu-choi' ? 'máy chính từ chối' : k.vi === 'doi-viec' ? 'việc vừa bị xoá hoặc làm lại ở máy này trong lúc gửi; chạy lại lệnh' : 'máy chính không trả lời kịp']);
   }
   return { ...t, mayChinh: c.ten, xong, hong, moi };
 }

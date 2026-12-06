@@ -64,8 +64,8 @@ Máy phụ chỉ có công cụ cho AI: không máy chủ, không cửa sổ app
 
 | Mã thoát | Ai làm | Việc |
 |---|---|---|
-| 20, 21 | người dùng | cài Tailscale, đăng nhập cùng mạng với máy chính |
-| 22 | AI hỏi người dùng | tên máy chính không có trong mạng, hoặc hơn một máy ứng với tên đó: dòng `dừng` kê các máy; hỏi họ máy nào chạy DOC.LAB rồi chạy lại với đúng tên của nó, không tự chọn |
+| 20, 21 | người dùng | cài Tailscale, đăng nhập cùng mạng với máy chính; dòng `dừng` nói "không nêu mã của máy" thì họ cập nhật Tailscale ở máy này |
+| 22 | AI hỏi người dùng | tên máy chính không có trong mạng, hoặc hơn một máy ứng với tên đó: dòng `dừng` kê các máy bằng tên Tailscale cấp trong mạng; hỏi họ máy nào chạy DOC.LAB rồi chạy lại với đúng tên đó, không tự chọn. Chữ "tên máy tự đặt" trong dòng đó chỉ để họ nhận ra máy: lệnh không nhận tên đó |
 | 23 | người dùng, ở máy chính | cửa của máy chính không trả lời: dòng `dừng` kê những gì máy chính cần |
 | 24 | người dùng, ở máy chính | máy này đang chờ được nhận: đưa họ nguyên câu trong dòng `dừng`; họ báo đã nhận thì chạy lại |
 | 25 | người dùng quyết | họ đã gỡ máy này: hỏi họ; họ đồng ý thì chạy lại kèm `--xin-lai` |

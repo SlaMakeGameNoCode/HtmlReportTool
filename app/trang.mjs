@@ -11,7 +11,7 @@ import fs from 'node:fs';
 import fsp from 'node:fs/promises';
 import path from 'node:path';
 import crypto from 'node:crypto';
-import { DocError, banSao, checkNoiDung, checkPA, checkSo, duAnHien, duongMay, fail, khongBanSao, lapKhoi, motDong, now, readJSON, readJSONor, rememberProject, slug, tenPA, trangDir, viecDir, withLock, within, writeFileAtomic, writeJSON, DAI } from './store.mjs';
+import { DocError, banSao, checkNoiDung, checkPA, checkSo, duAnHien, duongMay, fail, khongBanSao, lanLuotBanSao, lapKhoi, motDong, now, readJSON, readJSONor, rememberProject, slug, tenPA, trangDir, viecDir, withLock, within, writeFileAtomic, writeJSON, DAI } from './store.mjs';
 export * from './store.mjs';
 
 const viecFile = (project, viec) => path.join(viecDir(project, viec), 'viec.json');
@@ -22,7 +22,9 @@ const RIENG = 'rieng';   // what "chon" holds when the chosen option is the owne
 const MAX_PA = 4;        // the most options a question takes (checkNoiDung allows 2 to 4)
 let dungTinh = null; // set by app/tinh.mjs: rebuilds the read-only .html copy of a round
 export const datDungTinh = fn => { dungTinh = fn; };
-const lamTinh = (project, viec, so) => { if (dungTinh) return dungTinh(project, viec, so).catch(() => {}); };
+// For the copy of another machine's page it takes its turn among the writes into that machine's folder (lanLuotBanSao): the copy
+// is never built into the folder of a job that was set aside or removed while it waited.
+const lamTinh = (project, viec, so) => { if (dungTinh) return lanLuotBanSao(project, () => dungTinh(project, viec, so)).catch(() => {}); };
 // The owner's answers are saved several times a minute while they type: rebuild the .html copy once things settle.
 const henTinh = new Map(); // "project|job|round" → [timer, project, job, round]
 function lamTinhTre(project, viec, so) {
@@ -44,6 +46,20 @@ export async function readViec(project, viec) {
 // cho-ban: waits for the owner. cho-ai: the owner pressed "Gửi cho AI". cu: an older round, read-only. xem: an HTML page, nothing to answer.
 const tinhTrang = (meta, v, tl) => (v.loai === 'html' ? 'xem' : v.so !== meta.vong.at(-1).so ? 'cu' : tl?.gui ? 'cho-ai' : 'cho-ban');
 const mtime = async f => { try { return Math.round((await fsp.stat(f)).mtimeMs); } catch { return 0; } };
+// What the catalog needs of a round's page and of its answers, remembered for as long as the file keeps its size and its times.
+// The catalog is built again whenever any file changes; reading every page of every job each time would grow with all that was
+// ever written, on this machine and on every machine that sends pages here. Returns [what `lam` made of the file, its mtime];
+// [null, 0] for a file that is not there or cannot be read.
+const NHO = new Map();   // file → { k: size and times, v }
+async function tomTat(file, lam) {
+  let st; try { st = await fsp.stat(file); } catch { NHO.delete(file); return [null, 0]; }
+  const k = `${st.size}:${st.mtimeMs}:${st.ctimeMs}`, c = NHO.get(file), sua = Math.round(st.mtimeMs);
+  if (c?.k === k) return [c.v, sua];
+  let v = null; try { v = lam(JSON.parse(await fsp.readFile(file, 'utf8'))); } catch { /* unreadable: counts as not there */ }
+  if (NHO.size >= 20000) NHO.delete(NHO.keys().next().value);
+  NHO.set(file, { k, v });
+  return [v, sua];
+}
 
 /** The jobs of a project, each with its rounds, newest round last. */
 export async function listViec(project) {
@@ -57,13 +73,12 @@ export async function listViec(project) {
     for (const v of meta.vong) {
       const o = { so: v.so, ten: v.ten, tao: v.tao, loai: v.loai };
       if (v.loai === 'trang') {
-        const tl = await readJSONor(vongFile(project, meta.id, v.so, 'tra-loi.json'), null).catch(() => null);
-        const nd = await readJSONor(vongFile(project, meta.id, v.so, 'json'), null).catch(() => null);
-        const cau = nd ? nd.tab.filter(t => t.pa) : [];
+        const [tl] = await tomTat(vongFile(project, meta.id, v.so, 'tra-loi.json'), j => ({ gui: j.gui || null, sua: +j.sua || 0, soGhi: Array.isArray(j.ghi) ? j.ghi.length : 0, chon: Object.keys(j.chon || {}).filter(k => j.chon[k] != null) }));
+        const [cau, suaTrang] = await tomTat(vongFile(project, meta.id, v.so, 'json'), j => j.tab.filter(t => t.pa).map(t => [t.id, t.pa.length]));   // each question: its tab id and how many options it has
         // daChon counts a question whose chosen option is the owner's own ("rieng") like any other. soPA, the number of options
         // on the page, is how a window whose event stream delivers nothing learns that addOption appended one (ui/app.js).
-        Object.assign(o, { tinhTrang: tinhTrang(meta, v, tl), soCau: cau.length, daChon: cau.filter(t => tl?.chon?.[t.id] != null).length, soGhi: tl?.ghi?.length || 0,
-          soPA: cau.reduce((n, t) => n + t.pa.length, 0), sua: Math.max(await mtime(vongFile(project, meta.id, v.so, 'json')), tl?.sua || 0) });
+        Object.assign(o, { tinhTrang: tinhTrang(meta, v, tl), soCau: cau?.length || 0, daChon: (cau || []).filter(([id]) => tl?.chon.includes(id)).length, soGhi: tl?.soGhi || 0,
+          soPA: (cau || []).reduce((n, [, k]) => n + k, 0), sua: Math.max(suaTrang, tl?.sua || 0) });
       } else Object.assign(o, { tinhTrang: 'xem', sua: await mtime(vongFile(project, meta.id, v.so, 'html')) });
       vong.push(o);
     }
@@ -199,8 +214,11 @@ function sachGhi(g, KHOI, w, canId) {
 /** The owner's answers to the newest round. Called by the app window only. `rev` is the revision the window last saw.
  *  `tao`: the page the window shows, named by the time that round was created. A job that was deleted and begun again under the
  *  same name has other pages under the same numbers (the copy of another machine's job is replaced that way, app/may.mjs): an
- *  answer given to the old page is refused, never kept as the answer to the new one. */
-export async function saveTraLoi(project, viec, so, tl, rev, tao) {
+ *  answer given to the old page is refused, never kept as the answer to the new one.
+ *  For the copy of another machine's page it takes its turn among the writes into that machine's folder (lanLuotBanSao): the
+ *  job is either still there, whole, or already gone when its turn comes. */
+export const saveTraLoi = (project, ...a) => lanLuotBanSao(project, () => luuTraLoi(project, ...a));
+async function luuTraLoi(project, viec, so, tl, rev, tao) {
   const r = await readVong(project, viec, so);
   const thay = () => fail('this page was replaced by another one after this window opened it; reload the page', 'CONFLICT');
   if (tao !== undefined && tao !== r.vong.tao) thay();
@@ -240,8 +258,9 @@ export async function saveTraLoi(project, viec, so, tl, rev, tao) {
   lamTinhTre(project, viec, so);
   return { rev: moi, sua: out.sua, gui: out.gui };
 }
-/** A picture the owner pasted. Returns its name inside the job folder ("anh/..."). */
-export async function saveAnh(project, viec, bytes) {
+/** A picture the owner pasted. Returns its name inside the job folder ("anh/..."). In its turn, like saveTraLoi. */
+export const saveAnh = (project, ...a) => lanLuotBanSao(project, () => luuAnh(project, ...a));
+async function luuAnh(project, viec, bytes) {
   await readViec(project, viec);
   if (!bytes.length || bytes.length > 12 << 20) fail('the picture is empty or larger than 12 MB');
   const h = bytes.subarray(0, 12), ext = h[0] === 0xff && h[1] === 0xd8 ? 'jpg' : h.subarray(1, 4).toString('latin1') === 'PNG' ? 'png' : h.subarray(0, 4).toString('latin1') === 'RIFF' && h.subarray(8, 12).toString('latin1') === 'WEBP' ? 'webp' : h.subarray(0, 3).toString('latin1') === 'GIF' ? 'gif' : null;

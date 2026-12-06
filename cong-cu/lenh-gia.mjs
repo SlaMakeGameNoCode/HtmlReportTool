@@ -49,7 +49,8 @@ if (ten === 'tailscale') {
   // `ten` là tên máy tự đặt (HostName), `dns` là tên Tailscale cấp cho nó trong mạng khi tên đó khác (hai máy trùng HostName thì máy đến sau có tên trong mạng khác).
   // kb.whois: { <địa chỉ>: { id, ten, os, taiKhoan } } là máy đứng sau từng địa chỉ; kb.whoisHong: lệnh whois hỏng.
   const tepF = path.join(GIA, 'funnel.json'), quyen = kb.quyen || ['https', 'funnel'], KHONG_CHAY = "failed to connect to local tailscaled; it doesn't appear to be running (sudo systemctl start tailscaled ?)\n";
-  const MANG = TEN_MAY.split('.').slice(1).join('.'), may1 = m => ({ ID: m.id, HostName: m.ten, DNSName: `${m.dns || m.ten}.${MANG}.`, OS: m.os || 'linux', TailscaleIPs: [m.ip, 'fd7a:115c:a1e0::1'], Online: m.online !== false });
+  // `dnsDay`: tên đầy đủ của một máy thuộc mạng khác được chia sẻ sang (nhãn đầu của nó có thể trùng với một máy trong mạng này). `id` bỏ trống: Tailscale không nêu mã của máy đó.
+  const MANG = TEN_MAY.split('.').slice(1).join('.'), may1 = m => ({ ID: m.id, HostName: m.ten, DNSName: m.dnsDay ? `${m.dnsDay}.` : `${m.dns || m.ten}.${MANG}.`, OS: m.os || 'linux', TailscaleIPs: [m.ip, 'fd7a:115c:a1e0::1'], Online: m.online !== false });
   if (ts[0] === 'status' && ts.includes('--json')) {
     if (kb.tailscale === 'khong-chay') loi(KHONG_CHAY);
     ra(JSON.stringify({ Version: '1.104.7', BackendState: kb.trangThai || 'Running', Self: { ...may1({ id: 'nMayNayCNTRL', ten: TEN_MAY.split('.')[0], ip: kb.ip ?? '127.0.0.2' }), DNSName: TEN_MAY && TEN_MAY + '.', CapMap: Object.fromEntries(quyen.map(q => [q, null])) }, CertDomains: quyen.includes('https') ? [TEN_MAY] : null,

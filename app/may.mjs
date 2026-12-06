@@ -34,7 +34,10 @@ import * as S from './trang.mjs';
 export const CONG = +process.env.DOCLAB_MAY_PORT || 8162;
 const TEP = path.join(S.DATA, 'nhieu-may.json'), CHO_TOI_DA = 8, CHO_HAN = 7 * 86400000;   // waiting requests: at most 8, each for 7 days
 const MAX = { 'viec.json': 1 << 20, trang: 8 << 20, html: 20 << 20, anh: 12 << 20, duAn: 200, viec: 500, anhMoiViec: 1000, duong: 400,
-  cungLuc: 4, viecMay: 2000, may: (+process.env.DOCLAB_MAY_MAX_MB > 0 ? +process.env.DOCLAB_MAY_MAX_MB : 2048) * 1048576 };   // cungLuc: requests of one machine answered at one moment; viecMay: jobs one machine may have here, over all its projects; may: bytes one machine's space may hold
+  cungLuc: 4, viecMay: 2000, vongMay: 20000, noiMotMay: 8, noi: 256, may: (+process.env.DOCLAB_MAY_MAX_MB > 0 ? +process.env.DOCLAB_MAY_MAX_MB : 2048) * 1048576 };
+// cungLuc: requests of one machine answered at one moment; viecMay, vongMay: jobs and rounds one machine may have here, over all its
+// projects (the catalog lists every one of them); noiMotMay, noi: connections the door holds for one address, and in all; may: bytes
+// one machine's space may hold.
 const CODES = { NOT_FOUND: 404, FORBIDDEN: 403, CONFLICT: 409, BUSY: 423, BAD_REQUEST: 400 }, KHOA = /^[A-Za-z0-9_-]{43}$/;
 const log = (...a) => console.log(new Date().toLocaleString('sv-SE'), ...a);
 const bam = s => crypto.createHash('sha256').update(s).digest('hex');
@@ -115,33 +118,53 @@ function nhanVao(ten) {
   delete tt.cho[id]; delete tt.go[id]; ghi(); dau(id, false); noi.doi();
   log(`machines: "${c.ten}" is admitted`);
 }
-// One write or removal at a time per machine. A file that was on its way when the owner removed the machine finds it gone when
-// its turn comes (conNhan) and is dropped; a file never lands in a space that is being emptied.
-const xep = new Map();   // machine id → the last write or removal of that machine
-const lanLuot = (id, lam) => { const p = (xep.get(id) || Promise.resolve()).then(() => lam()); xep.set(id, p.catch(() => {})); return p; };
+// One write or removal at a time per machine, in the order the server keeps for everything written into that machine's folder
+// (lanLuotMay in app/store.mjs: the owner's answers to its pages take their turn there too). A file that was on its way when the
+// owner removed the machine finds it gone when its turn comes (conNhan) and is dropped; a file never lands in a space that is
+// being emptied.
+const lanLuot = (id, lam) => S.lanLuotMay(path.basename(khoCua(id)), lam);
 const conNhan = m => cua(tt.may, m.id)?.bam === m.bam;   // still the machine this request was admitted as
 function bo(ten, xoa) {
   const id = idCua(ten, tt.cho, tt.may, tt.go);
   return lanLuot(id, async () => {
     const m = cua(tt.may, id);
     delete tt.cho[id];
-    if (m) { tt.go[id] = { ten: m.ten, os: m.os, taiKhoan: m.taiKhoan, bam: m.bam, luc: Date.now() }; delete tt.may[id]; dau(id, true); log(`machines: "${m.ten}" is removed: its key no longer works`); }
-    if (xoa && cua(tt.go, id)) { await fsp.rm(khoCua(id), { recursive: true, force: true }); dung.delete(id); }
+    if (m) { tt.go[id] = { ten: m.ten, os: m.os, taiKhoan: m.taiKhoan, bam: m.bam, luc: Date.now() }; delete tt.may[id]; }
     for (const cu of Object.keys(tt.go).sort((a, b) => tt.go[b].luc - tt.go[a].luc).slice(20)) delete tt.go[cu];
-    ghi(); noi.doi();
+    ghi();   // first of all the machine is out, on disk too: whatever becomes of its files below, its key stays dead after a restart
+    if (m) { log(`machines: "${m.ten}" is removed: its key no longer works`); try { dau(id, true); } catch { /* a marker that cannot be written leaves the pages readable */ } }
+    if (xoa && cua(tt.go, id)) {
+      // Moved out of sight in one step, then deleted: nothing lists or opens a folder that is half gone.
+      const rac = path.join(S.KHO_MAY, `.xoa-${path.basename(khoCua(id))}-${Date.now()}`);
+      const coDo = await fsp.rename(khoCua(id), rac).then(() => true, e => (e.code === 'ENOENT' ? false : Promise.reject(e)));
+      dung.delete(id);
+      if (coDo) await fsp.rm(rac, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 }).catch(e => log(`machines: the pages of a removed machine are out of the catalog, but their folder could not be deleted yet (${e.code || e.message}); it is deleted when the server starts`));
+    }
+    noi.doi();
   });
 }
-// What one machine's space holds: bytes (`n`) and jobs (`v`, the folders under docs/trang of its projects, those set aside too).
-// Counted on disk at most once a minute, and added to as its files come in. A file counts as the 4 KB blocks it takes, so a
-// flood of tiny files fills the space as one large file would, and the number of files a machine can leave here is bounded too.
+// Folders of removed machines that could not be deleted at the time (the server stopped in the middle) go when the door module loads.
+async function donRac() { for (const d of await fsp.readdir(S.KHO_MAY).catch(() => [])) if (d.startsWith('.xoa-')) await fsp.rm(path.join(S.KHO_MAY, d), { recursive: true, force: true, maxRetries: 3, retryDelay: 100 }).catch(() => {}); }
+// What one machine's space holds: bytes (`n`), jobs (`v`, the folders under docs/trang of its projects, those set aside too) and
+// rounds (`r`, counted once whether a round has a page, an .html file or both). Counted on disk at most once a minute, and added
+// to as its files come in. A file counts as the 4 KB blocks it takes, so a flood of tiny files fills the space as one large file
+// would, and the number of files a machine can leave here is bounded too.
 const chiem = n => Math.max(1, Math.ceil(n / 4096)) * 4096;
-const dung = new Map();   // machine id → { n, v, het }
+const dung = new Map();   // machine id → { n, v, r, het }
 async function dungLuong(id) {
   const c = dung.get(id);
   if (c && Date.now() < c.het) return c;
-  const o = { n: 0, v: 0, het: Date.now() + 60000 };
-  // sau: how deep `d` is below the machine's space. 0 holds its projects, 3 (<project>/docs/trang) holds its jobs.
-  const dem = async (d, sau) => { for (const e of await fsp.readdir(d, { withFileTypes: true }).catch(() => [])) { const f = path.join(d, e.name); if (e.isDirectory()) { if (sau === 3) o.v++; await dem(f, sau + 1); } else if (e.isFile()) o.n += chiem(await fsp.stat(f).then(s => s.size, () => 0)); } };
+  const o = { n: 0, v: 0, r: 0, het: Date.now() + 60000 };
+  // sau: how deep `d` is below the machine's space. 0 holds its projects, 3 (<project>/docs/trang) its jobs, 4 the files of one job.
+  const dem = async (d, sau) => {
+    const vong = new Set();
+    for (const e of await fsp.readdir(d, { withFileTypes: true }).catch(() => [])) {
+      const f = path.join(d, e.name);
+      if (e.isDirectory()) { if (sau === 3) o.v++; await dem(f, sau + 1); }
+      else if (e.isFile()) { o.n += chiem(await fsp.stat(f).then(s => s.size, () => 0)); const so = sau === 4 && e.name.match(/^vong-(\d+)\.(json|html)$/)?.[1]; if (so) vong.add(so); }
+    }
+    o.r += vong.size;
+  };
   await dem(khoCua(id), 0);
   dung.set(id, o);
   return o;
@@ -208,6 +231,11 @@ async function nhanTep(m, q, req) {
     if (!fs.existsSync(goc) && await dem(khoCua(m.id)) >= MAX.duAn) S.fail(`this machine already has ${MAX.duAn} projects here`, 'FORBIDDEN');
     if (viecMoi && await dem(S.trangDir(goc)) >= MAX.viec) S.fail(`this project already has ${MAX.viec} jobs here`, 'FORBIDDEN');
     if (viecMoi && cho.v >= MAX.viecMay) S.fail(`this machine already has ${MAX.viecMay} jobs here, over all its projects`, 'FORBIDDEN');
+    const vongMoi = so > 0 && !['json', 'html'].some(d => fs.existsSync(S.vongFile(goc, q.viec, so, d)));
+    if (vongMoi && cho.r >= MAX.vongMay) S.fail(`this machine already has ${MAX.vongMay} rounds here, over all its jobs`, 'FORBIDDEN');
+    // No room left: said before the file is read as a page, so a machine that is full cannot keep this server busy checking pages.
+    const day = n => S.fail(`the pages of this machine already take ${Math.round(cho.n / 1048576)} MB here (${n} more would not fit), and ${Math.round(MAX.may / 1048576)} MB is the most one machine may take. To free room the owner removes this machine together with its pages on the main machine (doc-lab may bo ${m.ten} --xoa) and admits it again; single jobs cannot be removed there yet.`, 'FORBIDDEN');
+    if (cho.n + chiem(b.length) > MAX.may + 65536) day(`${Math.ceil(b.length / 1024)} KB`);
     const json = v => JSON.stringify(v, null, 1) + '\n';   // written as the store writes, so an unchanged file has the same bytes on both machines
     let ra = b;
     if (loai === 'trang') ra = json(trang(b));
@@ -227,8 +255,8 @@ async function nhanTep(m, q, req) {
       if (!fs.existsSync(path.join(dir, ten)) && await dem(path.join(dir, 'anh')) >= MAX.anhMoiViec) S.fail(`this job already has ${MAX.anhMoiViec} pictures here`, 'FORBIDDEN');
     }
     const nang = chiem(Buffer.byteLength(ra));
-    if (cho.n + nang > MAX.may) S.fail(`the pages of this machine already take ${Math.round(cho.n / 1048576)} MB here, and ${Math.round(MAX.may / 1048576)} MB is the most one machine may take. To free room the owner removes this machine together with its pages on the main machine (doc-lab may bo ${m.ten} --xoa) and admits it again; single jobs cannot be removed there yet.`, 'FORBIDDEN');
-    await S.writeFileAtomic(path.join(dir, ten), ra); cho.n += nang; if (viecMoi) cho.v++;
+    if (cho.n + nang > MAX.may) day(`${Math.ceil(nang / 1024)} KB`);
+    await S.writeFileAtomic(path.join(dir, ten), ra); cho.n += nang; if (viecMoi) cho.v++; if (vongMoi) cho.r++;
     // A round with questions has no .html of that machine's making: one sent before the page itself is dropped as the page arrives.
     if (loai === 'trang') await fsp.rm(S.vongFile(goc, q.viec, so, 'html'), { force: true });
     if (loai !== 'viec.json') return { ok: true };
@@ -242,15 +270,14 @@ async function lietKe(m, q) {
   const goc = gocDuAn(m, q.duAn), dir = S.viecDir(goc, q.viec), tepViec = S.viecFile(goc, q.viec);
   // The job that machine has now is not the one copied here under this name (its folder was deleted there and the job begun
   // again): the old copy, with the answers given to those pages, is set aside in a hidden folder, so no old answer ever shows
-  // as the answer to a new page. Done under the job's lock, which saving an answer takes too (saveTraLoi in app/trang.mjs): an
-  // answer on its way to the old page lands in the old copy or is refused, never in the new job's folder.
+  // as the answer to a new page. Done in this machine's turn, which saving an answer takes too (saveTraLoi in app/trang.mjs): an
+  // answer on its way to the old page is written into the old copy before this, or refused after it, never kept in the new job's
+  // folder. No file lock is held in a copy while its folder is moved: nothing but this server writes there.
   const khac = async () => { const cu = await S.readJSONor(tepViec, null).catch(() => null); return !!cu && typeof q.tao === 'string' && !!q.tao && cu.tao !== q.tao; };
-  if (await khac()) await lanLuot(m.id, () => S.withLock(tepViec, async () => {
+  if (await khac()) await lanLuot(m.id, async () => {
     if (!conNhan(m) || !(await khac())) return;
-    const cat = path.join(S.trangDir(goc), `.cu-${q.viec}-${Date.now()}`);
-    await fsp.rename(dir, cat);
-    await fsp.rm(path.join(cat, 'viec.json.lock'), { force: true });   // the lock file went along with the folder
-  }));
+    await fsp.rename(dir, path.join(S.trangDir(goc), `.cu-${q.viec}-${Date.now()}`));
+  });
   const tep = {};
   for (const d of ['', 'anh/']) for (const e of await fsp.readdir(path.join(dir, d), { withFileTypes: true }).catch(() => [])) {
     if (e.isFile() && !e.name.startsWith('.') && !/\.(tmp|lock)$/.test(e.name)) tep[d + e.name] = bam(await fsp.readFile(path.join(dir, d, e.name)));
@@ -319,10 +346,19 @@ function mo() {
       : !/^\d{1,3}(\.\d{1,3}){3}$/.test(ip) || ip === '0.0.0.0' || ip === '127.0.0.1' ? `tailscale named "${ip.slice(0, 40)}", which is not an address the door may listen on` : '';
     if (hong || !tt.on) return thuLai(hong);
     await new Promise(xong => {
-      // A request has two minutes to arrive whole, and the door holds a bounded number of connections: a device that opens many
-      // and sends slowly takes neither the server's memory nor its file handles. What is not a well-formed request gets no answer.
-      const s = http.createServer({ requestTimeout: 120000, headersTimeout: 15000, keepAliveTimeout: 5000 }, (req, res) => { xuLy(req, res).catch(() => res.destroy()); });
-      s.maxConnections = 64;
+      // A request has two minutes to arrive whole, and the door holds a bounded number of connections, a few for each address: a
+      // device that opens many and sends slowly, or sends nothing, takes neither the server's memory nor its file handles, nor the
+      // place of another machine (any device of the tailnet reaches this port, also one that was never admitted). What is not a
+      // well-formed request gets no answer.
+      const s = http.createServer({ requestTimeout: 120000, headersTimeout: 15000, keepAliveTimeout: 5000, connectionsCheckingInterval: 5000 }, (req, res) => { xuLy(req, res).catch(() => res.destroy()); });
+      s.maxConnections = MAX.noi;
+      const noiTu = new Map();   // address → connections open from it
+      s.on('connection', sk => {
+        const a = sk.remoteAddress || '?', n = (noiTu.get(a) || 0) + 1;
+        if (n > MAX.noiMotMay) return sk.destroy();
+        noiTu.set(a, n);
+        sk.once('close', () => { const k = noiTu.get(a) - 1; if (k > 0) noiTu.set(a, k); else noiTu.delete(a); });
+      });
       s.on('clientError', (_e, sk) => sk.destroy());
       s.on('checkContinue', (_req, res) => tra(res, 403, ''));
       s.on('error', e => { if (nghe === s) { nghe = null; ipNghe = null; } thuLai(`${ip}:${CONG}: ${e.code || e.message}`); xong(); });
@@ -334,7 +370,7 @@ function mo() {
 function dong() { clearTimeout(hen); hen = null; const s = nghe; nghe = null; ipNghe = null; if (s) { s.close(); s.closeAllConnections(); } }
 
 /* ───────── for the server: start, and what its routes for this machine's owner call (GET and POST /api/may) ───────── */
-export function khoiDong(muon) { noi = { ...noi, ...muon }; doc(); if (tt.on) mo(); }
+export function khoiDong(muon) { noi = { ...noi, ...muon }; doc(); donRac().catch(() => {}); if (tt.on) mo(); }
 export const dangBat = () => tt.on;   // while the door is on, the server does not exit for idleness
 export const tomTat = () => ({ on: tt.on, address: ipNghe ? `${ipNghe}:${CONG}` : null, admitted: Object.keys(tt.may).length, waiting: Object.keys(tt.cho).length });
 export function xem() {

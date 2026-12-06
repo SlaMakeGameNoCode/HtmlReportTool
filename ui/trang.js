@@ -429,11 +429,11 @@ function giuConTro(e) {
 }
 
 /* ───────── gửi cho AI ───────── */
-// Lời nhắn để dán vào chat. Dự án nằm ở máy khác thì lời nhắn dành cho AI ở máy đó: nó nêu tên máy, và file câu trả lời theo đường
-// dẫn ở máy đó (máy chủ ghép sẵn, đúng dấu ngăn thư mục của máy đó). File đó có nội dung mới sau khi AI ở đó gọi get_answers.
-// Ở lời nhắn đó, việc được gọi bằng mã của nó chứ không bằng tên: tên việc là chữ do máy kia viết, còn mã chỉ gồm chữ thường, số và
-// dấu gạch ngang, nên không gì máy kia gửi lên chen được một câu vào lời chủ dự án sẽ dán cho AI.
-const loiNhan = () => (R.may ? `Tôi trả lời xong trên DOC.LAB, phần của máy “${R.may.ten}”: việc “${R.viec.id}”, vòng ${R.vong.so}. Đọc bằng get_answers; câu trả lời được lưu về file ${R.may.tepTraLoi}`
+// Lời nhắn để dán vào chat. Dự án nằm ở máy khác thì lời nhắn dành cho AI ở máy đó: nó nêu tên máy (tên chủ dự án đã thấy lúc nhận
+// máy đó), mã của việc và số vòng. Tên việc và đường dẫn dự án là chữ do máy kia tự viết; đưa chúng vào đây thì một máy bị chiếm
+// chen được một câu vào lời chủ dự án sẽ dán cho AI, mà AI coi lời đó là của chủ dự án. Mã của việc cũng do máy kia đặt, nhưng chỉ
+// gồm chữ thường, số và dấu gạch ngang, nhiều nhất 64 ký tự; lời nhắn nói rõ nó chỉ là mã để tra.
+const loiNhan = () => (R.may ? `Tôi trả lời xong trên DOC.LAB, phần của máy “${R.may.ten}”: việc mang mã “${R.viec.id}” (mã chỉ để tra), vòng ${R.vong.so}. Đọc bằng get_answers.`
   : `Tôi trả lời xong trên DOC.LAB: việc “${R.viec.ten}”, vòng ${R.vong.so}. File câu trả lời: ${R.duAn}/${R.tepTraLoi}`);
 function gui() {
   chotNhap();
@@ -596,7 +596,8 @@ async function xemLai() {
 // Máy chủ báo khi file của việc đổi: việc có vòng mới (viec.json), hoặc AI thêm phương án vào trang này (file của vòng).
 function khiDoi(d) {
   if (khoa || !d || d.duAn !== NOI.duAn) return;
-  if (d.tep === `${NOI.viec}/vong-${NOI.vong}.json` || d.tep === `${NOI.viec}/viec.json`) xemLai();
+  // "*": rất nhiều file của dự án vừa đổi cùng lúc, máy chủ báo gộp một lần thay vì báo từng file.
+  if (d.tep === '*' || d.tep === `${NOI.viec}/vong-${NOI.vong}.json` || d.tep === `${NOI.viec}/viec.json`) xemLai();
 }
 // Cửa sổ app giữ một đường nối sự kiện tới máy chủ và phát lại cho mọi trang qua kênh 'doclab'. Trang chỉ tự nối khi không có
 // cửa sổ app nào: trình duyệt cho mỗi máy chủ 6 đường nối, mỗi trang giữ một đường thì mở vài trang là nghẽn.
@@ -633,11 +634,18 @@ function noiKenh() {
 // Trang lưu sẵn (một file HTML được đưa vào việc) mở ở cửa sổ riêng: luôn nằm trong một khung bị chốt, không bao giờ là trang của
 // chính cửa sổ. Là trang của cửa sổ thì chữ lệnh trong nó tự đưa được cửa sổ sang một địa chỉ khác, mà cửa sổ app không hiện địa
 // chỉ. Trong khung thì nó không ra khỏi khung được (frame-src 'self' của trang này) và không đụng được tới cửa sổ.
+// Trang lưu sẵn do một máy khác gửi lên thì không chạy chữ lệnh nào (khung không có allow-scripts, và máy chủ gửi kèm luật cấm
+// chữ lệnh): chữ lệnh trong trang có thể, sau một lần bấm, đặt một câu của nó vào bộ nhớ tạm, mà thứ chủ dự án dán vào chat là
+// lời của chủ dự án. Phía trên khung có một dòng của chính DOC.LAB nói trang này của máy nào, để trang không tự nhận là DOC.LAB được.
 function hienTrangLuu() {
   document.title = `${R.vong.ten} · DOC.LAB`;
   const k = document.createElement('iframe');
-  k.className = 'khung-luu'; k.title = R.vong.ten; k.setAttribute('sandbox', 'allow-scripts'); k.src = '/api/html?' + thamSo();
-  document.body.replaceChildren(k);
+  k.className = 'khung-luu'; k.title = R.vong.ten; k.setAttribute('sandbox', R.may ? '' : 'allow-scripts'); k.src = '/api/html?' + thamSo();
+  if (!R.may) return document.body.replaceChildren(k);
+  const d = document.createElement('div');
+  d.className = 'thanh-luu'; d.textContent = `Trang HTML do AI ở máy ${R.may.ten} gửi lên${R.may.daGo ? ' (máy đã gỡ)' : ''}. Chỉ để đọc: chữ lệnh trong trang không chạy, và nút trong trang không phải nút của DOC.LAB.`;
+  k.classList.add('duoi-thanh'); document.body.classList.add('co-thanh');
+  document.body.replaceChildren(d, k);
 }
 async function khoiDong() {
   if (TINH) { R = TINH; khoa = true; }

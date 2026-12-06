@@ -24,8 +24,9 @@
 //   lệnh tailscale: 10 máy chưa có Tailscale · 11 Tailscale chưa chạy hoặc chưa đăng nhập · 12 mạng chưa bật chứng chỉ HTTPS
 //                   13 mạng chưa bật Funnel · 14 cần quyền quản trị cho một lệnh · 15 cổng 443 đang phục vụ thứ khác
 //   lệnh nhieu-may: 10 và 11 như trên
-//   lệnh noi:       20 máy chưa có Tailscale · 21 Tailscale chưa chạy, chưa đăng nhập, hoặc chưa có địa chỉ IPv4
-//                   22 mạng không có máy tên đó, hoặc có hơn một máy ứng với tên đó · 23 máy chính không trả lời ở cửa của nó
+//   lệnh noi:       20 máy chưa có Tailscale · 21 Tailscale chưa chạy, chưa đăng nhập, chưa có địa chỉ IPv4, hoặc bản Tailscale ở
+//                   đây không nêu mã của máy chính · 22 mạng không có máy mang tên đó (tên Tailscale cấp trong mạng, hoặc địa chỉ
+//                   của máy trong mạng), hoặc có hơn một máy ứng với tên đó · 23 máy chính không trả lời ở cửa của nó
 //                   24 đã xin, đang chờ chủ dự án nhận ở máy chính · 25 chủ dự án đã gỡ máy này · 26 máy chính từ chối lời xin
 //                   27 tên máy chính giờ là của một máy khác với máy đã nối
 // Khoá của máy phụ nằm trong <thư mục dữ liệu>/may-chinh.json, chỉ người dùng của máy đọc được. Bộ cài không bao giờ in nó ra.
@@ -503,22 +504,30 @@ async function noi() {
   // tại chỗ, và không gói nào mang khoá hay trang đi ra một mạng khác.
   const { st } = tsChay(20, lai), ten1 = m => String(m.DNSName || '').replace(/\.$/, '').toLowerCase(), ds = [...Object.values(st.Peer || {}), st.Self];
   const v4 = x => (x?.TailscaleIPs || []).find(a => /^\d+(\.\d+){3}$/.test(a)) || null;
-  // Máy nào mang tên đó. Tên trong mạng (Tailscale cấp, mỗi máy một tên) được xét trước; tên máy tự đặt (HostName) chỉ được dùng khi
-  // không tên trong mạng nào khớp. Có hơn một máy khớp thì dừng: khoá và trang không đi tới một máy chỉ vì nó mang cùng một cái tên.
-  const theoMang = ds.filter(x => ten1(x) === k || ten1(x).split('.')[0] === k), khop = theoMang.length ? theoMang : ds.filter(x => String(x.HostName || '').toLowerCase() === k), coDC = khop.filter(v4);
-  const ke1 = x => `${ten1(x) || x.HostName}${x.HostName && String(x.HostName).toLowerCase() !== ten1(x).split('.')[0] ? ` (tên máy tự đặt: ${x.HostName})` : ''}`;
-  if (coDC.length > 1) dung(22, `Mạng Tailscale của máy này có ${coDC.length} máy ứng với tên "${mayChinh}": ${coDC.map(ke1).join(', ')}. Hỏi người dùng máy nào đang chạy DOC.LAB, rồi chạy lại với tên đầy đủ của máy đó: node cai-dat.mjs noi <tên đầy đủ>`);
-  const m = coDC[0], tenNay = String(st.Self.HostName || os.hostname()), ip = v4(m), tu = v4(st.Self), idMay = typeof m?.ID === 'string' && /^[A-Za-z0-9]{1,64}$/.test(m.ID) ? m.ID : '';
-  if (!ip) dung(22, `Mạng Tailscale của máy này không có máy nào tên "${mayChinh}"${khop.length ? ' có địa chỉ IPv4' : ''}. Các máy đang thấy: ${ds.filter(x => x !== st.Self && v4(x)).map(x => ten1(x).split('.')[0] || x.HostName).slice(0, 12).join(', ') || 'không có máy nào'}. Dùng đúng tên của máy đang chạy DOC.LAB (trên máy đó: tailscale status), rồi chạy lại: node cai-dat.mjs noi <tên máy chính>`);
+  // Máy nào mang tên đó. Chỉ xét thứ Tailscale cấp, là thứ một máy không tự đặt được: tên của nó trong mạng (tên đầy đủ, hoặc nhãn
+  // đầu của tên đó), hoặc địa chỉ IPv4 của nó trong mạng khi người dùng nêu một địa chỉ. Tên máy tự đặt (HostName) không được dùng
+  // để tìm: máy nào cũng tự đặt được một cái tên bất kỳ, kể cả tên của máy chính hay một dãy số giống địa chỉ. Hơn một máy khớp thì
+  // dừng, kể cả khi chỉ một máy trong đó có địa chỉ IPv4: khoá và trang không đi tới một máy chỉ vì nó mang cùng một cái tên.
+  const laDC = /^\d+(\.\d+){3}$/.test(k), khop = ds.filter(x => (laDC ? (x?.TailscaleIPs || []).includes(k) : !!ten1(x) && (ten1(x) === k || ten1(x).split('.')[0] === k)));
+  // Tên máy tự đặt chỉ được in ra làm gợi ý, và chỉ phần chữ, số, dấu chấm, gạch: nó là chữ của máy khác, AI ở đây sẽ đọc dòng này.
+  const tuDat = x => String(x.HostName || '').replace(/[^A-Za-z0-9._-]/g, '').slice(0, 63);
+  const keTen = (x, ten) => `${ten || '(chưa có tên trong mạng)'}${tuDat(x) && tuDat(x).toLowerCase() !== ten1(x).split('.')[0] ? ` (tên máy tự đặt: ${tuDat(x)})` : ''}`;
+  const ke1 = x => keTen(x, ten1(x)), ke0 = x => keTen(x, ten1(x).split('.')[0]);   // bằng tên đầy đủ khi phải phân biệt hai máy, bằng nhãn đầu khi chỉ kể các máy đang thấy
+  if (khop.length > 1) dung(22, `Mạng Tailscale của máy này có ${khop.length} máy ứng với tên "${mayChinh}": ${khop.map(ke1).join(', ')}. Hỏi người dùng máy nào đang chạy DOC.LAB, rồi chạy lại với tên đầy đủ của máy đó: node cai-dat.mjs noi <tên đầy đủ>`);
+  const m = khop[0], tenNay = String(st.Self.HostName || os.hostname()), ip = v4(m), tu = v4(st.Self), idMay = typeof m?.ID === 'string' && /^[A-Za-z0-9]{1,64}$/.test(m.ID) ? m.ID : '';
+  if (!ip) dung(22, `Mạng Tailscale của máy này không có máy nào tên "${mayChinh}"${khop.length ? ' có địa chỉ IPv4' : ''}. Các máy đang thấy: ${ds.filter(x => x !== st.Self && v4(x)).map(ke0).slice(0, 12).join(', ') || 'không có máy nào'}. Dùng tên trong mạng của máy đang chạy DOC.LAB (lệnh doc-lab cai-dat nhieu-may ở máy đó in ra tên này), rồi chạy lại: node cai-dat.mjs noi <tên máy chính>`);
   if (!tu) dung(21, `Tailscale trên máy này chưa có địa chỉ IPv4, nên chưa gọi được máy chính. Người dùng xem lại bằng  tailscale ip -4 . ${lai}`);
+  // Mã Tailscale đánh cho máy đó là thứ máy này nhớ về máy chính. Không có mã thì không nối: về sau sẽ không còn gì để nhận ra đúng máy.
+  if (!idMay) dung(21, `Tailscale trên máy này không nêu mã của máy "${mayChinh}", nên máy này không ghi nhớ được đó là máy nào. Người dùng cập nhật Tailscale trên máy này. ${lai}`);
   // Khoá riêng của máy này: sinh ở đây, nằm trong thư mục dữ liệu, đi tới máy chính trong lời xin. Không bao giờ được in ra.
   // --xin-lai: khoá mới chỉ được sinh khi máy chính nói máy này đã bị gỡ, nên chạy lại lệnh có --xin-lai không sinh thêm khoá.
   const cu = P.cauHinh(), cungMay = !!cu && nhan1(cu.ten) === nhan1(mayChinh), cong = +process.env.DOCLAB_MAY_PORT || (cungMay && cu.cong) || 8162;
-  // File nối ghi cả mã Tailscale đánh cho máy chính. Lần chạy sau, cái tên đó mà trỏ tới một máy mang mã khác, hoặc một máy
-  // Tailscale không nêu mã, thì dừng trước khi gửi bất cứ gì: khoá của máy này và các trang của nó chỉ đi tới đúng máy đã nối.
-  if (cungMay && cu.id && cu.id !== idMay) dung(27, `Tên "${mayChinh}" giờ là của một máy khác với máy chính mà máy này đã nối. Chưa có gì được gửi tới máy đó, và file nối còn nguyên. Hỏi người dùng: máy chính có vừa được cài lại Tailscale hoặc đổi tên không? Đúng vậy thì gỡ bằng  doc-lab cai-dat go , rồi nối lại: node cai-dat.mjs noi ${mayChinh} (máy này xin vào lại bằng một khoá mới). Không phải vậy thì đừng nối: một máy khác trong mạng đang mang tên của máy chính.`);
+  // File nối ghi cả mã Tailscale đánh cho máy chính. Lần chạy sau, cái tên đó mà trỏ tới một máy mang mã khác thì dừng trước khi
+  // gửi bất cứ gì: khoá của máy này và các trang của nó chỉ đi tới đúng máy đã nối. File nối không có mã cũng dừng ở đây: không có
+  // gì để so thì không coi là đúng máy.
+  if (cungMay && cu.id !== idMay) dung(27, `Tên "${mayChinh}" giờ là của một máy khác với máy chính mà máy này đã nối. Chưa có gì được gửi tới máy đó, và file nối còn nguyên. Hỏi người dùng: máy chính có vừa được cài lại Tailscale hoặc đổi tên không? Đúng vậy thì gỡ bằng  doc-lab cai-dat go , rồi nối lại: node cai-dat.mjs noi ${mayChinh} (máy này xin vào lại bằng một khoá mới). Không phải vậy thì đừng nối: một máy khác trong mạng đang mang tên của máy chính.`);
   const moi = !cungMay || (xinLai && (await P.toi({ ...cu, ip, tu, cong }, 5000)).tinhTrang === 'go');
-  const c = { ten: mayChinh, ...(idMay ? { id: idMay } : {}), ip, tu, cong, khoa: moi ? crypto.randomBytes(32).toString('base64url') : cu.khoa };
+  const c = { ten: mayChinh, id: idMay, ip, tu, cong, khoa: moi ? crypto.randomBytes(32).toString('base64url') : cu.khoa };
   await viec(`file nối với máy chính, kèm khoá riêng của máy này (${gon(P.TEP)})`, () => (moi ? (cungMay ? 'máy này đã bị gỡ: xin lại bằng một khoá mới' : 'chưa có') : JSON.stringify(cu) !== JSON.stringify(c) ? 'địa chỉ của máy chính hoặc của máy này đã đổi' : (fs.statSync(P.TEP).mode & 0o777) !== 0o600 ? 'người khác trên máy còn đọc được file' : ''), () => ghi(P.TEP, JSON.stringify(c, null, 1) + '\n', 0o600));
   if (hong) return;
   if (xem) { in1('sẽ làm', `xin vào DOC.LAB của máy "${mayChinh}", rồi chờ chủ dự án nhận ở máy đó`); return console.log('Chỉ xem: chưa có gì trên máy bị đổi.'); }

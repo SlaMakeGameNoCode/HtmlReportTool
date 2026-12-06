@@ -113,7 +113,10 @@ function napMucLuc() {
 }
 
 /* ───────── các ô trang ───────── */
-const duongTrang = x => { const q = `duAn=${encodeURIComponent(x.duAn)}&viec=${encodeURIComponent(x.viec)}&vong=${x.v.so}`; return x.v.loai === 'trang' ? `/trang.html?${q}` : `/api/html?${q}`; };
+// Trang lưu sẵn của chính máy này nằm thẳng trong ô, trong khung bị chốt. Trang lưu sẵn do máy khác gửi lên thì đi qua trang.html:
+// trang đó đặt một dòng của DOC.LAB lên trên và hiện nó mà không chạy chữ lệnh nào (ui/trang.js, hienTrangLuu).
+const quaTrang = x => x.v.loai === 'trang' || !!x.may;
+const duongTrang = x => { const q = `duAn=${encodeURIComponent(x.duAn)}&viec=${encodeURIComponent(x.viec)}&vong=${x.v.so}`; return quaTrang(x) ? `/trang.html?${q}` : `/api/html?${q}`; };
 function veO(i) {
   const el = document.querySelector(`.o-trang[data-o="${i}"]`), than = el.querySelector('.o-than');
   if (O[i].khoa && !tim1(O[i].khoa) && DS.length) O[i].khoa = null;   // trang không còn trong mục lục
@@ -129,7 +132,7 @@ function veO(i) {
   if (!x) than.innerHTML = `<p class="trong">${chia ? 'Bấm một trang trong danh mục để mở ở ô này.' : 'Bấm một trang trong danh mục để đọc.'}</p>`;
   else if (!cu || cu.dataset.src !== src) {
     // Trang HTML lưu sẵn chạy không có nguồn gốc riêng: nó không gọi được máy chủ của app và không đọc được dữ liệu của cửa sổ này.
-    than.innerHTML = `<iframe title="${esc(x.v.ten)}" data-src="${esc(src)}" src="${esc(src)}"${x.v.loai === 'trang' ? '' : ' sandbox="allow-scripts"'}></iframe>`;
+    than.innerHTML = `<iframe title="${esc(x.v.ten)}" data-src="${esc(src)}" src="${esc(src)}"${quaTrang(x) ? '' : ' sandbox="allow-scripts"'}></iframe>`;
   }
 }
 function datHoat(i) { hoat = chia ? i : 0; document.querySelectorAll('.o-trang').forEach((el, j) => el.classList.toggle('hoat', j === hoat)); }

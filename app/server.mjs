@@ -15,6 +15,7 @@ import http from 'node:http';
 import fs from 'node:fs';
 import fsp from 'node:fs/promises';
 import path from 'node:path';
+import { pipeline } from 'node:stream';
 import * as S from './trang.mjs';
 import './tinh.mjs';
 
@@ -31,16 +32,26 @@ const dem = vai => [...clients.values()].filter(v => v === vai).length;
 const soApp = () => dem('app');   // windows on this machine: one opened from far away is not a window an agent can show a page in
 const watchers = new Map();  // project → close()
 let lastUse = Date.now();
-function emit(event, data) { for (const res of clients.keys()) res.write(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`); }
+// A window that stopped reading its stream is let go, not fed: what it has not read would pile up in this server's memory without
+// end. The browser connects again by itself, and a window asks for what it missed whenever its stream opens.
+function viet(res, chu) { if (res.writableLength > 262144) { clients.delete(res); res.destroy(); return; } res.write(chu); }
+function emit(event, data) { const chu = `event: ${event}\ndata: ${JSON.stringify(data)}\n\n`; for (const res of [...clients.keys()]) viet(res, chu); }
 
 function watch(project) {
   if (watchers.has(project)) return;
   const dir = S.trangDir(project), pending = new Map();
-  let fsw = null;
+  let fsw = null, lut = null;   // lut: while changes pour in, the timer of the one event that stands for all of them
   const start = () => {
     try {
       fsw = fs.watch(dir, { recursive: true }, (_type, name) => {
         if (!name || /\.(tmp|lock)$/.test(name)) return;
+        // Very many files changing at once (a machine sending a whole project, or one that does not stop writing): the windows get
+        // one event a second that says "look again" (tep "*"), not one per file. Neither this server nor a window is kept busy.
+        if (lut || pending.size >= 100) {
+          for (const t of pending.values()) clearTimeout(t); pending.clear();
+          lut ||= setTimeout(() => { lut = null; emit('doi', { duAn: project, tep: '*' }); }, 1000);
+          return;
+        }
         clearTimeout(pending.get(name));
         pending.set(name, setTimeout(() => { pending.delete(name); emit('doi', { duAn: project, tep: name.split(path.sep).join('/') }); }, 150));
       });
@@ -49,7 +60,7 @@ function watch(project) {
   };
   start();
   const timer = setInterval(() => { if (!fsw) start(); }, 3000); // the folder may not exist yet
-  watchers.set(project, () => { clearInterval(timer); try { fsw?.close(); } catch { /* closed */ } });
+  watchers.set(project, () => { clearInterval(timer); clearTimeout(lut); for (const t of pending.values()) clearTimeout(t); try { fsw?.close(); } catch { /* closed */ } });
 }
 // A tool run by an agent may add a project while the window is open: look at the list now and then.
 let duAnCu = null; // the list as last seen; null = not looked yet
@@ -122,11 +133,14 @@ function vaoBangLink(req, res, r) {
   return send(res, 200, `<!doctype html><html lang="vi"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="refresh" content="0;url=${den}"><title>DOC.LAB</title><p><a href="${den}">Mở DOC.LAB</a></p>`,
     { ...cookie, 'Content-Type': 'text/html; charset=utf-8', 'Content-Security-Policy': "default-src 'none'; frame-ancestors 'none'" });
 }
+// The stream is tied to the response both ways (pipeline): a file that went away since it was looked up (a job set aside, a
+// machine removed), or any other error while reading, ends the response; a reader who leaves early closes the file. Nothing
+// here can raise an error that no one listens for, and no file stays open.
 async function serveFile(res, abs, extraHeaders = {}) {
   let st; try { st = await fsp.stat(abs); } catch { return send(res, 404, 'not found'); }
   if (!st.isFile()) return send(res, 404, 'not found');
   res.writeHead(200, { 'Content-Type': MIME[path.extname(abs).toLowerCase()] || 'application/octet-stream', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff', 'Content-Length': st.size, ...extraHeaders });
-  fs.createReadStream(abs).pipe(res);
+  pipeline(fs.createReadStream(abs), res, () => {});
 }
 
 /* ───────── routes ───────── */
@@ -134,6 +148,9 @@ async function serveFile(res, abs, extraHeaders = {}) {
 // docs/trang of a project that has pages, and no hidden names.
 function duAnCoTrang(p) { const project = S.checkProject(p); if (!fs.existsSync(S.trangDir(project))) throw new S.DocError(`${project} has no docs/trang yet`, 'NOT_FOUND'); return project; }
 const KHUNG_TINH = "sandbox allow-scripts; default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; media-src data: blob:; font-src data:";
+// A stored HTML page that another machine sent is shown without running anything in it: a script there could, at one click of the
+// owner, put words of its own into the clipboard, and what the owner pastes into a chat is taken as the owner's word.
+const KHUNG_MAY_KHAC = "sandbox; default-src 'none'; style-src 'unsafe-inline'; img-src data: blob:; media-src data: blob:; font-src data:";
 async function api(req, res, url, xa) {
   const q = Object.fromEntries(url.searchParams), route = `${req.method} ${url.pathname}`;
   switch (route) {
@@ -162,7 +179,7 @@ async function api(req, res, url, xa) {
     case 'GET /api/html': {
       const p = duAnCoTrang(q.duAn), r = await S.readVong(p, q.viec, q.vong);
       if (req.headers['sec-fetch-dest'] === 'document') return send(res, 302, '', { Location: `/trang.html?duAn=${encodeURIComponent(p)}&viec=${encodeURIComponent(r.viec.id)}&vong=${r.vong.so}` });
-      return serveFile(res, S.vongFile(p, r.viec.id, r.vong.so, 'html'), { 'Content-Type': 'text/html; charset=utf-8', 'Content-Security-Policy': KHUNG_TINH });
+      return serveFile(res, S.vongFile(p, r.viec.id, r.vong.so, 'html'), { 'Content-Type': 'text/html; charset=utf-8', 'Content-Security-Policy': r.may ? KHUNG_MAY_KHAC : KHUNG_TINH });
     }
     case 'GET /api/events': {
       res.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-store', Connection: 'keep-alive', 'X-Accel-Buffering': 'no' });
@@ -170,7 +187,7 @@ async function api(req, res, url, xa) {
       if (xa) X?.luong.add(res);
       res.write(`event: hello\ndata: ${JSON.stringify({ version: S.VERSION })}\n\n`);
       // The beat is an event, not a comment: a window can tell a stream that is open but delivers nothing (some tunnels hold it back).
-      const beat = setInterval(() => res.write('event: nhip\ndata: 1\n\n'), 20000);
+      const beat = setInterval(() => viet(res, 'event: nhip\ndata: 1\n\n'), 20000);
       req.on('close', () => { clearInterval(beat); clients.delete(res); X?.luong.delete(res); lastUse = Date.now(); });
       return;
     }
@@ -204,6 +221,14 @@ const server = http.createServer(async (req, res) => {
     log('error', req.method, url.pathname, e.stack || e);
     return send(res, 500, { error: String(e.message || e) });
   }
+});
+// An error nothing caught does not take the window, the remote link and the door down together: it is written to the log and the
+// server goes on. Many of them in one minute mean something is really broken; then the server exits, to be started afresh.
+let loiLot = [];
+for (const loai of ['uncaughtException', 'unhandledRejection']) process.on(loai, e => {
+  log(`error not caught (${loai}); the server goes on:`, e?.stack || e);
+  const luc = Date.now(); loiLot = loiLot.filter(t => luc - t < 60000); loiLot.push(luc);
+  if (loiLot.length > 20) { log('more than 20 such errors in a minute: exiting'); process.exit(1); }
 });
 // Asked to stop (doc-lab stop, Ctrl+C): close the tunnel first, finish the .html copies that were waiting, then go.
 for (const sig of ['SIGTERM', 'SIGINT', 'SIGHUP']) process.on(sig, () => { log(`${sig}: exiting`); X?.tat('the server is stopping'); S.xaTinh().finally(() => process.exit(0)); setTimeout(() => process.exit(0), 3000).unref(); });
