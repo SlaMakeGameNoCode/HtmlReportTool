@@ -4,11 +4,39 @@ Nơi chủ dự án đọc và trả lời. AI (Claude Code, Codex, opencode...)
 
 Trang và câu trả lời là file trong thư mục dự án. App không có AI riêng và không cần khoá API nào.
 
+## Cài đặt
+
+Cần một máy Linux, Node 20 trở lên và `git`. Windows và macOS chưa được hỗ trợ: bộ cài từ chối chạy ở đó.
+
+Cách ít việc nhất là nhờ AI của bạn (Claude Code, Codex...), bằng một câu: "cài DOC.LAB từ https://github.com/SlaMakeGameNoCode/HtmlReportTool". AI đọc file `skill/cai-dat-doc-lab/SKILL.md` của repo này và làm theo từng bước trong đó: tải mã về, chạy bộ cài, kiểm lại, rồi hỏi bạn một câu về việc đọc từ xa.
+
+Tự cài:
+
+```
+git clone https://github.com/SlaMakeGameNoCode/HtmlReportTool ~/.local/share/doc-lab
+cd ~/.local/share/doc-lab
+node cai-dat.mjs           cài; chạy lại bao nhiêu lần cũng được
+node cai-dat.mjs kiem      kiểm: mã thoát 0 khi đủ, thiếu gì thì nêu tên từng thứ
+```
+
+Bộ cài in mỗi việc một dòng: `xong`, `đã có`, `bỏ qua` kèm lý do, hoặc `lỗi` kèm cách chữa. Nó làm bốn việc:
+
+- đặt lệnh `doc-lab` vào `~/.local/bin`;
+- thêm mục DOC.LAB vào menu ứng dụng (máy KDE dùng Chrome bản Flatpak: kèm một luật cửa sổ, để app có biểu tượng riêng trên thanh tác vụ);
+- với Claude Code: chép skill `doc-lab` và đăng ký máy chủ MCP `doc-lab` cho từng hồ sơ (AI khác: xem "Chưa có");
+- ghi những gì đã cài vào `cai-dat.json` trong thư mục dữ liệu, để về sau kiểm và gỡ.
+
+Dự án của bạn nằm ngoài thư mục nhà (ổ khác, `/mnt/...`) thì khai thêm: `node cai-dat.mjs --thu-muc <thư mục>`. Thêm `--xem` vào lệnh nào của bộ cài cũng được: nó chỉ in ra việc sẽ làm, không đổi gì. Mọi tham số: `node cai-dat.mjs --help`. Công cụ và skill có mặt ở các phiên AI mở sau khi cài. Máy đã cài thì gọi bộ cài bằng `doc-lab cai-dat`.
+
+- **Đọc từ xa** (không bắt buộc): `doc-lab cai-dat tailscale` đặt một link cố định để đọc và trả lời trang từ điện thoại hoặc máy khác. Việc này dùng Tailscale (miễn phí, cần một tài khoản) và tạo một link công khai trên Internet: ai cầm link kèm khoá thì mở được. Lệnh dừng lại ở mỗi việc chỉ bạn làm được (đăng nhập Tailscale, bấm bật hai tính năng trên trang tài khoản, chạy một lệnh `sudo`) và nói rõ việc đó; làm xong thì chạy lại nó, tới khi nó in ra link. Xem "Địa chỉ cố định".
+- **Cập nhật:** `git pull` trong thư mục app, rồi `doc-lab cai-dat`. Nó nhắc khi máy chủ đang chạy cần khởi động lại.
+- **Gỡ:** `doc-lab cai-dat go`. Trang và câu trả lời trong các dự án không bị đụng tới; thư mục dữ liệu của app được giữ, trừ khi thêm `--ca-du-lieu`.
+
 ## Dùng
 
 Nói với AI bằng lời, ví dụ: "đưa các phương án lên DOC.LAB cho tôi chọn", "tôi trả lời xong rồi, đọc đi". AI gọi các công cụ của MCP `doc-lab`, hoặc cùng các công cụ đó qua lệnh `doc-lab goi`. Công cụ làm việc thẳng trên file và không bật thứ gì; chỉ `open_viewer` mở cửa sổ.
 
-Máy Linux có lệnh `doc-lab`:
+Máy đã cài có lệnh `doc-lab`:
 
 ```
 doc-lab                      mở cửa sổ app
@@ -22,13 +50,14 @@ doc-lab xa co-dinh <tên>     đặt một địa chỉ cố định cho mở t�
 doc-lab xa khoa-moi          đổi khoá của địa chỉ cố định
 doc-lab mcp                  máy chủ MCP qua stdio (dòng lệnh đăng ký với công cụ AI)
 doc-lab goi <công cụ> ...    gọi một công cụ từ dòng lệnh; doc-lab goi liệt kê công cụ
+doc-lab cai-dat ...          bộ cài: cập nhật, kiểm (kiem), đặt đọc từ xa (tailscale), gỡ (go); xem "Cài đặt"
 ```
 
 Không ngồi ở máy đang chạy app thì mở app từ xa bằng `doc-lab xa`: xem mục "Dùng từ xa".
 
-Hai skill đi kèm nằm trong `skill/`: `doc-lab` (trình tự một phiên dùng app) và `spec-truoc-plan-sau` (quy trình: spec trước, plan sau, và cách xếp loại một yêu cầu mới). Cài bằng cách chép thư mục của skill vào thư mục skill của công cụ AI.
+Ba skill đi kèm nằm trong `skill/`: `doc-lab` (trình tự một phiên dùng app), `spec-truoc-plan-sau` (quy trình: spec trước, plan sau, và cách xếp loại một yêu cầu mới) và `cai-dat-doc-lab` (cho AI cài app giúp người dùng). Bộ cài chép `doc-lab` vào Claude Code; hai skill kia được chép khi thêm `--them-skill <tên>`. Công cụ AI khác: chép thư mục của skill vào thư mục skill của công cụ đó.
 
-Máy không có lệnh đó: `open_viewer` tự bật máy chủ và mở trang `http://127.0.0.1:8161/` trong trình duyệt mặc định. Mở tay: `node <thư mục app>/app/server.mjs`, rồi mở địa chỉ trên. Máy chủ tự thoát sau 20 phút không còn cửa sổ nào mở và không có yêu cầu nào.
+Máy chưa cài lệnh đó: `open_viewer` tự bật máy chủ và mở trang `http://127.0.0.1:8161/` trong trình duyệt mặc định. Mở tay: `node <thư mục app>/app/server.mjs`, rồi mở địa chỉ trên. Máy chủ tự thoát sau 20 phút không còn cửa sổ nào mở và không có yêu cầu nào.
 
 Trong cửa sổ app:
 
@@ -65,7 +94,15 @@ doc-lab xa tat    tắt: link và khoá hết dùng được
 
 ### Địa chỉ cố định
 
-Đường hầm tạm cho mỗi lần bật một địa chỉ mới, và Cloudflare giới hạn số lần mở từ một mạng. Muốn một link dùng mãi thì để một thứ khác giữ đường hầm chạy suốt tới cổng của app, rồi báo cho app tên công khai của đường hầm đó. Với Tailscale Funnel (miễn phí, không cần tên miền riêng; mạng Tailscale phải bật Funnel và chứng chỉ HTTPS):
+Đường hầm tạm cho mỗi lần bật một địa chỉ mới, và Cloudflare giới hạn số lần mở từ một mạng. Muốn một link dùng mãi thì để một thứ khác giữ đường hầm chạy suốt tới cổng của app, rồi báo cho app tên công khai của đường hầm đó. Với Tailscale Funnel (miễn phí, không cần tên miền riêng), một lệnh làm hết:
+
+```
+doc-lab cai-dat tailscale     đặt link cố định qua Tailscale Funnel; dừng ở đâu thì nói phải làm gì, rồi chạy lại nó
+```
+
+Lệnh đó lần lượt: xem máy đã có Tailscale và đã đăng nhập chưa; xem mạng Tailscale đã bật chứng chỉ HTTPS và Funnel chưa; nối `https://<máy>.<mạng>.ts.net` tới cổng của app; cho systemd giữ máy chủ của app chạy, kể cả sau khi máy khởi động lại; đặt địa chỉ cố định; gọi thử link từ Internet; rồi in ra link có khoá. Bốn việc nó không tự làm được, vì chỉ bạn có quyền: cài và đăng nhập Tailscale, bấm bật chứng chỉ HTTPS, bấm bật Funnel (hai nút trên trang tài khoản Tailscale), và chạy một lệnh `sudo`. Tới mỗi việc đó nó dừng, in ra đúng trang cần mở hoặc đúng lệnh cần chạy, và bạn chạy lại nó sau khi làm xong. Bộ cài không bao giờ tự gọi `sudo`. Trên máy đã đặt xong, chạy lại lệnh này không đổi gì: nó kiểm lại từng khâu và in lại đúng link cũ. Cổng 443 của máy đang được Tailscale dùng cho việc khác thì nó dừng, không ghi đè.
+
+Bên dưới, lệnh đó chạy ba lệnh mà bạn cũng tự chạy được:
 
 ```
 sudo tailscale funnel --bg 8161            làm một lần: nối https://<máy>.<mạng>.ts.net tới cổng của app
@@ -75,8 +112,9 @@ doc-lab xa khoa-moi                        đổi khoá: link cũ hết dùng đ
 
 - Link giữ nguyên qua các lần máy chủ khởi động lại và không tự tắt: nó dùng được cho tới khi `doc-lab xa tat` hoặc `doc-lab xa khoa-moi`. Tên và khoá nằm trong file `xa.json` của thư mục dữ liệu, chỉ người dùng của máy đọc được.
 - `doc-lab xa tat` tắt mà vẫn nhớ địa chỉ và khoá: `doc-lab xa` bật lại đúng link cũ. Nghi link đã lộ thì dùng `doc-lab xa khoa-moi`.
-- Link chỉ vào được khi máy chủ của app đang chạy. Mở từ xa đang bật thì máy chủ không tự thoát vì rảnh. Để máy chủ tự chạy lại sau khi máy khởi động lại, hoặc khi nó chết, cho systemd giữ lệnh `doc-lab may-chu`; cách làm ở `PHAT-TRIEN.md`.
-- Tắt mở từ xa không gỡ đường hầm: lúc đó mọi yêu cầu tới địa chỉ công khai nhận mã 403 với thân trống. Gỡ đường hầm là việc của thứ giữ nó (Tailscale: `sudo tailscale funnel reset`).
+- Link chỉ vào được khi máy chủ của app đang chạy. Mở từ xa đang bật thì máy chủ không tự thoát vì rảnh. `doc-lab cai-dat tailscale` cho systemd giữ máy chủ chạy (lệnh `doc-lab may-chu`), nên nó tự chạy lại sau khi máy khởi động lại hoặc khi nó chết; máy không có systemd của người dùng thì link chỉ vào được khi máy chủ đang chạy, và `doc-lab xa` bật nó lại.
+- Link không vào được: `doc-lab cai-dat tailscale` kiểm lại từng khâu, bù khâu thiếu, và in lại link.
+- Tắt mở từ xa không gỡ đường hầm: lúc đó mọi yêu cầu tới địa chỉ công khai nhận mã 403 với thân trống. Gỡ đường hầm là việc của thứ giữ nó (Tailscale: `sudo tailscale funnel --https=443 off`).
 - Tên máy trong địa chỉ là công khai: chứng chỉ HTTPS của nó nằm trong sổ chứng chỉ mà ai cũng tra được.
 
 Trên điện thoại (màn rộng dưới 720 điểm ảnh) app bày lại:
@@ -102,7 +140,7 @@ Không dùng được đường hầm (máy không có `cloudflared`, mạng ch�
 
 Một trang HTML có sẵn (báo cáo, trang cũ) cũng đưa vào được bằng công cụ `add_html`: nó được chép thành `vong-<n>.html`, hiện nguyên như cũ và không nhận câu trả lời.
 
-App nhớ các dự án đã có trang trong `state.json` của thư mục dữ liệu (`DOCLAB_DATA`; mặc định `~/DataRam/doc-lab`, máy không có `~/DataRam` thì `~/.doc-lab`). Dự án phải nằm trong các thư mục được phép (`DOCLAB_ROOTS`, cách nhau như `PATH`; mặc định là thư mục nhà, lệnh `doc-lab` đặt danh sách riêng của máy).
+App nhớ các dự án đã có trang trong `state.json` của thư mục dữ liệu (`DOCLAB_DATA`; mặc định `~/DataRam/doc-lab`, máy không có `~/DataRam` thì `~/.doc-lab`). Dự án phải nằm trong các thư mục được phép (`DOCLAB_ROOTS`, cách nhau như `PATH`; mặc định là thư mục nhà). Bộ cài ghi danh sách của máy vào lệnh `doc-lab`; thêm một thư mục bằng `doc-lab cai-dat --thu-muc <thư mục>`.
 
 ## Bên trong
 
@@ -114,6 +152,7 @@ App nhớ các dự án đã có trang trong `state.json` của thư mục dữ 
 - `app/xa.mjs`: mở từ xa. Giữ khoá, xét từng yêu cầu từ xa, chạy và tắt `cloudflared`, tự tắt khi hết giờ, nhớ địa chỉ cố định trong `xa.json`.
 - `ui/`: cửa sổ app (`index.html`, `app.js`, `style.css`) và trang làm việc (`trang.html`, `trang.js`, `trang.css`, `khoi.mjs`). Cách bày cho điện thoại nằm ở cuối `style.css` và cuối `trang.css`.
 - `rules/doc-rules.md`: luật viết trang, AI đọc bằng `get_guide`.
+- `bin/doc-lab`: lệnh `doc-lab` (file lệnh của Linux). `cai-dat.mjs`: bộ cài; nó sinh ra lệnh `~/.local/bin/doc-lab`, một file nhỏ mang thiết lập của máy rồi gọi `bin/doc-lab`.
 
 Hai cửa sổ cùng mở một trang: cửa sổ ghi sau bị dừng lưu và hiện dòng báo, không ghi đè lên cửa sổ kia. Phương án AI thêm vào trang thì tới mọi cửa sổ đang mở trang đó, không cửa sổ nào phải nạp lại. Mọi cửa sổ của app dùng chung một đường nối sự kiện tới máy chủ.
 
@@ -137,5 +176,7 @@ AI thêm phương án bằng công cụ `add_option` (việc, tab của câu h�
 - Sửa một trang đã tạo: AI chỉ thêm được phương án vào câu hỏi của trang đang chờ. Đổi chữ, bỏ một phương án, thêm vào trang đã gửi hoặc vào vòng cũ thì viết vòng mới.
 - Phương án của bạn: chưa kèm được ảnh. Chữ đang gõ trong khung mà chưa bấm "Lưu phương án" thì mất khi trang nạp lại (chữ trong ô câu hỏi và góp ý thì không mất); bấm "Gửi cho AI" khi khung còn mở và đã có tên thì nó được lưu luôn. Dấu "mới" trên nút tab được nhớ theo từng trình duyệt: mở trang trên máy khác thì nó báo lại một lần.
 - Tìm trong nội dung trang; xoá việc hoặc trang từ trong app.
-- Mở từ xa: dán ảnh từ điện thoại, một trang chung cho nhiều máy. Địa chỉ cố định cần một đường hầm do thứ khác giữ; app không tự dựng đường hầm đó.
-- Trên Windows và macOS chưa thử. Trên điện thoại thật cũng chưa thử: cách bày cho màn hẹp mới chạy trong Chrome giả lập điện thoại.
+- Mở từ xa: dán ảnh từ điện thoại, một trang chung cho nhiều máy. Địa chỉ cố định cần một đường hầm do thứ khác giữ; bộ cài chỉ biết đặt đường hầm của Tailscale Funnel.
+- Windows và macOS: bộ cài từ chối chạy, và lệnh `doc-lab` là một file lệnh của Linux. Các công cụ cho AI và máy chủ của app là Node thuần nhưng chưa được thử ở hai hệ đó.
+- Codex và các công cụ AI khác: bộ cài chưa đăng ký máy chủ MCP và chưa chép skill cho chúng; nó chỉ làm việc đó cho Claude Code. Tự đăng ký một máy chủ MCP có dòng lệnh `~/.local/bin/doc-lab mcp`, hoặc để AI gọi công cụ bằng `doc-lab goi`.
+- Trên điện thoại thật chưa thử: cách bày cho màn hẹp mới chạy trong Chrome giả lập điện thoại.

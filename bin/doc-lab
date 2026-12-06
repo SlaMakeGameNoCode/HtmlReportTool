@@ -13,10 +13,14 @@
 #   doc-lab xa co-dinh <tên>  đặt địa chỉ cố định. <tên> là tên công khai của một đường hầm do thứ khác giữ chạy tới
 #                           cổng của app, ví dụ Tailscale Funnel (tailscale funnel --bg 8161) cho tên
 #                           <máy>.<mạng>.ts.net. Link giữ nguyên qua các lần khởi động lại và không tự tắt.
+#                           Với Tailscale thì dùng doc-lab cai-dat tailscale: nó làm đủ các bước, kể cả lệnh này.
 #   doc-lab xa khoa-moi     đổi khoá của địa chỉ cố định: link cũ hết dùng được, in ra link mới
 #   doc-lab may-chu         chạy máy chủ ngay trong lệnh này, không tách ra (để systemd giữ nó chạy; xem PHAT-TRIEN.md)
 #   doc-lab mcp             chạy máy chủ MCP qua stdio (dòng lệnh để đăng ký với Claude Code, Codex...)
 #   doc-lab goi <tool> ...  gọi một công cụ từ dòng lệnh, cho AI không dùng MCP (doc-lab goi: xem danh sách)
+#   doc-lab cai-dat ...     chạy bộ cài của app này (cai-dat.mjs): không tham số là cài lại hoặc cập nhật, kiem là kiểm bản
+#                           đã cài, tailscale là đặt đường đọc từ xa có link cố định, go là gỡ; thêm --xem để chỉ xem việc
+#                           sẽ làm. Mọi tham số: doc-lab cai-dat --help
 # Máy chủ tự thoát sau DOCLAB_IDLE_MIN phút (mặc định 20, 0 = không tự thoát) không còn cửa sổ nào mở và
 # không có yêu cầu nào. AI ghi trang qua công cụ thì không cần máy chủ này: nó chỉ để hiển thị và lưu câu trả lời.
 # Mở từ xa qua đường hầm tạm tự tắt sau DOCLAB_XA_IDLE_MIN phút (mặc định 120) không có yêu cầu từ xa nào, và sau tối
@@ -24,28 +28,24 @@
 # tự thoát. Lệnh cloudflared được tìm ở biến DOCLAB_CLOUDFLARED, rồi PATH, rồi bản mới nhất trong ~/.t3/tools/cloudflared.
 set -u
 
-# Ba dòng dưới là thiết lập của máy: nơi đặt app, thư mục chứa các dự án, và Node dùng khi PATH không có node
-# (ví dụ khi mở từ menu ứng dụng). Mỗi dòng chỉ có một lần trong file.
-DIR="/var/mnt/data/HorusProject/Doclab"
-GOC_DU_AN="/var/mnt/data"
-NODE_SAN="/home/linuxbrew/.linuxbrew/bin/node"
-# File này nằm ngay trong thư mục app (bin/doc-lab) thì dùng luôn app đó.
-TAI_CHO="$(cd "$(dirname "$(readlink -f "$0")")/.." 2>/dev/null && pwd)"
-if [ -n "$TAI_CHO" ] && [ -f "$TAI_CHO/app/server.mjs" ]; then DIR="$TAI_CHO"; fi
+# Thư mục app là nơi file này nằm (bin/doc-lab). File này không mang thiết lập riêng của máy nào: thiết lập đến qua biến môi
+# trường, do lệnh ~/.local/bin/doc-lab đặt (bộ cài cai-dat.mjs sinh ra lệnh đó). DOCLAB_ROOTS là các thư mục dự án được nằm,
+# cách nhau như PATH; DOCLAB_NODE là Node dùng khi PATH không có node, ví dụ khi mở app từ menu ứng dụng. Không đặt biến nào
+# thì app dùng mặc định của nó: dự án nằm trong thư mục nhà.
+DIR="$(cd "$(dirname "$(readlink -f "$0")")/.." 2>/dev/null && pwd)"
 PORT="${DOCLAB_PORT:-8161}"
 URL="http://127.0.0.1:${PORT}/"
 DATA="$HOME/DataRam/doc-lab"
 [ -d "$HOME/DataRam" ] || DATA="$HOME/.doc-lab"
 DATA="${DOCLAB_DATA:-$DATA}"
-# Dữ liệu của app ra đĩa; dự án được nằm ở các thư mục này (đổi bằng biến DOCLAB_ROOTS)
+# Dữ liệu của app ra đĩa
 export DOCLAB_DATA="$DATA"
-export DOCLAB_ROOTS="${DOCLAB_ROOTS:-$GOC_DU_AN:$HOME/DataRam:$HOME/Documents:$HOME/Projects:$HOME/Godot:$HOME/.t3/scratch:$HOME/.t3/worktrees}"
 export DOCLAB_IDLE_MIN="${DOCLAB_IDLE_MIN:-20}"
 export DOCLAB_PORT="$PORT"
 LOG="$DATA/server.log"
 CHROME_DATA="$HOME/.var/app/com.google.Chrome/data"
-NODE="$(command -v node || echo "$NODE_SAN")"
-[ -x "$NODE" ] || NODE="$NODE_SAN"
+NODE="$(command -v node 2>/dev/null)"
+[ -x "$NODE" ] || NODE="${DOCLAB_NODE:-}"
 
 co_node() { [ -x "$NODE" ] || { echo "Không thấy Node (DOC.LAB cần Node 20 trở lên). Cài Node rồi chạy lại." >&2; exit 1; }; }
 # Hỏi trạng thái máy chủ bằng curl; máy không có curl thì hỏi bằng Node.
@@ -121,6 +121,8 @@ case "${1:-}" in
     co_node; exec "$NODE" "$DIR/app/mcp.mjs" ;;
   goi)
     co_node; shift; exec "$NODE" "$DIR/app/cli.mjs" "$@" ;;
+  cai-dat)
+    co_node; shift; exec "$NODE" "$DIR/cai-dat.mjs" "$@" ;;
   stop)
     # Tắt đúng tiến trình của máy chủ: lấy số tiến trình do chính máy chủ báo ở /api/status, và chỉ tắt khi dòng lệnh
     # của tiến trình đó có server.mjs. Không dò theo tên lệnh: dò theo tên có thể giết nhầm một shell đang nhắc tới
@@ -129,6 +131,8 @@ case "${1:-}" in
     if printf '%s' "$tt" | grep -q '"app":"DOC.LAB"'; then
       pid="$(printf '%s' "$tt" | grep -o '"pid":[0-9]*' | head -1 | cut -d: -f2)"
       if [ -n "$pid" ] && tr '\0' ' ' 2>/dev/null < "/proc/$pid/cmdline" | grep -q 'server\.mjs' && kill "$pid"; then
+        # Chờ máy chủ thoát hẳn (tối đa 5 giây): lệnh bật chạy ngay sau lệnh này sẽ không gặp máy chủ cũ đang tắt dở.
+        for _ in $(seq 1 25); do kill -0 "$pid" 2>/dev/null || break; sleep 0.2; done
         echo "Đã tắt máy chủ DOC.LAB."
         case "$tt" in *'"kept":true'*) echo "Link mở từ xa ở địa chỉ cố định không vào được cho tới khi máy chủ chạy lại (bật lại: doc-lab xa)." ;; esac
       else echo "Không tìm được tiến trình của máy chủ ở cổng ${PORT}." >&2; exit 1; fi
@@ -269,8 +273,19 @@ if command -v flatpak >/dev/null 2>&1 && flatpak info com.google.Chrome >/dev/nu
   setsid -f flatpak run com.google.Chrome --app="$MO" --user-data-dir="$CHROME_DATA/doc-lab-app" \
     --class=DOC.LAB --no-first-run --no-default-browser-check --window-size=1680,1000 --disable-popup-blocking \
     >>"$DATA/app.log" 2>&1 </dev/null
-elif command -v xdg-open >/dev/null 2>&1; then
+  exit 0
+fi
+# Không có Chrome bản Flatpak: dùng trình duyệt họ Chromium đầu tiên tìm thấy, cũng ở chế độ app, với hồ sơ riêng trong thư mục dữ liệu.
+for TRINH_DUYET in google-chrome-stable google-chrome chromium chromium-browser microsoft-edge-stable brave-browser; do
+  command -v "$TRINH_DUYET" >/dev/null 2>&1 || continue
+  mkdir -p "$DATA/trinh-duyet"
+  setsid -f "$TRINH_DUYET" --app="$MO" --user-data-dir="$DATA/trinh-duyet" \
+    --class=DOC.LAB --no-first-run --no-default-browser-check --window-size=1680,1000 --disable-popup-blocking \
+    >>"$DATA/app.log" 2>&1 </dev/null
+  exit 0
+done
+if command -v xdg-open >/dev/null 2>&1; then
   setsid -f xdg-open "$MO" >>"$DATA/app.log" 2>&1 </dev/null
 else
-  echo "Máy không có lệnh xdg-open nên không tự mở được cửa sổ. Mở địa chỉ này trong trình duyệt: $MO" >&2; exit 1
+  echo "Máy không có trình duyệt họ Chromium và không có lệnh xdg-open nên không tự mở được cửa sổ. Mở địa chỉ này trong trình duyệt: $MO" >&2; exit 1
 fi

@@ -6,10 +6,12 @@ Cách dùng app nằm ở `README.md`. File này ghi những gì người sửa 
 
 ```
 app/ ui/ rules/ README.md   app
-bin/doc-lab                 lệnh chạy trên Linux (ba dòng đầu phần thiết lập là của riêng máy)
-skill/doc-lab/SKILL.md      skill cho AI; bản đã cài là bản sao của file này
+bin/doc-lab                 lệnh chạy trên Linux; không mang thiết lập của máy nào (thiết lập đến qua biến môi trường)
+cai-dat.mjs                 bộ cài: sinh ra lệnh ~/.local/bin/doc-lab, mục menu, đăng ký với Claude Code, đọc từ xa qua Tailscale
+skill/doc-lab/SKILL.md      skill cho AI; bản đã cài là bản sao của file này, do bộ cài chép
 skill/spec-truoc-plan-sau/  skill quy trình: spec trước, plan sau, và cách xếp loại một yêu cầu mới
-cong-cu/                    phép thử và công cụ chụp ảnh giao diện
+skill/cai-dat-doc-lab/      skill cho AI cài app giúp một người dùng; không cài sẵn vào mọi phiên
+cong-cu/                    phép thử, các lệnh giả cho phép thử bộ cài (lenh-gia.mjs), và công cụ chụp ảnh giao diện
 docs/trang/                 các trang của chính dự án này (cuộc trao đổi dẫn tới app)
 docs/nghien-cuu/            nghiên cứu lúc mở đầu cuộc trao đổi
 docs/trang-thu/             trang thử của ba vòng đầu, trước khi có app; app không dùng tới (xem docs/README.md)
@@ -19,13 +21,14 @@ PHAT-TRIEN.md               file này
 ## Thử
 
 ```
-node cong-cu/thu.mjs           chạy cả sáu bộ
+node cong-cu/thu.mjs           chạy cả bảy bộ
 node cong-cu/thu-kho.mjs       phần ghi file
 node cong-cu/thu-may-chu.mjs   máy chủ, các chốt chặn, mở từ xa, công cụ qua dòng lệnh và MCP, lệnh doc-lab
 node cong-cu/thu-trang.mjs     trang làm việc, trong Chrome không màn hình
 node cong-cu/thu-cua-so.mjs    cửa sổ app, trong Chrome không màn hình
 node cong-cu/thu-keo-tha.mjs   kéo thả trong cửa sổ app
 node cong-cu/thu-man-hep.mjs   màn điện thoại 390 px, đi qua đường từ xa (một đường hầm giả tại máy); cần lệnh openssl
+node cong-cu/thu-cai-dat.mjs   bộ cài và lệnh doc-lab, trên một máy giả (xem "Bộ cài và những gì nó ghi lên máy"); cần lệnh openssl
 node cong-cu/chup.mjs [thư mục ghi ảnh]
                                chụp ảnh giao diện trên một dự án giả, để nhìn lại sau khi sửa; ảnh 8 đến 10 là màn điện thoại,
                                ảnh 11 đến 14 là phương án AI thêm vào sau và phương án của chủ dự án, ở màn rộng và ở 390 px
@@ -33,7 +36,7 @@ node cong-cu/trang-cho-chat.mjs <vong-<n>.json> <file .html>
                                dựng bản chỉ để đọc của một trang cho khung chat của T3 Code (chưa có phép thử riêng)
 ```
 
-Mọi bộ chạy trên dự án giả trong `~/DataRam/doc-lab-thu/`, cổng 8163 tới 8168, thư mục dữ liệu riêng. Không thử trên dự án thật và không dùng cổng 8161. Chrome không màn hình lấy ở `~/.t3/tools/chrome-headless-shell/`; máy khác thì đặt biến `DOCLAB_CHROME`.
+Mọi bộ chạy trên dự án giả trong `~/DataRam/doc-lab-thu/`, cổng 8163 tới 8168 (bộ cài: 8170; cổng 8169 để dành cho lần thử tay), thư mục dữ liệu riêng. Không thử trên dự án thật và không dùng cổng 8161. Chrome không màn hình lấy ở `~/.t3/tools/chrome-headless-shell/`; máy khác thì đặt biến `DOCLAB_CHROME`.
 
 Các phép thử thao tác như người dùng (bấm chuột, kéo chuột bôi đen, gõ phím, dán ảnh) rồi đọc file trong dự án giả để xem thứ vừa làm đã lưu đúng chưa. `ui/trang.js` và `ui/app.js` là module nên phép thử không đọc được biến bên trong; nó chỉ nhìn DOM và file.
 
@@ -121,44 +124,84 @@ Màn hẹp (điện thoại):
 - Nút "Thêm phương án của tôi", khung viết và thẻ "Phương án của bạn" theo cùng luật đó: phần cho ngón tay (nút rộng hết tờ, ô gõ cao 46 px) nằm dưới `html.man-hep`. Ô tên là một `<input>`: nó lấy cỡ chữ của trang (16 px trở lên ở màn hẹp), nhỏ hơn thế là điện thoại tự phóng to trang khi ô nhận con trỏ.
 - Muốn biết màn rộng có đổi không: chụp cùng các màn bằng `ui/` cũ và `ui/` mới trên cùng dữ liệu rồi so điểm ảnh. Hai lần chụp của cùng một giao diện vẫn lệch nhau 1 đến 2 mức màu ở vài chục điểm ảnh quanh các góc bo, nên chỉ tính những điểm lệch hơn thế.
 
-## Đã cài gì lên máy
+## Bộ cài và những gì nó ghi lên máy
 
-Cài ngày 2026-12-05, sau khi chủ dự án chọn "cài đủ bốn thứ" ở câu 15, vòng 4.
+Từ bản 0.3.0, mọi thứ trên máy do `cai-dat.mjs` ghi. Cách dùng nằm ở mục "Cài đặt" của `README.md` và ở `node cai-dat.mjs --help` (kể cả bảng mã thoát). Mục này ghi nó ghi gì, vì sao, và những điều đo được lúc viết nó.
 
-- Lệnh: `~/.local/bin/doc-lab`, bản sao của `bin/doc-lab`. Sửa `bin/doc-lab` xong thì `install -m 755 bin/doc-lab ~/.local/bin/`, rồi chạy `--help` và `status`. Muốn thử bật và tắt thì dùng một cổng thử (`DOCLAB_PORT=8169` cùng `DOCLAB_DATA` và `DOCLAB_ROOTS` riêng); không bật tắt máy chủ thật ở cổng 8161 khi chủ dự án đang mở cửa sổ.
-- Mục trong menu ứng dụng: `~/.local/share/applications/doc-lab.desktop`. Biểu tượng: `~/.local/share/icons/hicolor/scalable/apps/doc-lab.svg`, bản sao của `ui/icon.svg`. Sửa file `.desktop` xong thì `desktop-file-validate` rồi `kbuildsycoca6`.
-- Biểu tượng riêng trên thanh tác vụ (KDE Plasma, Wayland): Chrome bản Flatpak đặt mọi cửa sổ của nó dưới tên `com.google.Chrome`, kể cả cửa sổ `--app`; `--class` và biến `CHROME_DESKTOP` không đổi được điều đó (đã thử ngày 2026-12-05), nên cửa sổ DOC.LAB bị gộp vào biểu tượng Chrome. Cách chữa trên máy này là một luật cửa sổ của KWin, nhóm `doc-lab-cua-so` trong `~/.config/kwinrulesrc`: cửa sổ có lớp khớp `com\.google\.[Cc]hrome` và tiêu đề khớp `DOC\.LAB$` thì bị ép `desktopfile=doc-lab` (`desktopfilerule=2`). Ghi bằng `kwriteconfig6 --file kwinrulesrc --group doc-lab-cua-so --key …`, rồi `qdbus-qt6 org.kde.KWin /KWin reconfigure`. Vì luật dựa vào tiêu đề, mọi cửa sổ của app phải giữ tiêu đề kết thúc bằng `DOC.LAB`. Mục `applications:doc-lab.desktop` đã được ghim vào thanh tác vụ. Kiểm: `qdbus-qt6 org.kde.KWin /KWin getWindowInfo <mã cửa sổ>` phải ra `desktopFile: doc-lab`.
-- MCP `doc-lab`: Claude Code, hai hồ sơ `~/.claude` và `~/.claude-horus` (scope user), dòng lệnh `~/.local/bin/doc-lab mcp`. Kiểm bằng `claude mcp get doc-lab` cho từng hồ sơ; không dùng `claude mcp list`.
-- Skill `doc-lab`: `~/.claude/skills/doc-lab/SKILL.md`, bản sao của `skill/doc-lab/SKILL.md`. Thư mục skills của hồ sơ Horus là một lối tắt trỏ về thư mục đó, nên cả hai hồ sơ dùng chung một file.
-- Dữ liệu app: `~/DataRam/doc-lab/` (`state.json`, `server.log`, `app.log`, và `xa.json` khi máy có địa chỉ mở từ xa cố định).
-- Hồ sơ Chrome của cửa sổ app: `~/.var/app/com.google.Chrome/data/doc-lab-app/`.
-- Địa chỉ mở từ xa cố định (2026-12-05, chủ dự án chọn Tailscale Funnel): Funnel và chứng chỉ HTTPS đã được chủ dự án bật cho mạng Tailscale của họ; `sudo tailscale funnel --bg 8161` đã chạy một lần, cấu hình do tailscaled giữ và còn nguyên sau khi máy khởi động lại (xem: `tailscale funnel status`); `doc-lab xa co-dinh <máy>.<mạng>.ts.net` đã đặt địa chỉ. In lại link: `doc-lab xa`.
-- Dịch vụ giữ máy chủ chạy: `~/.config/systemd/user/doc-lab.service`, bật bằng `systemctl --user enable --now doc-lab`. Nội dung:
+Bộ cài là một danh sách việc. Mỗi việc có một phép xét "đã ở đúng chỗ chưa" và một cách làm (hàm `viec`). Nhờ vậy ba kiểu chạy dùng chung một danh sách: cài thì làm việc nào chưa đúng chỗ, `--xem` chỉ in việc sẽ làm, `kiem` in việc còn thiếu. Chạy lại trên máy đã cài đủ thì không file nào bị ghi và chỉ các lệnh đọc được gọi. Thêm một việc mới: viết đủ cả hai nửa, và thêm nó vào bản kê nếu nó ghi một file.
 
-  ```
-  [Unit]
-  Description=DOC.LAB: máy chủ của app, giữ cho link mở từ xa ở địa chỉ cố định luôn vào được
-  StartLimitIntervalSec=300
-  StartLimitBurst=6
+- **Lệnh** `~/.local/bin/doc-lab`: một file nhỏ do bộ cài sinh ra (quyền 755, mang dấu `doc-lab-cai-dat`). Nó đặt `DOCLAB_NODE` và `DOCLAB_ROOTS` rồi gọi `bin/doc-lab` trong thư mục app; biến người gọi đã đặt sẵn thì được giữ. `DOCLAB_NODE` là đường dẫn Node như `PATH` lúc cài đang có, không lần theo lối tắt: trình quản lý phiên bản dời file thật đi mỗi lần nâng cấp. `DOCLAB_ROOTS` là thư mục nhà cùng các thư mục khai bằng `--thu-muc`. `bin/doc-lab` không mang thiết lập của máy nào: sửa nó xong không phải cài lại. Ở chỗ đó đang có một file không mang dấu thì file đó được dời sang `doc-lab.ban-cu` (rồi `-2`, `-3`), không bị ghi đè. File được ghi ra file tạm rồi đổi tên, nên một lối tắt nằm ở đó bị thay bằng file thật chứ không bị ghi xuyên qua.
+- **Mục trong menu ứng dụng** `~/.local/share/applications/doc-lab.desktop` và **biểu tượng** `~/.local/share/icons/hicolor/scalable/apps/doc-lab.svg` (bản sao của `ui/icon.svg`). Ghi xong thì gọi `update-desktop-database` và `kbuildsycoca6` khi máy có. Ghim mục đó vào thanh tác vụ là việc người dùng làm tay.
+- **Luật cửa sổ của KWin**, chỉ khi máy có `kwriteconfig6` và Chrome là bản Flatpak. Chrome bản Flatpak đặt mọi cửa sổ của nó dưới tên `com.google.Chrome`, kể cả cửa sổ `--app`; `--class` và biến `CHROME_DESKTOP` không đổi được điều đó (đã thử ngày 2026-12-05 trên KDE Plasma, Wayland), nên cửa sổ DOC.LAB bị gộp vào biểu tượng Chrome. Cách chữa là nhóm `doc-lab-cua-so` trong `~/.config/kwinrulesrc`: cửa sổ có lớp khớp `com\.google\.[Cc]hrome` và tiêu đề khớp `DOC\.LAB$` thì bị ép `desktopfile=doc-lab` (`desktopfilerule=2`). Vì luật dựa vào tiêu đề, mọi cửa sổ của app phải giữ tiêu đề kết thúc bằng `DOC.LAB`. Bộ cài ghi từng khoá bằng `kwriteconfig6 --file kwinrulesrc --group doc-lab-cua-so --key …`, thêm tên nhóm vào danh sách luật ở nhóm `General`, rồi gọi `qdbus-qt6 org.kde.KWin /KWin reconfigure` (không có thì thử `qdbus6`, `qdbus`). Danh sách luật: KWin 6.8 giữ nó ở khoá `Order`, các bản trước ở `rules` kèm `count`; bộ cài sửa khoá nào file đang có, và ghi cả hai khi file chưa có khoá nào. Kiểm bằng tay: `qdbus-qt6 org.kde.KWin /KWin getWindowInfo <mã cửa sổ>` phải ra `desktopFile: doc-lab`.
+- **Claude Code**, cho từng thư mục cấu hình (hồ sơ): chép `skill/doc-lab/` và các skill thêm vào `<hồ sơ>/skills/`, và đăng ký máy chủ MCP bằng `claude mcp add --scope user doc-lab -- ~/.local/bin/doc-lab mcp`, trừ khi `claude mcp get doc-lab` đã cho thấy đúng dòng lệnh đó. Hai hồ sơ dùng chung một thư mục `skills` qua lối tắt thì skill chỉ được chép một lần. Ba điều đo được ngày 2026-12-06 với Claude Code 2.1.333, đừng sửa mà quên:
+  - Hồ sơ mặc định `~/.claude` giữ cấu hình ở `~/.claude.json`, và chỉ được gọi tới khi **không** đặt `CLAUDE_CONFIG_DIR`. Đặt biến đó thành `~/.claude` là trỏ sang một file khác, `~/.claude/.claude.json`. Hồ sơ khác thì đặt biến đó thành thư mục của nó.
+  - `claude mcp get` chạy trên một hồ sơ chưa có file cấu hình thì tự tạo file đó, kèm một bản sao lưu của nó. Vì vậy bộ cài không hỏi lệnh `claude` khi file cấu hình của hồ sơ chưa có: `--xem` và `kiem` không được ghi gì. Hồ sơ đã có file cấu hình thì lệnh đó không ghi lại file (ba lần gọi liền nhau, file giữ nguyên số inode và giờ sửa).
+  - Không gọi `claude mcp list`: nó bật mọi máy chủ MCP đã đăng ký.
+- **Bản kê** `<thư mục dữ liệu>/cai-dat.json`: nơi đặt app, bản, thiết lập (`thuMuc`, `themSkill`, `hoSo`, `node`), mọi đường dẫn bộ cài đã ghi (`tep`), các hồ sơ đã đăng ký (`mcp`), có luật KWin hay không (`kwin`), đã đặt đọc từ xa hay chưa (`xa`). Không có khoá, link hay tên máy trong đó. `kiem` và `go` làm việc từ bản kê. `go` chỉ xoá đường dẫn có hình dạng của thứ bộ cài ghi: lệnh mang dấu, mục menu, biểu tượng, file dịch vụ, và thư mục nằm trong một thư mục `skills` có `SKILL.md`. Ba lựa chọn `--thu-muc`, `--them-skill`, `--ho-so` cộng dồn qua các lần chạy; chưa có cách bỏ bớt ngoài gỡ rồi cài lại.
+- **Dữ liệu của app**: `~/DataRam/doc-lab/` khi máy có `~/DataRam`, không thì `~/.doc-lab/` (`state.json`, `server.log`, `app.log`, `cai-dat.json`, `xa.json` khi máy có địa chỉ cố định, `trinh-duyet/` là hồ sơ của cửa sổ app khi dùng một trình duyệt họ Chromium không phải Flatpak). Hồ sơ Chrome bản Flatpak của cửa sổ app: `~/.var/app/com.google.Chrome/data/doc-lab-app/`.
+- **Máy chủ đang chạy** là bản khác với file của app, hoặc đang cho phép một thư mục dự án mà thiết lập mới không có: bộ cài chỉ in một dòng `lưu ý` kèm lệnh cần chạy. Nó không tự khởi động lại máy chủ, vì chủ máy có thể đang đọc qua link từ xa.
 
-  [Service]
-  ExecStart=%h/.local/bin/doc-lab may-chu
-  Restart=on-failure
-  RestartSec=10
+### Đọc từ xa: `cai-dat.mjs tailscale`
 
-  [Install]
-  WantedBy=default.target
-  ```
+Lệnh đi lần lượt các khâu dưới đây, và chỉ làm khâu nào chưa đúng chỗ. Trên máy đã đặt xong, nó không gọi lại `doc-lab xa co-dinh`, không đổi khoá, không tắt rồi bật mở từ xa, không khởi động lại dịch vụ đang chạy: `xa.json` không bị ghi lại (phép thử so cả số inode). Link người dùng đang cầm sống nhờ điều đó.
 
-  Máy chủ thoát với mã 0 (`doc-lab stop`, tự thoát vì rảnh) thì systemd để yên; chết kiểu khác thì 10 giây sau được bật lại (đã thử bằng `kill -9`). Người dùng của máy có `Linger=yes`, nên dịch vụ chạy từ lúc máy khởi động, chưa cần đăng nhập. Sửa mã trong `app/` xong thì khởi động lại bằng `systemctl --user restart doc-lab`: sau `doc-lab stop`, lệnh `doc-lab` bật máy chủ ngoài dịch vụ này, và máy chủ đó chết thì không ai bật lại.
+1. `tailscale status --json`: `BackendState` phải là `Running`; tên máy là `Self.DNSName`; mạng đã bật chứng chỉ HTTPS khi `Self.CapMap` có `https` (hoặc `CertDomains` không rỗng), đã bật Funnel khi có `funnel`. Đó cũng là hai thứ chính lệnh `tailscale` xét.
+2. `tailscale funnel status --json`: cổng 443 của tên máy. Đang nối tới cổng của app và có `AllowFunnel` thì xong khâu này. Đang nối tới cổng của app mà chưa mở ra Internet (`tailscale serve`) thì không tính là "thứ khác". Còn lại (app khác, chuyển tiếp TCP) thì dừng với mã 15, không ghi đè.
+3. `tailscale funnel --bg <cổng>`, không `sudo`. Đọc trong mã nguồn Tailscale 1.104.7 (`cmd/tailscale/cli`), lệnh này có ba kết cục: nối được (người dùng là "operator" của Tailscale thì không cần `sudo`); mạng chưa bật Funnel thì nó in ra một link ở `login.tailscale.com` rồi **đứng chờ** người dùng bấm, nên bộ cài đọc link, dừng lệnh đó sau 1,5 giây, và thoát với mã 13 kèm link; không đủ quyền thì nó báo `Access denied` kèm `Use 'sudo tailscale funnel --bg <cổng>'`, và bộ cài thoát với mã 14 kèm đúng lệnh đó. Gỡ riêng đường nối này: `sudo tailscale funnel --https=443 off` (lệnh `funnel reset` gỡ mọi cấu hình serve và funnel của máy).
+4. Dịch vụ giữ máy chủ chạy: `~/.config/systemd/user/doc-lab.service`, bật bằng `systemctl --user enable --now doc-lab`. Nội dung:
 
-Gỡ: `systemctl --user disable --now doc-lab` rồi xoá file dịch vụ, `sudo tailscale funnel reset`, `doc-lab stop`, `claude mcp remove doc-lab -s user` cho từng hồ sơ, rồi xoá các file trên.
+   ```
+   [Unit]
+   Description=DOC.LAB: máy chủ của app, giữ cho link mở từ xa ở địa chỉ cố định luôn vào được
+   StartLimitIntervalSec=300
+   StartLimitBurst=6
+
+   [Service]
+   ExecStart=%h/.local/bin/doc-lab may-chu
+   Restart=on-failure
+   RestartSec=10
+
+   [Install]
+   WantedBy=default.target
+   ```
+
+   Máy chủ thoát với mã 0 (`doc-lab stop`, tự thoát vì rảnh) thì systemd để yên; chết kiểu khác thì 10 giây sau được bật lại (đã thử bằng `kill -9`). Một máy chủ bật theo yêu cầu đang chạy thì bộ cài tắt nó trước khi bật dịch vụ: lệnh `doc-lab may-chu` thấy đã có máy chủ thì thoát với mã 0, và khi đó không ai bật lại máy chủ kia lúc nó tắt. Sửa mã trong `app/` xong thì khởi động lại bằng `systemctl --user restart doc-lab`: sau `doc-lab stop`, lệnh `doc-lab` bật máy chủ ngoài dịch vụ này. Dịch vụ chỉ chạy từ lúc máy khởi động, chưa cần ai đăng nhập, khi người dùng có `Linger=yes`: bộ cài thử `loginctl enable-linger` không qua `sudo` và nói rõ khi nó vẫn tắt. Máy không có systemd của người dùng thì khâu này bị bỏ qua với một dòng nói link chỉ vào được khi máy chủ đang chạy.
+5. Địa chỉ cố định: `doc-lab xa co-dinh <tên máy>`, chỉ khi `/api/status` (không mang khoá) chưa cho thấy mở từ xa đang bật, là địa chỉ cố định, ở đúng tên đó.
+6. Kiểm từ Internet. Trên chính máy chạy app, tên `<máy>.<mạng>.ts.net` ra một địa chỉ trong mạng Tailscale, nên gọi tên đó không chứng minh gì. Bộ cài hỏi địa chỉ công khai qua DNS-qua-HTTPS (`https://dns.google/resolve`, hỏng thì `https://cloudflare-dns.com/dns-query`, tiêu đề `accept: application/dns-json`), chỉ nhận địa chỉ Internet (không nhận 100.64.0.0/10, 127/8, 10/8, 172.16/12, 192.168/16, 169.254/16), rồi nối thẳng tới địa chỉ đó với SNI và `Host` là tên máy. Không khoá phải ra mã 403 với thân trống; khoá đi trong cookie `dl_k` phải ra trang của app. Chỉ có hai kết quả: "từ Internet vào được", hoặc "chưa kiểm được từ ngoài" kèm lý do; cả hai đều kết thúc với mã 0 và có link. `--xem` trên máy đã nối Funnel chỉ kiểm nửa không khoá.
+7. Hai dòng cuối là hai dòng lệnh `doc-lab xa` in ra: link có khoá, rồi lời dặn. Đó là chỗ duy nhất link xuất hiện. Khoá chỉ đi trong bộ nhớ của bộ cài và trong tiêu đề của yêu cầu kiểm từ ngoài: không qua tham số của lệnh nào (tham số hiện trong danh sách tiến trình), không vào bản kê, và mọi chữ lấy từ lệnh khác đều đi qua hàm `che` trước khi in. Lệnh `kiem` chạy `doc-lab goi status '{}'` để xem lệnh có chạy thật không; câu trả lời đó có link kèm khoá khi mở từ xa đang bật, nên không bao giờ được in ra.
+
+### Thử bộ cài mà không đụng tới máy thật
+
+`cong-cu/thu-cai-dat.mjs` chạy bộ cài trên một máy giả, ở cổng 8170:
+
+- Thư mục nhà giả trong `~/DataRam/doc-lab-thu/cai-dat/`, và một `PATH` đóng kín: các lệnh giả (`cong-cu/lenh-gia.mjs`), vài công cụ nền của máy được trỏ tới bằng lối tắt (`bash`, `sed`, `grep`...), và `node` sau một lối tắt. Từ `PATH` đó không với tới được lệnh thật nào: `claude`, `tailscale`, `systemctl`, `loginctl`, `kwriteconfig6`, `flatpak`, trình duyệt, `sudo`. Môi trường của mọi lệnh được dựng từ đầu, không thừa hưởng `HOME`, `CLAUDE_CONFIG_DIR`, `XDG_*` hay `DBUS_*` của phiên đang chạy. Thêm một lệnh ngoài vào bộ cài thì thêm lệnh giả cho nó, nếu không phép thử sẽ thấy máy "không có lệnh đó".
+- Lệnh giả ghi lại từng lần được gọi (tên, tham số, biến `CLAUDE_CONFIG_DIR`) và trả lời theo một file kịch bản. Ba lệnh giả làm như thật ở chỗ quan trọng: `systemctl enable --now` chạy thật dòng `ExecStart` của file dịch vụ trong thư mục nhà giả, nên thứ tự "tắt máy chủ bật theo yêu cầu, rồi mới bật dịch vụ" được thử thật; `claude` tự tạo file cấu hình ở lần gọi đầu; `tailscale funnel --bg` có thể in link rồi đứng chờ.
+- DNS-qua-HTTPS và "địa chỉ công khai" là hai máy chủ giả tại máy; máy chủ sau đóng vai Funnel (HTTPS với chứng chỉ do `openssl` dựng lúc chạy, ghi lại SNI và `Host`, chuyển tiếp tới máy chủ thử kèm các tiêu đề Tailscale gắn vào). Phép thử không gửi gì ra khỏi máy.
+- Ba biến chỉ dành cho phép thử: `DOCLAB_THU_HE` (giả làm hệ điều hành khác), `DOCLAB_THU_DOH` (danh sách nơi hỏi DNS, cách nhau bằng dấu phẩy), `DOCLAB_THU_NOI` (`máy:cổng` được nối tới thay cho địa chỉ công khai; khi có nó, dòng kết quả mang chữ "PHÉP THỬ").
+- Cuối bộ, phép thử xét lại kích thước, giờ sửa và số inode của các file thuộc bản cài thật trên máy (không đọc nội dung): phải y nguyên.
+
+Trên máy thật chỉ chạy tay ba lệnh không ghi gì: `node cai-dat.mjs --xem`, `node cai-dat.mjs kiem`, `node cai-dat.mjs tailscale --xem`. Một phần của bộ thử dựng lại đúng tình trạng của một máy cài tay bản 0.2.0 (lệnh đặt tay, không có bản kê, máy chủ và link từ xa đang chạy) rồi chạy ba lệnh đó: không file nào trong thư mục nhà giả bị ghi, chỉ các lệnh đọc được gọi, máy chủ và `xa.json` y nguyên.
+
+Ngày 2026-12-06, bộ cài được cố ý làm hỏng từng chỗ một rồi cho chạy bộ thử; mỗi chỗ hỏng phải làm ít nhất một phép thử không đạt. Đã làm 20 chỗ, 19 chỗ bị bắt: gọi lại `xa co-dinh` khi chạy lại (hai kiểu), coi địa chỉ trong mạng Tailscale là địa chỉ Internet, gửi sai `Host` khi kiểm từ ngoài, hỏi lệnh `claude` trên hồ sơ chưa có file cấu hình, gọi hồ sơ mặc định kèm `CLAUDE_CONFIG_DIR`, không tắt máy chủ bật theo yêu cầu trước khi bật dịch vụ, khởi động lại dịch vụ đang chạy, ghi đè file lạ ở chỗ của lệnh, ghi đè cổng 443 đang phục vụ thứ khác, in link ở `--xem`, để `kiem` in câu trả lời của `goi status`, ghi link vào bản kê, đưa khoá qua tham số của một lệnh, `go` xoá cả thư mục dữ liệu, `--xem` vẫn ghi file, `kiem` ghi bản kê trên máy chưa có bản kê, `--xem` kể bản kê là phải ghi lại khi nó không đổi, `tailscale --xem` bật máy chủ. Chỗ còn lại, bỏ `servername` khỏi yêu cầu kiểm từ ngoài, không đổi hành vi: Node tự lấy SNI từ tiêu đề `Host`, và phép thử vẫn thấy đúng SNI. Sửa bộ cài ở phần nào thì làm lại cách này cho phần đó: sửa một dòng cho sai đi, chạy `node cong-cu/thu-cai-dat.mjs`, xem nó có hỏng không.
+
+Chưa có phép thử cho: lời từ chối khi Node cũ hơn 20; KWin thật (mới thử trên file cấu hình do lệnh giả ghi); các chỗ dừng 10 tới 15 với Tailscale thật (lệnh giả được viết theo mã nguồn Tailscale 1.104.7, và chỉ đường "đã đặt xong" được chạy với Tailscale thật, ở chế độ `--xem`); `loginctl enable-linger` thật khi không có quyền quản trị; màn hình không phải KDE; lớp cửa sổ của một trình duyệt họ Chromium không phải Flatpak trên Wayland.
+
+### Chuyển một máy cài tay sang bộ cài
+
+Trước bản 0.3.0, app được cài bằng tay: `~/.local/bin/doc-lab` là một bản sao của `bin/doc-lab` mang sẵn thiết lập của máy, và không có bản kê. Trên một máy như vậy:
+
+1. `node cai-dat.mjs --xem` cho thấy trước: bản sao lệnh cũ sẽ được dời sang `doc-lab.ban-cu`; mục menu, biểu tượng, luật KWin, skill và đăng ký MCP đã đúng thì là "đã có".
+2. Bản lệnh cũ có một danh sách thư mục dự án riêng. Máy chủ đang chạy còn cho phép thư mục nào ngoài thư mục nhà thì bộ cài in một dòng `lưu ý` nêu thư mục đó: chạy `node cai-dat.mjs` kèm `--thu-muc` cho từng thư mục, nếu không thì sau lần khởi động lại kế tiếp, dự án ở đó không mở được.
+3. `doc-lab cai-dat tailscale` trên máy đã có link cố định không đổi gì ngoài bản kê: nó ghi file dịch vụ vào đó, để `kiem` và `go` biết tới.
+4. Khởi động lại máy chủ bằng lệnh bộ cài in ra, vào lúc chủ máy không đang đọc qua link.
+
+Gỡ: `doc-lab cai-dat go` (xem trước bằng `--xem`). Funnel do `tailscaled` giữ và gỡ nó cần quyền quản trị, nên bộ cài chỉ in ra lệnh.
 
 Chưa làm: đăng ký cho Codex và các AI khác, đưa app vào gói `bo-cai` của kho kinh nghiệm.
 
 ## Skill quy trình
 
-`skill/spec-truoc-plan-sau/SKILL.md` viết ngày 2026-12-05 từ danh sách "Đã chốt" của việc "Quy trình làm việc và app DOC.LAB" (câu 1, 2 và 7). Theo câu trả lời của chủ dự án cho vòng 7 (câu 22 và 23), nó được cài cho mọi dự án trên máy: `~/.claude/skills/spec-truoc-plan-sau/SKILL.md` là bản sao của file này, hai hồ sơ Claude dùng chung. Sửa file nguồn xong thì chép lại sang đó. Skill không nhắc tới bộ game-brief: chủ dự án dặn không nối bộ đó vào và sẽ đưa cấu trúc mới sau.
+`skill/spec-truoc-plan-sau/SKILL.md` viết ngày 2026-12-05 từ danh sách "Đã chốt" của việc "Quy trình làm việc và app DOC.LAB" (câu 1, 2 và 7). Theo câu trả lời của chủ dự án cho vòng 7 (câu 22 và 23), nó được cài cho mọi dự án trên máy: `~/.claude/skills/spec-truoc-plan-sau/SKILL.md` là bản sao của file này. Bộ cài chép nó khi được gọi với `--them-skill spec-truoc-plan-sau`, và nhớ lựa chọn đó: sửa file nguồn xong thì chạy lại `doc-lab cai-dat`. Skill không nhắc tới bộ game-brief: chủ dự án dặn không nối bộ đó vào và sẽ đưa cấu trúc mới sau.
 
 Thử skill bằng agent mới, mỗi agent một tình huống, trên dự án giả có sẵn một spec đã duyệt: việc nhỏ, việc có thể là tính năng mới, câu trả lời "bổ sung" mà đụng dòng lõi, khởi động dự án, lập plan, dự án game, và một lượt chỉ đưa phần mô tả để xem nó có gọi skill đúng lúc không. Các dự án giả gọi công cụ qua một lệnh bọc đặt `DOCLAB_DATA`, `DOCLAB_ROOTS` và `DOCLAB_PORT` riêng, để app thật không thấy chúng. Mỗi agent trả về tin nó sẽ gửi chủ dự án, file đã đổi, và nhật ký những câu trong skill nó phải đoán nghĩa.
 

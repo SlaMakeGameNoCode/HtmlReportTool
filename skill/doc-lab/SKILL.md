@@ -9,6 +9,8 @@ Trang là nơi chủ dự án đọc, chọn và góp ý; chat chỉ mang lời 
 
 Công cụ đến qua MCP `doc-lab`. Phiên không có MCP đó thì gọi cùng công cụ bằng lệnh `doc-lab goi <tên công cụ> '<tham số JSON>'`; `doc-lab goi` liệt kê công cụ.
 
+Cài, cập nhật, gỡ app, hoặc đặt link đọc từ xa cố định: lệnh `doc-lab cai-dat` (`--help` liệt kê cách dùng).
+
 ## Trình tự một phiên
 
 1. `get_guide` một lần mỗi phiên. Mọi công cụ nhận `project` là đường dẫn tuyệt đối của thư mục dự án.
@@ -26,7 +28,7 @@ Lựa chọn, câu hỏi, góp ý và ảnh dán là của chủ dự án: AI vi
 Lời báo của công cụ viết bằng tiếng Anh và nêu luôn cách sửa; phần lớn chỉ cần làm theo. Năm trường hợp cần việc ngoài lời gọi công cụ:
 
 - Chủ dự án báo link mở từ xa không vào được: chạy `doc-lab xa`. Nó bật lại máy chủ nếu máy chủ đã tắt và in link đang dùng; máy có địa chỉ cố định thì đó vẫn là link cũ, máy không có thì là link mới, gửi lại cho họ.
-- "is outside the folders DOC.LAB may use": dự án nằm ngoài các thư mục được phép (`status` liệt kê ở `mayUse`). Báo chủ dự án và đề nghị thêm thư mục đó vào biến `DOCLAB_ROOTS` (danh sách thư mục, cách nhau như `PATH`) trong lệnh `doc-lab`; sửa xong thì `doc-lab stop` và mở phiên mới.
+- "is outside the folders DOC.LAB may use": dự án nằm ngoài các thư mục được phép (`status` liệt kê ở `mayUse`). Báo chủ dự án và đề nghị thêm thư mục đó bằng `doc-lab cai-dat --thu-muc <thư mục>`; rồi làm theo dòng `lưu ý` về khởi động lại máy chủ và mở phiên mới.
 - "DOC.LAB did not start on port": cổng đang bị thứ khác dùng, hoặc Node không chạy được. Lời báo kèm lệnh bật tay; đưa nguyên lệnh đó cho chủ dự án. Các công cụ khác vẫn ghi trang bình thường khi cửa sổ chưa mở.
 - "is being written by something else; try again": một tiến trình khác đang ghi cùng file. Gọi lại công cụ sau một giây.
 - Cửa sổ báo "Mất nối với máy chủ", hoặc trang báo "Chưa lưu được": máy chủ của app đã tắt. `open_viewer` bật lại; trang tự lưu tiếp phần đang chờ. Trang và câu trả lời là file trong `docs/trang` của dự án nên không mất gì.

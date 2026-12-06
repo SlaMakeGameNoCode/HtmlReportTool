@@ -19,7 +19,7 @@ import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { lapKhoi, tenPA, tron } from '../ui/khoi.mjs';
 
-export const VERSION = '0.2.0';
+export const VERSION = '0.3.0';
 const HOME = os.homedir();
 const split = v => String(v).split(path.delimiter).filter(Boolean);
 export const DATA = process.env.DOCLAB_DATA || (fs.existsSync(path.join(HOME, 'DataRam')) ? path.join(HOME, 'DataRam', 'doc-lab') : path.join(HOME, '.doc-lab'));
