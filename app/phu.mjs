@@ -2,9 +2,10 @@
 // any machine; this module sends them over the tailnet to the DOC.LAB of the "máy chính" (the door in app/may.mjs there) and
 // brings the owner's answers back into the project folder. Plain Node: nothing here belongs to one operating system.
 // Loaded by app/tools.mjs only on a machine that has been joined to a máy chính:
-//   <data>/may-chinh.json   { ten, ip, tu, cong, khoa }  written by `node cai-dat.mjs noi <tên máy chính>`, mode 600. `ip` and `tu`
-//                           are the tailnet IPv4 addresses of the máy chính and of this machine. `khoa` is this machine's key:
-//                           made here, shown to the máy chính in a header, never printed or logged.
+//   <data>/may-chinh.json   { ten, id, ip, tu, cong, khoa }  written by `node cai-dat.mjs noi <tên máy chính>`, mode 600. `ip` and
+//                           `tu` are the tailnet IPv4 addresses of the máy chính and of this machine; `id` is the máy chính as
+//                           Tailscale numbers the device, so a later `noi` never follows the name to another device. `khoa` is
+//                           this machine's key: made here, shown to the máy chính in a header, never printed or logged.
 //   <data>/cho-gui.json     the jobs that have not reached the máy chính yet: [[project, job], …]
 // Page files go up only and answer files come down only, so no file is ever written from both sides.
 // A tool never waits long: 2.5 s for one request, 6 s for everything one tool call does here. What did not go up waits for
@@ -57,10 +58,11 @@ const suaCho = (project, viec, them) => S.withLock(TEP_CHO, async () => {
 });
 
 /** One job: the page files the máy chính lacks go up (pictures and rounds first, the job file last, so it never lists a page that is
- *  not there), then the answer files that changed there come down. Returns { len: true, ve, gui } (the rounds whose answers came
- *  down, the number of files that went up) or { len: false, vi, chu }:
+ *  not there), then the answer files that changed there come down. Returns { len: true, ve, gui, thieu } (the rounds whose answers
+ *  came down, the number of files that went up, the number of answer files that differ there and did not come down) or
+ *  { len: false, vi, chu }:
  *  vi 'tat' Tailscale is off here · 'khong-toi' no answer · 'tu-choi' refused without a reason · 'chua-xong' reached, not finished
- *  in time · 'loi' a file was refused. */
+ *  in time, or told to send again in a moment · 'loi' a file was refused. */
 async function dongBo(c, project, viec, het, hanMoi = HAN) {
   const han = () => Math.min(hanMoi, het - Date.now()), dir = S.viecDir(project, viec);
   const q = ten => `duAn=${encodeURIComponent(project)}&viec=${encodeURIComponent(viec)}${ten ? `&ten=${encodeURIComponent(ten)}` : ''}`;
@@ -82,20 +84,24 @@ async function dongBo(c, project, viec, het, hanMoi = HAN) {
     if (!b || o[ten] === h) continue;
     if (han() <= 0) return { len: false, vi: 'chua-xong' };
     const p = await goi(c, 'PUT', `/may/tep?${q(ten)}`, { than: b, han: han() });
-    if (p.ma !== 200) return { len: false, vi: p.loi ? 'chua-xong' : p.ma === 403 && !p.than.length ? 'tu-choi' : 'loi', chu: jp(p)?.error };
+    // 409: the job file names a round another call on this machine is still sending; 423: too many files of this machine on their
+    // way at once. Both pass: the job stays in the list of what has not gone up.
+    if (p.ma !== 200) return { len: false, vi: p.loi || p.ma === 409 || p.ma === 423 ? 'chua-xong' : p.ma === 403 && !p.than.length ? 'tu-choi' : 'loi', chu: jp(p)?.error };
     gui++;
   }
   const ve = new Set();
+  let thieu = 0;   // files of the owner (answers, pasted pictures) that differ on the máy chính and did not come down: what this machine has is then not the newest
   for (const [ten, h] of Object.entries(o)) {
     const f = path.join(dir, ten), so = +(ten.match(/^vong-(\d+)\.tra-loi\.json$/)?.[1] || 0);
-    if (!RA.test(ten) || (await doc(f))[1] === h || han() <= 0) continue;
+    if (!RA.test(ten) || (await doc(f))[1] === h) continue;
+    if (han() <= 0) { thieu++; continue; }
     const g = await goi(c, 'GET', `/may/tep?${q(ten)}`, { han: han() });
-    if (g.ma !== 200 || (so && !jp(g))) continue;
+    if (g.ma !== 200 || (so && !jp(g))) { thieu++; continue; }
     await S.withLock(f, () => S.writeFileAtomic(f, g.than));
     if (so) ve.add(so);
   }
   for (const so of ve) await dungTinh(project, viec, so).catch(() => {});   // the read-only .html copy here shows the owner's answers too
-  return { len: true, ve: [...ve], gui };
+  return { len: true, ve: [...ve], gui, thieu };
 }
 // The jobs that wait go up too, while there is time left in this tool call.
 async function guiCho(c, het, tru) {
@@ -118,11 +124,13 @@ export async function dongBoViec(project, viec, doc = false, het = hanChot()) {
   if (!c) return { name: null, synced: false, note: `The file that joins this machine to its main machine (${TEP}) cannot be read. ${sau}${doc ? '' : '.'} Join again with: doc-lab cai-dat noi <tên máy chính>` };
   const r = await dongBo(c, project, viec, het).catch(e => ({ len: false, vi: 'loi', chu: String(e.message || e) }));
   if (r.len || !doc) await suaCho(project, viec, !r.len);   // a read that failed leaves no page waiting to go up
+  // A read whose answers did not all come down is not in step: the agent is told so, and does not take an older answer for the newest.
+  if (r.len && doc && r.thieu) return { name: c.ten, synced: false, note: `${ten} was reached, but the owner's newest answers did not come down in the few seconds a tool may take. ${sau} Call get_answers again, or fetch them with the command: doc-lab gui` };
   if (r.len) { await guiCho(c, het, [project, viec]); return { name: c.ten, synced: true }; }
   const t = r.vi === 'tu-choi' ? await toi(c, Math.max(1, Math.min(HAN, het - Date.now()))) : {}, roi = doc ? '' : ' and goes up at the next doc-lab tool call, or with the command: doc-lab gui';
   const note = r.vi === 'tat' ? `${ten} was not called: Tailscale is off on this machine (if it is on, this machine's address changed: doc-lab cai-dat noi ${c.ten}). ${sau}${roi}${doc ? '' : '.'}`
     : r.vi === 'khong-toi' ? `${ten} did not answer: that machine is off, or off the tailnet. ${sau}${roi}${doc ? '' : '.'}`
-    : r.vi === 'chua-xong' ? `${ten} was reached, but sending did not finish in the few seconds a tool may take (a large file). ${sau}${doc ? '' : '. Send it now with the command: doc-lab gui'}`
+    : r.vi === 'chua-xong' ? `${ten} was reached, but sending did not finish in the few seconds a tool may take (a large file, or another call sending at the same moment). ${sau}${doc ? '' : '. Send it now with the command: doc-lab gui'}`
     : r.vi === 'loi' ? `${ten} refused a file: ${r.chu || 'no reason given'}. ${sau}${doc ? '' : ' only.'}`
     : t.tinhTrang === 'cho' ? `This machine still waits for the owner to admit it to ${ten}. The owner says to the AI on "${c.ten}": "cho máy ${t.ten} vào DOC.LAB". ${sau}${doc ? '' : ' and goes up at the first doc-lab tool call after that.'}`
     : t.tinhTrang === 'go' ? `The owner has removed this machine from ${ten}. ${sau}${doc ? '' : ' only.'} To ask to join again: doc-lab cai-dat noi ${c.ten} --xin-lai`
@@ -175,7 +183,8 @@ export async function guiHet() {
   for (const [p, v] of ds.values()) {
     const k = await dongBo(c, p, v, Date.now() + 180000, 60000).catch(e => ({ len: false, vi: 'loi', chu: String(e.message || e) }));
     await suaCho(p, v, !k.len);
-    if (k.len) { xong.push([p, v]); if (k.gui) moi++; } else hong.push([p, v, k.vi === 'loi' ? k.chu || 'máy chính từ chối một file' : k.vi === 'tu-choi' ? 'máy chính từ chối' : 'máy chính không trả lời kịp']);
+    if (k.len && !k.thieu) { xong.push([p, v]); if (k.gui) moi++; }
+    else hong.push([p, v, k.len ? 'trang đã lên, nhưng câu trả lời mới của chủ dự án chưa về kịp' : k.vi === 'loi' ? k.chu || 'máy chính từ chối một file' : k.vi === 'tu-choi' ? 'máy chính từ chối' : 'máy chính không trả lời kịp']);
   }
   return { ...t, mayChinh: c.ten, xong, hong, moi };
 }

@@ -20,7 +20,10 @@ try {
   kiem('chưa có gì: danh mục nói rõ là chưa có trang', await co(t, "document.getElementById('muc-luc').textContent.includes('Chưa có trang nào')"));
   await goi(mt, 'create_round', { project: mt.duAn, job_title: 'Chọn màu nền', content: MAU() });
   await goi(mt, 'create_round', { project: mt.duAn, job: 'chon-mau-nen', title: 'Vòng 2: còn một câu', content: MAU() });
-  fs.writeFileSync(path.join(mt.goc, 'bao-cao.html'), '<!doctype html><title>Báo cáo</title><p>Báo cáo cũ</p><script>fetch("/api/status").then(() => { document.title = "GỌI ĐƯỢC"; }, () => { document.title = "BỊ CHẶN"; });</script>');
+  // Trang lưu này thử gọi máy chủ của app rồi báo kết quả cho trang chứa nó; được bảo "chay-di" thì nó thử đưa cả cửa sổ, rồi chính nó, sang một địa chỉ khác.
+  fs.writeFileSync(path.join(mt.goc, 'bao-cao.html'), `<!doctype html><title>Báo cáo</title><p>Báo cáo cũ</p><script>const bao = kq => { document.title = kq; setInterval(() => parent.postMessage({ baoCao: kq }, "*"), 100); };
+fetch("/api/status").then(() => bao("GỌI ĐƯỢC"), () => bao("BỊ CHẶN"));
+addEventListener("message", e => { if (e.data !== "chay-di") return; try { top.location.href = "http://localhost:${mt.cong}/"; } catch (x) { /* bị chặn */ } location.href = "http://localhost:${mt.cong}/"; });</script>`);
   await goi(mt, 'add_html', { project: mt.duAn, job_title: 'Báo cáo tuần', title: 'Báo cáo', file: path.join(mt.goc, 'bao-cao.html') });
   await nghi(30);
   await goi(mt, 'create_round', { project: hai, job_title: 'Đặt tên game', content: MAU() });
@@ -81,8 +84,14 @@ try {
   kiem('bấm trang đã mở ở ô kia: không mở bản thứ hai, chỉ chuyển ô đang dùng', (await src(1)).includes('vong=1') && await t.js("document.querySelector('.o-trang[data-o=\"0\"]').classList.contains('hoat')"));
   await t.bam('.o-trang[data-o="1"] .o-ten'); await bamVong(BC);
   kiem('trang lưu mở trong khung bị chốt, tiêu đề ô ghi rõ chỉ để đọc', await t.js(`document.querySelector(${JSON.stringify(FR(1))}).getAttribute('sandbox') === 'allow-scripts'`) && (await src(1)).startsWith('/api/html?') && (await t.js("document.querySelector('.o-trang[data-o=\"1\"] .o-ten').textContent")).includes('chỉ để đọc'));
+  // Mở thẳng địa chỉ của file trang lưu, như một cửa sổ riêng: file đó không bao giờ là trang của chính cửa sổ.
   const bc = await cr.moTrang(`${mt.url}api/html?duAn=${encodeURIComponent(mt.duAn)}&viec=bao-cao-tuan&vong=1`);
-  kiem('mã trong trang lưu không gọi được máy chủ của app', await co(bc, "document.title === 'BỊ CHẶN'", 5000), await bc.js('document.title'));
+  const KL = "document.querySelector('iframe.khung-luu')";
+  kiem('mở thẳng địa chỉ của một trang lưu: trình duyệt được đưa sang trang của app, và trang lưu nằm trong một khung bị chốt', await co(bc, `location.pathname === '/trang.html' && ${KL} && ${KL}.getAttribute('sandbox') === 'allow-scripts' && ${KL}.getAttribute('src').startsWith('/api/html?')`, 5000), await bc.js('location.href'));
+  await bc.js("window.__bao = null; window.__vp = []; window.addEventListener('message', e => { if (e.data && e.data.baoCao) window.__bao = e.data.baoCao; }); document.addEventListener('securitypolicyviolation', e => window.__vp.push(e.violatedDirective))");
+  kiem('mã trong trang lưu không gọi được máy chủ của app', await co(bc, "window.__bao === 'BỊ CHẶN'", 5000), await bc.js('window.__bao'));
+  await bc.js(`${KL}.contentWindow.postMessage('chay-di', '*')`); await nghi(1200);
+  kiem('mã trong trang lưu tự chuyển hướng: cửa sổ vẫn ở trang của app, khung không nạp được địa chỉ khác', await bc.js("location.pathname === '/trang.html' && window.__vp.some(d => String(d).startsWith('frame-src'))"), await bc.js('[location.href, window.__vp]'));
   await bc.dongLai();
   let s = await tt();
   kiem('app và hai ô chỉ dùng một đường nối sự kiện tới máy chủ', s.windows === 1 && s.pages === 0, s);

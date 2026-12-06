@@ -55,7 +55,7 @@ function watch(project) {
 let duAnCu = null; // the list as last seen; null = not looked yet
 async function dongBoDuAn() {
   if (!clients.size) { for (const [p, close] of watchers) { close(); watchers.delete(p); } duAnCu = null; return; }
-  const ds = (await S.readState()).recent.filter(p => fs.existsSync(S.trangDir(p)));
+  const ds = (await S.duAnHien()).filter(p => fs.existsSync(S.trangDir(p)));   // this machine's projects, and the copies of other machines' projects
   for (const p of ds) watch(p);
   const sig = ds.join('\n');
   if (duAnCu !== null && sig !== duAnCu) emit('doi', { duAn: null, tep: null });
@@ -152,12 +152,18 @@ async function api(req, res, url, xa) {
     case 'GET /api/muc-luc': return send(res, 200, await S.mucLuc());
     case 'POST /api/mo': { const b = await json(req), p = duAnCoTrang(b.duAn); await S.rememberProject(p); await dongBoDuAn(); emit('mo', { duAn: p, viec: b.viec ?? null, vong: b.vong ?? null }); return send(res, 200, { ok: true, windows: soApp() }); }
     case 'GET /api/vong': return send(res, 200, await S.readVong(duAnCoTrang(q.duAn), q.viec, q.vong));
-    case 'PUT /api/tra-loi': { const b = await json(req); return send(res, 200, await S.saveTraLoi(duAnCoTrang(q.duAn), q.viec, q.vong, b.traLoi, b.rev)); }
+    case 'PUT /api/tra-loi': { const b = await json(req); return send(res, 200, await S.saveTraLoi(duAnCoTrang(q.duAn), q.viec, q.vong, b.traLoi, b.rev, typeof b.tao === 'string' ? b.tao : undefined)); }
     case 'POST /api/anh': return send(res, 200, await S.saveAnh(duAnCoTrang(q.duAn), q.viec, await readBody(req, 12 << 20)));
     // A picture of a page, shown inside the app's page. Never run as a page of its own.
     case 'GET /api/file': return serveFile(res, S.shownFile(duAnCoTrang(q.duAn), q.path), { 'Content-Security-Policy': "sandbox; default-src 'none'; style-src 'unsafe-inline'; img-src data:", 'Cross-Origin-Resource-Policy': 'same-origin' });
     // A stored HTML page (an older page, a report), shown in a frame: its scripts run, but it has no origin, no network and no way to call this server.
-    case 'GET /api/html': { const p = duAnCoTrang(q.duAn), r = await S.readVong(p, q.viec, q.vong); return serveFile(res, S.vongFile(p, r.viec.id, r.vong.so, 'html'), { 'Content-Type': 'text/html; charset=utf-8', 'Content-Security-Policy': KHUNG_TINH }); }
+    // Always in a frame: as a window's own document its script could send that window to any address, and an app window shows
+    // no address. A browser that asks for it as a document is sent to the page that frames it (ui/trang.js).
+    case 'GET /api/html': {
+      const p = duAnCoTrang(q.duAn), r = await S.readVong(p, q.viec, q.vong);
+      if (req.headers['sec-fetch-dest'] === 'document') return send(res, 302, '', { Location: `/trang.html?duAn=${encodeURIComponent(p)}&viec=${encodeURIComponent(r.viec.id)}&vong=${r.vong.so}` });
+      return serveFile(res, S.vongFile(p, r.viec.id, r.vong.so, 'html'), { 'Content-Type': 'text/html; charset=utf-8', 'Content-Security-Policy': KHUNG_TINH });
+    }
     case 'GET /api/events': {
       res.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-store', Connection: 'keep-alive', 'X-Accel-Buffering': 'no' });
       clients.set(res, xa ? 'xa' : q.vai === 'trang' ? 'trang' : 'app'); dongBoDuAn().catch(() => {});

@@ -187,6 +187,8 @@ html.chi-xem .an-khi-xem{display:none!important}
 figure{margin:0}
 /* Trang của một dự án nằm ở máy khác của chủ dự án: dòng nêu tên máy đó và đường dẫn của dự án ở đó, ngay dưới tên trang */
 .noi-may{margin-top:6px;max-width:none;color:var(--but);overflow-wrap:anywhere}
+/* Trang lưu sẵn mở ở cửa sổ riêng: một khung phủ kín cửa sổ (ui/trang.js, hienTrangLuu) */
+.khung-luu{position:fixed;inset:0;width:100%;height:100%;border:0;background:#fff}
 /* Trang nằm trong một ô của cửa sổ app: tên trang đã ghi ở đầu ô, không nhắc lại */
 html.trong-khung #ten-trang{display:none}
 html.trong-khung .tt{flex:1 1 260px}

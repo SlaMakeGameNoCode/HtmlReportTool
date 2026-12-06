@@ -25,10 +25,13 @@ export async function dungTinh(project, viec, so) {
   if (r.vong.loai !== 'trang') return null;
   const k = await docKhuon(), anh = {};
   const tenAnh = [...r.traLoi.ghi.flatMap(g => g.anh), ...r.noiDung.tab.flatMap(t => (t.khoi || []).filter(b => b.k === 'anh').map(b => b.tep))];
+  // A picture goes into the copy while it is at most 4 MB and the pictures already in it hold less than 20 MB together: the copy
+  // is built in memory after every change of the answers, and a page may come from another machine with any number of pictures.
+  let tong = 0;
   for (const a of new Set(tenAnh)) {
     try {
       const abs = path.join(S.viecDir(project, viec), a), st = await fsp.stat(abs);
-      if (st.size <= 4 << 20 && MIME[path.extname(a).toLowerCase()]) anh[a] = `data:${MIME[path.extname(a).toLowerCase()]};base64,${(await fsp.readFile(abs)).toString('base64')}`;
+      if (st.size <= 4 << 20 && tong + st.size <= 20 << 20 && MIME[path.extname(a).toLowerCase()]) { anh[a] = `data:${MIME[path.extname(a).toLowerCase()]};base64,${(await fsp.readFile(abs)).toString('base64')}`; tong += st.size; }
     } catch { /* a missing picture stays out of the copy */ }
   }
   const duLieu = { viec: r.viec, vong: r.vong, noiDung: r.noiDung, traLoi: { ...r.traLoi, nhap: null }, anh, luc: new Date().toLocaleString('sv-SE').slice(0, 16) };

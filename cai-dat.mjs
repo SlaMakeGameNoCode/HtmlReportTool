@@ -24,9 +24,10 @@
 //   lệnh tailscale: 10 máy chưa có Tailscale · 11 Tailscale chưa chạy hoặc chưa đăng nhập · 12 mạng chưa bật chứng chỉ HTTPS
 //                   13 mạng chưa bật Funnel · 14 cần quyền quản trị cho một lệnh · 15 cổng 443 đang phục vụ thứ khác
 //   lệnh nhieu-may: 10 và 11 như trên
-//   lệnh noi:       20 máy chưa có Tailscale · 21 Tailscale chưa chạy, chưa đăng nhập, hoặc chưa có địa chỉ IPv4 · 22 mạng không có máy tên đó
-//                   23 máy chính không trả lời ở cửa của nó · 24 đã xin, đang chờ chủ dự án nhận ở máy chính
-//                   25 chủ dự án đã gỡ máy này · 26 máy chính từ chối lời xin
+//   lệnh noi:       20 máy chưa có Tailscale · 21 Tailscale chưa chạy, chưa đăng nhập, hoặc chưa có địa chỉ IPv4
+//                   22 mạng không có máy tên đó, hoặc có hơn một máy ứng với tên đó · 23 máy chính không trả lời ở cửa của nó
+//                   24 đã xin, đang chờ chủ dự án nhận ở máy chính · 25 chủ dự án đã gỡ máy này · 26 máy chính từ chối lời xin
+//                   27 tên máy chính giờ là của một máy khác với máy đã nối
 // Khoá của máy phụ nằm trong <thư mục dữ liệu>/may-chinh.json, chỉ người dùng của máy đọc được. Bộ cài không bao giờ in nó ra.
 // Link có khoá chỉ hiện ở một chỗ: hai dòng cuối của một lần chạy "tailscale" thành công, không có --xem.
 // Chỉ dùng trong phép thử (cong-cu/thu-cai-dat.mjs): các biến DOCLAB_THU_HE, DOCLAB_THU_DOH, DOCLAB_THU_NOI.
@@ -472,7 +473,8 @@ async function nhieuMay() {
   const buoc = async (...a) => { await viec(...a); if (hong) process.exit(1); };
   if (!chayDuoc(LENH) || !ke.app) dung(5, `Máy chưa cài DOC.LAB bằng bộ cài (chưa có ${!chayDuoc(LENH) ? `lệnh doc-lab, ${gon(LENH)}` : `bản kê cài đặt, ${gon(KE)}`}). Cài trước bằng  node cai-dat.mjs  trong thư mục app, rồi chạy lại lệnh này.`);
   const { st } = tsChay(10, 'Xong thì chạy lại: doc-lab cai-dat nhieu-may');
-  const tenNay = String(st.Self.HostName || os.hostname()), ipTS = [...(st.Self.TailscaleIPs || []), ...(st.TailscaleIPs || [])].find(a => /^\d+(\.\d+){3}$/.test(a)) || '';
+  // Tên để máy khác nối tới là tên Tailscale cấp cho máy này trong mạng (mỗi máy một tên), không phải tên máy tự đặt.
+  const tenNay = String(st.Self.DNSName || '').split('.')[0].toLowerCase() || String(st.Self.HostName || os.hostname()), ipTS = [...(st.Self.TailscaleIPs || []), ...(st.TailscaleIPs || [])].find(a => /^\d+(\.\d+){3}$/.test(a)) || '';
   in1('đã có', `Tailscale đang chạy và đã đăng nhập; tên máy này trong mạng là ${tenNay}`);
   await dichVu(buoc, 'máy không có systemd của người dùng, nên không có gì bật lại máy chủ khi nó tắt: máy khác chỉ gửi trang lên được khi máy chủ của app đang chạy (bật lại bằng: doc-lab --no-open)', 'cửa cho máy khác', 'máy khác gửi trang lên được');
   if (!xem && !(await trangThai())) dl('--no-open');
@@ -501,15 +503,22 @@ async function noi() {
   // tại chỗ, và không gói nào mang khoá hay trang đi ra một mạng khác.
   const { st } = tsChay(20, lai), ten1 = m => String(m.DNSName || '').replace(/\.$/, '').toLowerCase(), ds = [...Object.values(st.Peer || {}), st.Self];
   const v4 = x => (x?.TailscaleIPs || []).find(a => /^\d+(\.\d+){3}$/.test(a)) || null;
-  const m = ds.find(x => String(x.HostName || '').toLowerCase() === k || ten1(x) === k || ten1(x).split('.')[0] === k);
-  const tenNay = String(st.Self.HostName || os.hostname()), ip = v4(m), tu = v4(st.Self);
-  if (!ip) dung(22, `Mạng Tailscale của máy này không có máy nào tên "${mayChinh}"${m ? ' có địa chỉ IPv4' : ''}. Các máy đang thấy: ${ds.filter(x => x !== st.Self && v4(x)).map(x => x.HostName).slice(0, 12).join(', ') || 'không có máy nào'}. Dùng đúng tên của máy đang chạy DOC.LAB (trên máy đó: tailscale status), rồi chạy lại: node cai-dat.mjs noi <tên máy chính>`);
+  // Máy nào mang tên đó. Tên trong mạng (Tailscale cấp, mỗi máy một tên) được xét trước; tên máy tự đặt (HostName) chỉ được dùng khi
+  // không tên trong mạng nào khớp. Có hơn một máy khớp thì dừng: khoá và trang không đi tới một máy chỉ vì nó mang cùng một cái tên.
+  const theoMang = ds.filter(x => ten1(x) === k || ten1(x).split('.')[0] === k), khop = theoMang.length ? theoMang : ds.filter(x => String(x.HostName || '').toLowerCase() === k), coDC = khop.filter(v4);
+  const ke1 = x => `${ten1(x) || x.HostName}${x.HostName && String(x.HostName).toLowerCase() !== ten1(x).split('.')[0] ? ` (tên máy tự đặt: ${x.HostName})` : ''}`;
+  if (coDC.length > 1) dung(22, `Mạng Tailscale của máy này có ${coDC.length} máy ứng với tên "${mayChinh}": ${coDC.map(ke1).join(', ')}. Hỏi người dùng máy nào đang chạy DOC.LAB, rồi chạy lại với tên đầy đủ của máy đó: node cai-dat.mjs noi <tên đầy đủ>`);
+  const m = coDC[0], tenNay = String(st.Self.HostName || os.hostname()), ip = v4(m), tu = v4(st.Self), idMay = typeof m?.ID === 'string' && /^[A-Za-z0-9]{1,64}$/.test(m.ID) ? m.ID : '';
+  if (!ip) dung(22, `Mạng Tailscale của máy này không có máy nào tên "${mayChinh}"${khop.length ? ' có địa chỉ IPv4' : ''}. Các máy đang thấy: ${ds.filter(x => x !== st.Self && v4(x)).map(x => ten1(x).split('.')[0] || x.HostName).slice(0, 12).join(', ') || 'không có máy nào'}. Dùng đúng tên của máy đang chạy DOC.LAB (trên máy đó: tailscale status), rồi chạy lại: node cai-dat.mjs noi <tên máy chính>`);
   if (!tu) dung(21, `Tailscale trên máy này chưa có địa chỉ IPv4, nên chưa gọi được máy chính. Người dùng xem lại bằng  tailscale ip -4 . ${lai}`);
   // Khoá riêng của máy này: sinh ở đây, nằm trong thư mục dữ liệu, đi tới máy chính trong lời xin. Không bao giờ được in ra.
   // --xin-lai: khoá mới chỉ được sinh khi máy chính nói máy này đã bị gỡ, nên chạy lại lệnh có --xin-lai không sinh thêm khoá.
   const cu = P.cauHinh(), cungMay = !!cu && nhan1(cu.ten) === nhan1(mayChinh), cong = +process.env.DOCLAB_MAY_PORT || (cungMay && cu.cong) || 8162;
+  // File nối ghi cả mã Tailscale đánh cho máy chính. Lần chạy sau, cái tên đó mà trỏ tới một máy mang mã khác thì dừng trước khi gửi
+  // bất cứ gì: khoá của máy này và các trang của nó chỉ đi tới đúng máy đã nối.
+  if (cungMay && cu.id && idMay && cu.id !== idMay) dung(27, `Tên "${mayChinh}" giờ là của một máy khác với máy chính mà máy này đã nối. Chưa có gì được gửi tới máy đó, và file nối còn nguyên. Hỏi người dùng: máy chính có vừa được cài lại Tailscale hoặc đổi tên không? Đúng vậy thì gỡ bằng  doc-lab cai-dat go , rồi nối lại: node cai-dat.mjs noi ${mayChinh} (máy này xin vào lại bằng một khoá mới). Không phải vậy thì đừng nối: một máy khác trong mạng đang mang tên của máy chính.`);
   const moi = !cungMay || (xinLai && (await P.toi({ ...cu, ip, tu, cong }, 5000)).tinhTrang === 'go');
-  const c = { ten: mayChinh, ip, tu, cong, khoa: moi ? crypto.randomBytes(32).toString('base64url') : cu.khoa };
+  const c = { ten: mayChinh, ...(idMay ? { id: idMay } : {}), ip, tu, cong, khoa: moi ? crypto.randomBytes(32).toString('base64url') : cu.khoa };
   await viec(`file nối với máy chính, kèm khoá riêng của máy này (${gon(P.TEP)})`, () => (moi ? (cungMay ? 'máy này đã bị gỡ: xin lại bằng một khoá mới' : 'chưa có') : JSON.stringify(cu) !== JSON.stringify(c) ? 'địa chỉ của máy chính hoặc của máy này đã đổi' : (fs.statSync(P.TEP).mode & 0o777) !== 0o600 ? 'người khác trên máy còn đọc được file' : ''), () => ghi(P.TEP, JSON.stringify(c, null, 1) + '\n', 0o600));
   if (hong) return;
   if (xem) { in1('sẽ làm', `xin vào DOC.LAB của máy "${mayChinh}", rồi chờ chủ dự án nhận ở máy đó`); return console.log('Chỉ xem: chưa có gì trên máy bị đổi.'); }

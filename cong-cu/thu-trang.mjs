@@ -76,7 +76,8 @@ try {
 
   /* 6) Sửa sau khi gửi; nạp lại trang; sửa và xoá ghi chú */
   await t.bam('[data-to="mau-nen"] [data-pa="1"] [data-chon]');
-  kiem('sửa sau khi gửi thì dấu đã gửi bị gỡ và trang nhắc gửi lại', await choFile(d => d.gui === null && d.chon['mau-nen'] === 1, 'gỡ dấu gửi') && (await t.js("document.getElementById('tt').textContent")).includes('Bạn vừa sửa sau khi gửi') && await t.js("document.getElementById('sau-gui').hidden"));
+  // File đã có trên đĩa một nhịp trước khi trang nhận được câu trả lời của máy chủ, và tới lúc đó dòng tình trạng còn ghi "Đang lưu…": chờ dòng chữ, đừng đọc nó ngay.
+  kiem('sửa sau khi gửi thì dấu đã gửi bị gỡ và trang nhắc gửi lại', await choFile(d => d.gui === null && d.chon['mau-nen'] === 1, 'gỡ dấu gửi') && await t.co("document.getElementById('tt').textContent.includes('Bạn vừa sửa sau khi gửi')", undefined, 3000).then(() => true, () => false) && await t.js("document.getElementById('sau-gui').hidden"), await t.js("document.getElementById('tt').textContent"));
   await t.den(U); await t.co("document.querySelectorAll('.to').length === 4");
   kiem('nạp lại trang: còn đủ lựa chọn và ghi chú, mở đúng tab đang đọc', await t.js(`${TO}.dataset.to === 'mau-nen' && document.querySelector('[data-to="mau-nen"] [data-pa="1"]').classList.contains('chon') && document.querySelectorAll('.ghi').length === 3 && document.getElementById('loi-mau-nen').value === 'nhưng giữ menu tối'`));
   await t.bam('[data-to="mau-nen"] [data-sua]'); await t.go(' thêm'); await t.phimTat('Enter', 'Enter', 2);

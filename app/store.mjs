@@ -66,11 +66,22 @@ export function banSao(project) {
   let m = null; try { m = JSON.parse(fs.readFileSync(path.join(project, 'may.json'), 'utf8')); } catch { /* no marker: a folder no machine sent */ }
   return { ten: typeof m?.may === 'string' ? m.may : '?', duong: typeof m?.duong === 'string' ? m.duong : '', ...(m?.daGo ? { daGo: true } : {}) };
 }
-export function khongBanSao(project) { const m = banSao(project); if (m) fail(`${project} holds DOC.LAB's copy of pages written on the machine "${m.ten}"${m.duong ? ` (project ${m.duong} there)` : ''}. Only the AI on that machine writes them: here they are read-only.`, 'FORBIDDEN'); }
+// The refusal names the machine and nothing else that machine wrote: what another machine sends is never put into a tool's words.
+export function khongBanSao(project) { const m = banSao(project); if (m) fail(`${project} holds DOC.LAB's copy of pages written on the machine "${m.ten}". Only the AI on that machine writes them: here they are read-only.`, 'FORBIDDEN'); }
 /** A path inside such a project as that machine writes it: with its separators, not this machine's. */
 export const duongMay = (duong, rel) => { const s = duong.includes('\\') && !duong.startsWith('/') ? '\\' : '/'; return duong.replace(/[\\/]+$/, '') + s + rel.split('/').join(s); };
+/** The copies that are here: every <data>/may/<machine>/<project> folder that has its marker, in a steady order. */
+export function cacBanSao() {
+  const thuMuc = d => { try { return fs.readdirSync(d, { withFileTypes: true }).filter(e => e.isDirectory() && !e.name.startsWith('.')).map(e => path.join(d, e.name)).sort(); } catch { return []; } };
+  return thuMuc(KHO_MAY).flatMap(thuMuc).filter(p => fs.existsSync(path.join(p, 'may.json')));
+}
+// Text that is shown on one line and may come from another machine (a job's title, a round's title, a project's path there):
+// no control character, no line separator and no character that turns the reading direction, so it cannot break out of its line
+// or show as something else than it is. LA finds such a character; motDong takes them out of a title written on this machine.
+export const LA = /[\p{Cc}\p{Zl}\p{Zp}؜‎‏‪-‮⁦-⁩﻿]/u;
+export const motDong = s => String(s).replace(new RegExp(LA.source + '+', 'gu'), ' ').trim();
 export const trangDir = project => path.join(project, 'docs', 'trang');
-const checkId = (id, what) => { if (!ID.test(String(id))) fail(`${what} "${id}": use lower-case letters, digits and "-"`); return String(id); };
+const checkId = (id, what) => { const s = typeof id === 'number' ? String(id) : id; if (typeof s !== 'string' || !ID.test(s)) fail(`${what} ${typeof s === 'string' ? `"${s}"` : '(missing, or not text)'}: use lower-case letters, digits and "-"`); return s; };
 export const viecDir = (project, viec) => path.join(trangDir(project), checkId(viec, 'job'));
 const checkSo = so => { const n = +so; if (!Number.isInteger(n) || n < 1 || n > 999) fail(`round "${so}": a whole number from 1`); return n; };
 /** A file under <project>/docs/trang, by its path relative to the project. Never leaves that folder; no hidden names. */
@@ -103,6 +114,9 @@ async function withLock(file, fn) {
   for (let i = 0; ; i++) {
     try { const h = await fsp.open(lock, 'wx'); await h.close(); break; }
     catch (e) {
+      // The folder went away while this writer waited (a job's copy set aside by the door in app/may.mjs): it is made again, and
+      // what runs under the lock sees for itself that the job is no longer there.
+      if (e.code === 'ENOENT' && i < 200) { await fsp.mkdir(path.dirname(file), { recursive: true }); continue; }
       if (e.code !== 'EEXIST') throw e;
       try { if (Date.now() - (await fsp.stat(lock)).mtimeMs > 15000) { await fsp.rm(lock, { force: true }); continue; } } catch { continue; }
       if (i > 200) fail(`${path.basename(file)} is being written by something else; try again`, 'BUSY');
@@ -113,9 +127,14 @@ async function withLock(file, fn) {
 }
 
 /* ───────── what the app remembers between runs: the projects it has shown ───────── */
+// The list holds this machine's own projects only, the newest 40. The copies of other machines' projects are found on disk
+// (cacBanSao) and never take one of the 40 places: however many pages other machines send, no project of this machine drops out.
 const stateFile = () => path.join(DATA, 'state.json');
-export async function readState() { const s = await readJSONor(stateFile(), {}); return { recent: Array.isArray(s.recent) ? s.recent.filter(p => typeof p === 'string') : [] }; }
+export async function readState() { const s = await readJSONor(stateFile(), {}); return { recent: Array.isArray(s.recent) ? s.recent.filter(p => typeof p === 'string' && !laBanSao(p)) : [] }; }
+/** Every project the window lists: this machine's own, newest first, then the copies of other machines' projects. */
+export async function duAnHien() { return [...(await readState()).recent, ...cacBanSao()]; }
 export async function rememberProject(project) {
+  if (laBanSao(project)) return readState();
   return withLock(stateFile(), async () => {
     const s = await readState();
     if (s.recent[0] === project) return s;

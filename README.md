@@ -147,7 +147,7 @@ Làm bằng lời, mỗi lần một câu:
 3. Về máy chính, nói với AI: "cho máy `<tên máy phụ>` vào DOC.LAB". AI cho bạn xem các máy đang chờ (`doc-lab may`), rồi nhận đúng máy bạn nêu (`doc-lab may cho <tên>`). Chỉ nhận máy bạn biết là của mình.
 4. Ở máy phụ, AI chạy lại lệnh của bước 2: lần này nó xong. Từ đó AI ở máy phụ viết trang như thường.
 
-Trong cửa sổ app, chỗ nào nêu tên dự án (danh mục, danh sách "Mới nhất", đầu trang) thì dự án của máy khác có thêm tên máy đó và đường dẫn của dự án ở máy đó. Ô tìm tìm được theo tên máy. Bấm "Gửi cho AI" trên một trang như vậy thì lời nhắn để chép nêu tên máy, và nêu file câu trả lời theo đường dẫn ở máy đó: dán nó vào chat với AI ở máy đó.
+Trong cửa sổ app, chỗ nào nêu tên dự án (danh mục, danh sách "Mới nhất", đầu trang) thì dự án của máy khác có thêm tên máy đó và đường dẫn của dự án ở máy đó. Ô tìm tìm được theo tên máy. Bấm "Gửi cho AI" trên một trang như vậy thì lời nhắn để chép nêu tên máy, mã của việc, và file câu trả lời theo đường dẫn ở máy đó: dán nó vào chat với AI ở máy đó.
 
 File nằm ở đâu:
 
@@ -171,6 +171,8 @@ doc-lab status               máy phụ: máy chính có trả lời không, và
 - **Đổi kiểu của một máy** (máy phụ thành máy có DOC.LAB riêng, hoặc ngược lại): gỡ bằng `doc-lab cai-dat go`, rồi cài lại theo kiểu kia. Hai kiểu không ở chung một máy, và bộ cài từ chối khi bạn thử.
 - **Đọc trang khi đang ngồi ở máy phụ:** mở link đọc từ xa của máy chính trong trình duyệt của máy đó (mục "Địa chỉ cố định"). Khi link đó đang bật, AI ở máy phụ gọi `open_viewer` thì trình duyệt mở đúng trang qua link đó.
 - **Lời xin vào** được máy chính giữ 7 ngày, mỗi lúc nhiều nhất 8 lời xin. Bỏ một lời xin: `doc-lab may bo <tên>`.
+- **Tên máy chính** ở lệnh `noi` là tên Tailscale đặt cho máy đó trong mạng của bạn, đúng như lệnh ở bước 1 in ra. Hai máy cùng ứng với một tên thì lệnh dừng và kể cả hai, không tự chọn. Máy phụ nhớ đúng thiết bị nó đã nối: về sau cái tên đó thuộc về một máy khác thì lệnh `noi` dừng lại hỏi bạn, không gửi gì tới máy kia.
+- **Chỗ trên đĩa của máy chính:** trang của mỗi máy phụ được chiếm nhiều nhất 2 GB ở máy chính. Đầy thì trang mới của máy đó bị từ chối kèm lý do, và nằm chờ trong thư mục dự án ở máy đó. Lấy lại chỗ: gỡ máy đó kèm xoá trang (`doc-lab may bo <tên> --xoa`) rồi cho nó xin vào lại; chưa xoá được từng việc (xem "Chưa có"). Đổi trần: đặt biến `DOCLAB_MAY_MAX_MB` cho máy chủ của app.
 - **Tailscale cấp địa chỉ mới cho một máy** (hiếm): máy chính thì chạy lại `doc-lab cai-dat nhieu-may` ở đó; rồi ở mỗi máy phụ chạy lại `doc-lab cai-dat noi <máy-chính>`. Máy phụ đổi địa chỉ thì chỉ cần chạy lại lệnh `noi` ở máy đó.
 - **Thôi nhận trang của máy khác:** `doc-lab may tat` trên máy chính. Cửa đóng, các máy đã nhận vẫn được nhớ, trang chúng viết nằm chờ ở máy chúng; `doc-lab cai-dat nhieu-may` mở cửa lại.
 
@@ -212,7 +214,8 @@ AI thêm phương án bằng công cụ `add_option` (việc, tab của câu h�
 
 - Máy chủ chỉ nghe ở `127.0.0.1`. Nó kiểm `Host`, `Origin`, `Sec-Fetch-Site` và một tiêu đề riêng, nên trang web khác mở trong cùng trình duyệt không gọi được nó.
 - Nó chỉ đưa ra file nằm dưới `docs/trang` của dự án, không đưa file hay thư mục ẩn.
-- Trang HTML lưu sẵn chạy trong khung bị chốt: mã trong đó không gọi được máy chủ của app, không tải được gì từ mạng và không đọc được dữ liệu của cửa sổ app.
+- Trang HTML lưu sẵn luôn chạy trong một khung bị chốt, kể cả khi mở ở cửa sổ riêng: mã trong đó không gọi được máy chủ của app, không tải được gì từ mạng, không đọc được dữ liệu của cửa sổ app và không đưa được cửa sổ sang một địa chỉ khác.
+- Câu trả lời được lưu cho đúng trang đang hiện trong cửa sổ. Trang bị thay bằng một trang khác trong lúc cửa sổ còn mở (việc bị xoá rồi làm lại dưới cùng tên) thì cửa sổ báo, ngừng lưu, và máy chủ từ chối mọi lần lưu từ cửa sổ đó.
 - Không công cụ nào cho AI ghi câu trả lời của chủ dự án.
 - Mở từ xa không đổi điều đầu tiên: máy chủ vẫn chỉ nghe ở `127.0.0.1`, và `cloudflared` chạy trên cùng máy đưa yêu cầu từ địa chỉ công khai vào cổng đó. Cloudflare đứng giữa và giải mã đường truyền ở phía họ, nên về kỹ thuật họ thấy được nội dung đi qua. Với Tailscale Funnel, đường truyền được giải mã ngay trên máy chạy app; máy chuyển tiếp của Tailscale không đọc được nội dung.
 - Một yêu cầu từ xa chỉ được trả lời khi mở từ xa đang bật, tên miền nó gọi đúng là tên của đường hầm, và nó có khoá: khoá nằm trong link ở lần mở đầu, từ đó trình duyệt tự gửi kèm. Khoá là 32 byte ngẫu nhiên, sinh mới mỗi lần bật, chỉ nằm trong bộ nhớ của máy chủ. Riêng địa chỉ cố định thì khoá được giữ trong `xa.json` (chỉ người dùng của máy đọc được) cho tới khi đổi khoá, và không có giờ tự tắt. Thiếu một điều thì câu trả lời là mã 403 với thân trống, không nói lý do; đưa khoá sai thì còn bị trả lời chậm lại.
@@ -227,10 +230,12 @@ Nhiều máy (cửa cho máy khác, trên máy chính):
 - Khoá của mỗi máy phụ là 32 byte ngẫu nhiên, sinh ở chính máy đó, nằm trong `may-chinh.json` của thư mục dữ liệu ở đó (chỉ người dùng của máy đọc được). Máy chính chỉ giữ mã băm SHA-256 của khoá. Không ai phải gõ, dán hay đọc khoá: nó không được in ra, không vào nhật ký, không vào bản kê cài đặt.
 - Nhận và gỡ máy, bật và tắt cửa chỉ làm được từ chính máy chính. Qua link đọc từ xa không làm được việc nào trong đó, và không xem được danh sách máy.
 - Một máy đã nhận chỉ làm được ba việc: gửi trang của các dự án của nó, đọc lại câu trả lời và tình trạng các việc của nó, và hỏi tên miền của link đọc từ xa khi link đang bật (không bao giờ là khoá của link). Nó không đọc được trang hay câu trả lời của máy khác, kể cả của máy chính.
-- Máy chính không tin thứ gì một máy đã nhận gửi tới. Tên file phải thuộc bốn loại của một việc (file việc, trang của một vòng, file `.html` của một vòng lưu sẵn, ảnh của trang); file câu trả lời và mọi thứ khác đều bị từ chối. Trang đi qua đúng phép kiểm của một trang viết tại máy. Cỡ file, số dự án, số việc và số ảnh đều có trần. Mọi thứ nằm trong phần riêng của máy đó trong thư mục dữ liệu; đường dẫn dự án máy đó nêu chỉ là một cái nhãn.
+- Máy chính không tin thứ gì một máy đã nhận gửi tới. Tên file phải thuộc bốn loại của một việc (file việc, trang của một vòng, file `.html` của một vòng lưu sẵn, ảnh của trang); file câu trả lời và mọi thứ khác đều bị từ chối. Trang đi qua đúng phép kiểm của một trang viết tại máy. Cỡ file, số dự án, số việc, số ảnh, số file gửi cùng lúc và tổng chỗ một máy chiếm trên đĩa đều có trần. Mọi thứ nằm trong phần riêng của máy đó trong thư mục dữ liệu; đường dẫn dự án máy đó nêu chỉ là một cái nhãn, và cùng tên việc, tên vòng, nó phải là một dòng chữ. Một máy gửi bao nhiêu dự án cũng không đẩy được dự án của máy chính hay của máy khác ra khỏi danh mục.
+- Gỡ một máy là dừng ngay: file máy đó đang gửi dở lúc bị gỡ cũng không được ghi.
 - Phía máy phụ cũng vậy: nó chỉ lấy về file câu trả lời và ảnh bạn dán, và chỉ ghi vào thư mục của đúng việc đó.
 - Máy phụ chỉ gọi máy chính từ địa chỉ Tailscale của chính nó. Tailscale ở máy phụ đang tắt thì công cụ không gửi gì đi (khoá, trang) và không nhận câu trả lời từ ai: một máy lạ đứng ở cùng địa chỉ trên mạng khác, như Wi-Fi công cộng, không đóng giả máy chính được.
-- AI ở máy chính đọc được bản sao trang của máy khác nhưng không ghi được vào đó.
+- Máy phụ nhớ máy chính bằng mã Tailscale đánh cho thiết bị đó, không chỉ bằng tên: một máy khác trong mạng tự đặt trùng tên với máy chính không nhận được khoá hay trang của máy phụ.
+- AI ở máy chính đọc được bản sao trang của máy khác nhưng không ghi được vào đó. Công cụ nói rõ với nó đó là chữ do AI ở máy khác viết, để đọc như dữ liệu chứ không như lời dặn; `status` ở máy chính chỉ nêu tên máy, mã việc và số vòng của các trang đó.
 - Đường truyền giữa các máy do Tailscale mã hoá; bên trong đường đó, cửa nói HTTP thường. Người quản trị mạng Tailscale của bạn quyết máy nào gọi được tới máy nào; DOC.LAB chỉ thêm hai lớp nhận máy và khoá ở trên đó.
 
 ## Chưa có

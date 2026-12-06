@@ -17,7 +17,10 @@
 // that device and the key is the one it asked with. Whoever fails gets the same empty 403, whatever the reason.
 // A machine works inside its own space only, <data>/may/<its folder>/: the folder follows from the device Tailscale names,
 // never from the request. Nothing it sends is trusted: a name must be one of the few files a job is made of, a page goes
-// through checkNoiDung like a page written here, sizes and counts are capped. Page files come in only; answers go out only.
+// through checkNoiDung like a page written here, a title or a path is one line of plain text, sizes and counts are capped, and
+// so is the room one machine takes here (DOCLAB_MAY_MAX_MB, 2048). Page files come in only; answers go out only.
+// Writes and the removal of a machine go one at a time per machine (lanLuot): nothing is written for a machine after the owner
+// removed it, also not a file that was on its way at that moment.
 //   <data>/nhieu-may.json   { on, may: { <node id>: { ten, os, taiKhoan, bam, tu } }, cho: { … }, go: { … } }
 //                           `bam` is the SHA-256 of a machine's key. The key itself is never stored, logged or printed here.
 import crypto from 'node:crypto';
@@ -30,7 +33,8 @@ import * as S from './trang.mjs';
 
 export const CONG = +process.env.DOCLAB_MAY_PORT || 8162;
 const TEP = path.join(S.DATA, 'nhieu-may.json'), CHO_TOI_DA = 8, CHO_HAN = 7 * 86400000;   // waiting requests: at most 8, each for 7 days
-const MAX = { 'viec.json': 1 << 20, trang: 8 << 20, html: 20 << 20, anh: 12 << 20, duAn: 200, viec: 500, anhMoiViec: 1000 };
+const MAX = { 'viec.json': 1 << 20, trang: 8 << 20, html: 20 << 20, anh: 12 << 20, duAn: 200, viec: 500, anhMoiViec: 1000, duong: 400,
+  cungLuc: 4, may: (+process.env.DOCLAB_MAY_MAX_MB > 0 ? +process.env.DOCLAB_MAY_MAX_MB : 2048) * 1048576 };   // cungLuc: files one machine may be sending at one moment; may: bytes one machine's space may hold
 const CODES = { NOT_FOUND: 404, FORBIDDEN: 403, CONFLICT: 409, BUSY: 423, BAD_REQUEST: 400 }, KHOA = /^[A-Za-z0-9_-]{43}$/;
 const log = (...a) => console.log(new Date().toLocaleString('sv-SE'), ...a);
 const bam = s => crypto.createHash('sha256').update(s).digest('hex');
@@ -66,7 +70,9 @@ function aiGoi(ip) {
     let j = null; try { j = JSON.parse(ra); } catch { /* not an answer */ }
     const id = j?.Node?.StableID;
     if (typeof id !== 'string' || !/^[A-Za-z0-9]{1,64}$/.test(id)) { o.het = Date.now() + 2000; return null; }
-    return { id, ten: chu(j.Node.ComputedName || String(j.Node.Name || '').split('.')[0], 63, /[^\p{L}\p{N} ._-]/gu) || id, os: chu(j.Node.Hostinfo?.OS, 20, /[^\w .-]/g), taiKhoan: chu(j.UserProfile?.LoginName, 100, /[^\w.@+-]/g) };
+    // The name is the one Tailscale gives the device in the tailnet: letters, digits and "-". Anything else is dropped, so a name can
+    // neither read as a sentence nor look like another machine's through letters of another script.
+    return { id, ten: chu(j.Node.ComputedName || String(j.Node.Name || '').split('.')[0], 63, /[^A-Za-z0-9._-]/g) || id, os: chu(j.Node.Hostinfo?.OS, 20, /[^\w .-]/g), taiKhoan: chu(j.UserProfile?.LoginName, 100, /[^\w.@+-]/g) };
   }) : Promise.resolve(null);
   quen.set(ip, o);
   return o.p;
@@ -109,19 +115,39 @@ function nhanVao(ten) {
   delete tt.cho[id]; delete tt.go[id]; ghi(); dau(id, false); noi.doi();
   log(`machines: "${c.ten}" is admitted`);
 }
-async function bo(ten, xoa) {
-  const id = idCua(ten, tt.cho, tt.may, tt.go), m = cua(tt.may, id);
-  delete tt.cho[id];
-  if (m) { tt.go[id] = { ten: m.ten, os: m.os, taiKhoan: m.taiKhoan, bam: m.bam, luc: Date.now() }; delete tt.may[id]; dau(id, true); log(`machines: "${m.ten}" is removed: its key no longer works`); }
-  if (xoa && cua(tt.go, id)) await fsp.rm(khoCua(id), { recursive: true, force: true });
-  for (const cu of Object.keys(tt.go).sort((a, b) => tt.go[b].luc - tt.go[a].luc).slice(20)) delete tt.go[cu];
-  ghi(); noi.doi();
+// One write or removal at a time per machine. A file that was on its way when the owner removed the machine finds it gone when
+// its turn comes (conNhan) and is dropped; a file never lands in a space that is being emptied.
+const xep = new Map();   // machine id → the last write or removal of that machine
+const lanLuot = (id, lam) => { const p = (xep.get(id) || Promise.resolve()).then(() => lam()); xep.set(id, p.catch(() => {})); return p; };
+const conNhan = m => cua(tt.may, m.id)?.bam === m.bam;   // still the machine this request was admitted as
+function bo(ten, xoa) {
+  const id = idCua(ten, tt.cho, tt.may, tt.go);
+  return lanLuot(id, async () => {
+    const m = cua(tt.may, id);
+    delete tt.cho[id];
+    if (m) { tt.go[id] = { ten: m.ten, os: m.os, taiKhoan: m.taiKhoan, bam: m.bam, luc: Date.now() }; delete tt.may[id]; dau(id, true); log(`machines: "${m.ten}" is removed: its key no longer works`); }
+    if (xoa && cua(tt.go, id)) { await fsp.rm(khoCua(id), { recursive: true, force: true }); dung.delete(id); }
+    for (const cu of Object.keys(tt.go).sort((a, b) => tt.go[b].luc - tt.go[a].luc).slice(20)) delete tt.go[cu];
+    ghi(); noi.doi();
+  });
+}
+// How much one machine's space holds, in bytes: counted on disk at most once a minute, and added to as its files come in.
+const dung = new Map();   // machine id → { n, het }
+async function dungLuong(id) {
+  const c = dung.get(id);
+  if (c && Date.now() < c.het) return c;
+  const o = { n: 0, het: Date.now() + 60000 };
+  const dem = async d => { for (const e of await fsp.readdir(d, { withFileTypes: true }).catch(() => [])) { const f = path.join(d, e.name); if (e.isDirectory()) await dem(f); else if (e.isFile()) o.n += await fsp.stat(f).then(s => s.size, () => 0); } };
+  await dem(khoCua(id));
+  dung.set(id, o);
+  return o;
 }
 
 /* ───────── what an admitted machine may do, inside its own space. `m` is { id, ten }: the device as Tailscale names it ───────── */
 // The project is named by its path on that machine. Here the path is a label and the seed of a folder name, nothing more.
+// It is shown to the owner and stands in the sentence they paste into a chat: one line of plain text, and not long.
 function gocDuAn(m, duAn) {
-  if (typeof duAn !== 'string' || !duAn.trim() || duAn.length > 1000 || /[\u0000-\u001f\u007f]/.test(duAn)) S.fail('duAn: the path of the project folder on your machine');
+  if (typeof duAn !== 'string' || !duAn.trim() || duAn.length > MAX.duong || S.LA.test(duAn)) S.fail(`duAn: the path of the project folder on your machine, on one line, at most ${MAX.duong} characters`);
   return path.join(khoCua(m.id), `${S.slug(path.win32.basename(duAn), 'du-an').slice(0, 30).replace(/-+$/, '')}-${bam(duAn).slice(0, 12)}`);
 }
 const VAO = [[/^viec\.json$/, 'viec.json'], [/^vong-[1-9]\d{0,2}\.json$/, 'trang'], [/^vong-[1-9]\d{0,2}\.html$/, 'html'], [/^anh\/nd-[0-9a-f]{12}\.(png|jpe?g|webp|gif)$/, 'anh']];
@@ -154,7 +180,7 @@ function trang(b) {
 // The job file comes last: every round it lists must have its file here already, so the catalog never names a page that is not there.
 function viecJson(b, goc, id) {
   let raw; try { raw = JSON.parse(b.toString('utf8')); } catch { S.fail('viec.json is not JSON'); }
-  const ten = (v, w) => (typeof v === 'string' && v && v.length <= S.DAI.ten ? v : S.fail(`${w}: text, at most ${S.DAI.ten} characters`)), luc = (v, w) => (typeof v === 'string' && v.length <= 40 ? v : S.fail(`${w}: a time`));
+  const ten = (v, w) => (typeof v === 'string' && v.trim() && v.length <= S.DAI.ten && !S.LA.test(v) ? v : S.fail(`${w}: one line of text, at most ${S.DAI.ten} characters`)), luc = (v, w) => (typeof v === 'string' && v && v.length <= 40 && !S.LA.test(v) ? v : S.fail(`${w}: a time`));
   if (!raw || raw.id !== id || !Array.isArray(raw.vong) || !raw.vong.length || raw.vong.length > 999) S.fail(`viec.json: the job file of "${id}", with its rounds`);
   let truoc = 0;
   const vong = raw.vong.map((v, i) => {
@@ -167,35 +193,54 @@ function viecJson(b, goc, id) {
   });
   return { version: 1, id, ten: ten(raw.ten, 'ten'), tao: luc(raw.tao, 'tao'), vong };
 }
+const dangGui = new Map();   // machine id → how many of its files are on their way in right now
 async function nhanTep(m, q, req) {
   const ten = String(q.ten), loai = VAO.find(([mau]) => mau.test(ten))?.[1];
   if (!loai) S.fail(`ten "${ten}": not a file a job is made of (viec.json, vong-<n>.json, vong-<n>.html of a stored HTML page, anh/nd-<hash>.<ext> of a page's picture)`, 'FORBIDDEN');
   const goc = gocDuAn(m, q.duAn), dir = S.viecDir(goc, q.viec), so = +(ten.match(/^vong-(\d+)\./)?.[1] || 0), dem = async d => (await fsp.readdir(d).catch(() => [])).length;
-  if (!fs.existsSync(goc) && await dem(khoCua(m.id)) >= MAX.duAn) S.fail(`this machine already has ${MAX.duAn} projects here`, 'FORBIDDEN');
-  if (!fs.existsSync(dir) && await dem(S.trangDir(goc)) >= MAX.viec) S.fail(`this project already has ${MAX.viec} jobs here`, 'FORBIDDEN');
-  const b = await than(req, MAX[loai]), json = v => JSON.stringify(v, null, 1) + '\n';   // written as the store writes, so an unchanged file has the same bytes on both machines
-  let ra = b;
-  if (loai === 'trang') ra = json(trang(b));
-  else if (loai === 'viec.json') ra = json(viecJson(b, goc, q.viec));
-  else if (loai === 'html') { if (fs.existsSync(S.vongFile(goc, q.viec, so, 'json'))) S.fail(`round ${so} is a page with questions: its .html copy is built on this machine, never taken from another`, 'FORBIDDEN'); }
-  else {   // a page's picture: named by the hash of its bytes, so it can never take the place of another file
-    const h = b.subarray(0, 12), laAnh = (h[0] === 0xff && h[1] === 0xd8) || h.subarray(1, 4).toString('latin1') === 'PNG' || (h.subarray(0, 4).toString('latin1') === 'RIFF' && h.subarray(8, 12).toString('latin1') === 'WEBP') || h.subarray(0, 3).toString('latin1') === 'GIF';
-    if (!laAnh || bam(b).slice(0, 12) !== ten.slice(7, 19)) S.fail(`${ten}: a JPEG, PNG, WebP or GIF picture, named by the hash of its bytes`);
-    if (!fs.existsSync(path.join(dir, ten)) && await dem(path.join(dir, 'anh')) >= MAX.anhMoiViec) S.fail(`this job already has ${MAX.anhMoiViec} pictures here`, 'FORBIDDEN');
-  }
-  await S.writeFileAtomic(path.join(dir, ten), ra);
-  if (loai !== 'viec.json') return { ok: true };
-  const dauMoi = { may: m.ten, duong: q.duAn }, tepDau = path.join(goc, 'may.json');
-  if (JSON.stringify(await S.readJSONor(tepDau, null).catch(() => null)) !== JSON.stringify(dauMoi)) await S.writeJSON(tepDau, dauMoi);
-  await S.rememberProject(goc); noi.duAnMoi();
-  return { ok: true };
+  // What one machine can hold in this server's memory at one moment is a few files, whatever it opens.
+  if ((dangGui.get(m.id) || 0) >= MAX.cungLuc) S.fail(`at most ${MAX.cungLuc} files at a time from one machine: send this one again in a moment`, 'BUSY');
+  dangGui.set(m.id, (dangGui.get(m.id) || 0) + 1);
+  let b; try { b = await than(req, MAX[loai]); } finally { const n = dangGui.get(m.id) - 1; if (n > 0) dangGui.set(m.id, n); else dangGui.delete(m.id); }
+  return lanLuot(m.id, async () => {
+    if (!conNhan(m)) return null;   // the owner removed this machine while the file was on its way: nothing of it is kept
+    if (!fs.existsSync(goc) && await dem(khoCua(m.id)) >= MAX.duAn) S.fail(`this machine already has ${MAX.duAn} projects here`, 'FORBIDDEN');
+    if (!fs.existsSync(dir) && await dem(S.trangDir(goc)) >= MAX.viec) S.fail(`this project already has ${MAX.viec} jobs here`, 'FORBIDDEN');
+    const json = v => JSON.stringify(v, null, 1) + '\n';   // written as the store writes, so an unchanged file has the same bytes on both machines
+    let ra = b;
+    if (loai === 'trang') ra = json(trang(b));
+    else if (loai === 'viec.json') ra = json(viecJson(b, goc, q.viec));
+    else if (loai === 'html') { if (fs.existsSync(S.vongFile(goc, q.viec, so, 'json'))) S.fail(`round ${so} is a page with questions: its .html copy is built on this machine, never taken from another`, 'FORBIDDEN'); }
+    else {   // a page's picture: named by the hash of its bytes, so it can never take the place of another file
+      const h = b.subarray(0, 12), laAnh = (h[0] === 0xff && h[1] === 0xd8) || h.subarray(1, 4).toString('latin1') === 'PNG' || (h.subarray(0, 4).toString('latin1') === 'RIFF' && h.subarray(8, 12).toString('latin1') === 'WEBP') || h.subarray(0, 3).toString('latin1') === 'GIF';
+      if (!laAnh || bam(b).slice(0, 12) !== ten.slice(7, 19)) S.fail(`${ten}: a JPEG, PNG, WebP or GIF picture, named by the hash of its bytes`);
+      if (!fs.existsSync(path.join(dir, ten)) && await dem(path.join(dir, 'anh')) >= MAX.anhMoiViec) S.fail(`this job already has ${MAX.anhMoiViec} pictures here`, 'FORBIDDEN');
+    }
+    const cho = await dungLuong(m.id), nang = Buffer.byteLength(ra);
+    if (cho.n + nang > MAX.may) S.fail(`the pages of this machine already take ${Math.round(cho.n / 1048576)} MB here, and ${Math.round(MAX.may / 1048576)} MB is the most one machine may take. To free room the owner removes this machine together with its pages on the main machine (doc-lab may bo ${m.ten} --xoa) and admits it again; single jobs cannot be removed there yet.`, 'FORBIDDEN');
+    await S.writeFileAtomic(path.join(dir, ten), ra); cho.n += nang;
+    // A round with questions has no .html of that machine's making: one sent before the page itself is dropped as the page arrives.
+    if (loai === 'trang') await fsp.rm(S.vongFile(goc, q.viec, so, 'html'), { force: true });
+    if (loai !== 'viec.json') return { ok: true };
+    const dauMoi = { may: m.ten, duong: q.duAn }, tepDau = path.join(goc, 'may.json');
+    if (JSON.stringify(await S.readJSONor(tepDau, null).catch(() => null)) !== JSON.stringify(dauMoi)) await S.writeJSON(tepDau, dauMoi);
+    noi.duAnMoi();   // the window lists copies by looking at this folder (cacBanSao in app/store.mjs): nothing to remember
+    return { ok: true };
+  });
 }
 async function lietKe(m, q) {
-  const goc = gocDuAn(m, q.duAn), dir = S.viecDir(goc, q.viec), cu = await S.readJSONor(path.join(dir, 'viec.json'), null).catch(() => null);
+  const goc = gocDuAn(m, q.duAn), dir = S.viecDir(goc, q.viec), tepViec = S.viecFile(goc, q.viec);
   // The job that machine has now is not the one copied here under this name (its folder was deleted there and the job begun
   // again): the old copy, with the answers given to those pages, is set aside in a hidden folder, so no old answer ever shows
-  // as the answer to a new page.
-  if (cu && typeof q.tao === 'string' && q.tao && cu.tao !== q.tao) await fsp.rename(dir, path.join(S.trangDir(goc), `.cu-${q.viec}-${Date.now()}`));
+  // as the answer to a new page. Done under the job's lock, which saving an answer takes too (saveTraLoi in app/trang.mjs): an
+  // answer on its way to the old page lands in the old copy or is refused, never in the new job's folder.
+  const khac = async () => { const cu = await S.readJSONor(tepViec, null).catch(() => null); return !!cu && typeof q.tao === 'string' && !!q.tao && cu.tao !== q.tao; };
+  if (await khac()) await lanLuot(m.id, () => S.withLock(tepViec, async () => {
+    if (!conNhan(m) || !(await khac())) return;
+    const cat = path.join(S.trangDir(goc), `.cu-${q.viec}-${Date.now()}`);
+    await fsp.rename(dir, cat);
+    await fsp.rm(path.join(cat, 'viec.json.lock'), { force: true });   // the lock file went along with the folder
+  }));
   const tep = {};
   for (const d of ['', 'anh/']) for (const e of await fsp.readdir(path.join(dir, d), { withFileTypes: true }).catch(() => [])) {
     if (e.isFile() && !e.name.startsWith('.') && !/\.(tmp|lock)$/.test(e.name)) tep[d + e.name] = bam(await fsp.readFile(path.join(dir, d, e.name)));
@@ -204,7 +249,8 @@ async function lietKe(m, q) {
 }
 async function duaTep(m, q, _req, res) {
   if (!RA.test(String(q.ten))) S.fail(`ten "${q.ten}": only an answers file (vong-<n>.tra-loi.json) or a picture the owner pasted is given out`, 'FORBIDDEN');
-  let b; try { b = await fsp.readFile(path.join(S.viecDir(gocDuAn(m, q.duAn), q.viec), q.ten)); } catch { S.fail(`${q.ten}: no such file here`, 'NOT_FOUND'); }
+  const dir = S.viecDir(gocDuAn(m, q.duAn), q.viec);
+  let b; try { b = await fsp.readFile(path.join(dir, q.ten)); } catch { S.fail(`${q.ten}: no such file here`, 'NOT_FOUND'); }
   res.writeHead(200, { 'Content-Type': 'application/octet-stream', 'Content-Length': b.length, 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' }); res.end(b);
 }
 async function danhSach(m) {
@@ -229,7 +275,7 @@ async function xuLy(req, res) {
   const h = bam(k), m = cua(tt.may, ai.id), nhan = m && bang(m.bam, h) ? m : null;
   if (d[1] && !nhan) return tra(res, 403, '');
   try {
-    const kq = d[1] ? await d[0]({ id: ai.id, ten: nhan.ten }, Object.fromEntries(url.searchParams), req, res) : d[0](ai, h);
+    const kq = d[1] ? await d[0]({ id: ai.id, ten: nhan.ten, bam: nhan.bam }, Object.fromEntries(url.searchParams), req, res) : d[0](ai, h);
     if (!kq) { if (!res.headersSent) tra(res, 403, ''); return; }   // a file was sent, or the request is refused
     tra(res, 200, kq);
   } catch (e) {
@@ -255,7 +301,12 @@ function mo() {
       : !/^\d{1,3}(\.\d{1,3}){3}$/.test(ip) || ip === '0.0.0.0' || ip === '127.0.0.1' ? `tailscale named "${ip.slice(0, 40)}", which is not an address the door may listen on` : '';
     if (hong || !tt.on) return thuLai(hong);
     await new Promise(xong => {
-      const s = http.createServer((req, res) => { xuLy(req, res).catch(() => res.destroy()); });
+      // A request has two minutes to arrive whole, and the door holds a bounded number of connections: a device that opens many
+      // and sends slowly takes neither the server's memory nor its file handles. What is not a well-formed request gets no answer.
+      const s = http.createServer({ requestTimeout: 120000, headersTimeout: 15000, keepAliveTimeout: 5000 }, (req, res) => { xuLy(req, res).catch(() => res.destroy()); });
+      s.maxConnections = 64;
+      s.on('clientError', (_e, sk) => sk.destroy());
+      s.on('checkContinue', (_req, res) => tra(res, 403, ''));
       s.on('error', e => { if (nghe === s) { nghe = null; ipNghe = null; } thuLai(`${ip}:${CONG}: ${e.code || e.message}`); xong(); });
       s.listen(CONG, ip, () => { nghe = s; ipNghe = ip; loi = ''; log(`machines: the door is open at http://${ip}:${CONG}/ for the devices of this tailnet the owner admits`); xong(); });
     });

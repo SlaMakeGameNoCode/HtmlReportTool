@@ -169,7 +169,9 @@ function tachKhoa(khoa) {
   const x = khoa && tim1(khoa), r = x && rieng.get(khoa);
   if (!x) return;
   if (r && conRieng(r)) { mo(khoa); return; }   // đã ở cửa sổ riêng rồi
-  const w = window.open(duongTrang(x), 'doclab-' + boDau(`${x.viec}-${x.v.so}`).replace(/[^a-z0-9-]/g, ''), 'popup,width=1180,height=940');
+  // Cửa sổ riêng luôn mở trang của app (trang.html). Trang lưu sẵn thì trang đó đặt vào một khung bị chốt: file HTML ấy không bao
+  // giờ là trang của chính cửa sổ, nên chữ lệnh trong nó không đưa được cửa sổ sang địa chỉ khác.
+  const w = window.open(`/trang.html?duAn=${encodeURIComponent(x.duAn)}&viec=${encodeURIComponent(x.viec)}&vong=${x.v.so}`, 'doclab-' + boDau(`${x.viec}-${x.v.so}`).replace(/[^a-z0-9-]/g, ''), 'popup,width=1180,height=940');
   // Trình duyệt chỉ cho mở cửa sổ ngay sau một lần bấm. Kéo lâu quá vài giây thì nó chặn: đưa ra một nút để bấm.
   if (!w) { baoNut('Trình duyệt chưa cho mở cửa sổ mới.', 'Bấm vào đây để mở', () => tachKhoa(khoa)); return; }
   rieng.set(khoa, { w, luc: Date.now() });

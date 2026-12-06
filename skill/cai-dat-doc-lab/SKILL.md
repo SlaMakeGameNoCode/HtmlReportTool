@@ -65,11 +65,12 @@ Máy phụ chỉ có công cụ cho AI: không máy chủ, không cửa sổ app
 | Mã thoát | Ai làm | Việc |
 |---|---|---|
 | 20, 21 | người dùng | cài Tailscale, đăng nhập cùng mạng với máy chính |
-| 22 | AI hỏi người dùng | tên máy chính không có trong mạng: dòng `dừng` kê các máy đang thấy |
+| 22 | AI hỏi người dùng | tên máy chính không có trong mạng, hoặc hơn một máy ứng với tên đó: dòng `dừng` kê các máy; hỏi họ máy nào chạy DOC.LAB rồi chạy lại với đúng tên của nó, không tự chọn |
 | 23 | người dùng, ở máy chính | cửa của máy chính không trả lời: dòng `dừng` kê những gì máy chính cần |
 | 24 | người dùng, ở máy chính | máy này đang chờ được nhận: đưa họ nguyên câu trong dòng `dừng`; họ báo đã nhận thì chạy lại |
 | 25 | người dùng quyết | họ đã gỡ máy này: hỏi họ; họ đồng ý thì chạy lại kèm `--xin-lai` |
 | 26 | người dùng, ở máy chính | lời xin bị từ chối: làm theo dòng `dừng` |
+| 27 | người dùng quyết | tên máy chính nay thuộc về một máy khác với máy đã nối; chưa gì được gửi tới máy đó. Hỏi họ máy chính có vừa cài lại Tailscale hoặc đổi tên không. Có: làm theo dòng `dừng` (gỡ rồi nối lại). Không, hoặc họ không chắc: dừng ở đây, không gỡ và không nối |
 | 6 | người dùng quyết | máy đang cài kiểu khác (bản đầy đủ, hoặc máy phụ của máy khác): hỏi họ rồi mới gỡ bằng `doc-lab cai-dat go` |
 
 Khoá của máy phụ do bộ cài sinh và tự gửi đi: không ai gõ, đọc hay chép nó.

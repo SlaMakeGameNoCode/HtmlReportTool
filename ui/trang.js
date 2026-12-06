@@ -44,7 +44,9 @@ async function day(giuSong) {
   if (dangLuu || !canLuu || khoa || lech) return;
   dangLuu = true; canLuu = false;
   try {
-    const r = await api('/api/tra-loi?' + thamSo(), { method: 'PUT', body: JSON.stringify({ rev, traLoi: S }), keepalive: !!giuSong });
+    // `tao`: trang mà cửa sổ này đang hiện, gọi bằng lúc vòng đó được tạo. Việc bị xoá rồi làm lại dưới cùng tên thì vòng cùng số là
+    // một trang khác: máy chủ từ chối, và câu trả lời cho trang cũ không bao giờ thành câu trả lời cho trang mới.
+    const r = await api('/api/tra-loi?' + thamSo(), { method: 'PUT', body: JSON.stringify({ rev, traLoi: S, tao: R.vong.tao }), keepalive: !!giuSong });
     rev = r.rev; luuLuc = Date.now(); loiLuu = '';
   } catch (e) {
     if (e.code === 'CONFLICT') { lech = true; $('canh-lech').hidden = false; }
@@ -429,7 +431,9 @@ function giuConTro(e) {
 /* ───────── gửi cho AI ───────── */
 // Lời nhắn để dán vào chat. Dự án nằm ở máy khác thì lời nhắn dành cho AI ở máy đó: nó nêu tên máy, và file câu trả lời theo đường
 // dẫn ở máy đó (máy chủ ghép sẵn, đúng dấu ngăn thư mục của máy đó). File đó có nội dung mới sau khi AI ở đó gọi get_answers.
-const loiNhan = () => (R.may ? `Tôi trả lời xong trên DOC.LAB, phần của máy “${R.may.ten}”: việc “${R.viec.ten}”, vòng ${R.vong.so}. Đọc bằng get_answers; câu trả lời được lưu về file ${R.may.tepTraLoi}`
+// Ở lời nhắn đó, việc được gọi bằng mã của nó chứ không bằng tên: tên việc là chữ do máy kia viết, còn mã chỉ gồm chữ thường, số và
+// dấu gạch ngang, nên không gì máy kia gửi lên chen được một câu vào lời chủ dự án sẽ dán cho AI.
+const loiNhan = () => (R.may ? `Tôi trả lời xong trên DOC.LAB, phần của máy “${R.may.ten}”: việc “${R.viec.id}”, vòng ${R.vong.so}. Đọc bằng get_answers; câu trả lời được lưu về file ${R.may.tepTraLoi}`
   : `Tôi trả lời xong trên DOC.LAB: việc “${R.viec.ten}”, vòng ${R.vong.so}. File câu trả lời: ${R.duAn}/${R.tepTraLoi}`);
 function gui() {
   chotNhap();
@@ -548,7 +552,9 @@ function giuChoNhin(chen) {
     if (Math.abs(xe) >= 1) window.scrollBy(0, xe);
   } finally { goc.style.overflowAnchor = ''; }
 }
-const baoSua = () => { $('canh-lech').querySelector('b').textContent = 'AI vừa sửa nội dung của trang này.'; $('canh-lech').hidden = false; };
+// Nội dung trang đã đổi dưới tay người đọc (không phải một phương án nối thêm): cửa sổ ngừng lưu thật, đúng như lời báo. Lựa chọn
+// và ghi chú bám theo số thứ tự của phương án và mã của khối; lưu tiếp lên một nội dung khác thì chúng bám nhầm chỗ.
+const baoSua = () => { lech = true; clearTimeout(hen); $('canh-lech').querySelector('b').textContent = 'AI vừa sửa nội dung của trang này.'; $('canh-lech').hidden = false; veTrangThai(); };
 // Nội dung trang vừa đọc lại từ máy chủ. Thứ duy nhất được đổi trên một trang đã viết là phương án nối thêm vào cuối một câu (công
 // cụ add_option): chèn đúng các thẻ mới đó. Không vẽ lại thứ gì khác và không nạp lại trang, nên chữ đang gõ, con trỏ, vùng đang
 // bôi đen, ô đang mở và chỗ đang đọc còn nguyên. Số thứ tự và mã khối của các phương án có trước không đổi, nên lựa chọn và ghi
@@ -582,6 +588,7 @@ async function xemLai() {
   const moi = await api('/api/vong?' + thamSo()).catch(() => null);
   if (!moi || khoa) return;
   if (moi.khoa) { clearTimeout(hen); await day(); location.reload(); return; }
+  if (moi.vong.tao !== R.vong.tao) return baoSua();   // việc đã bị xoá rồi làm lại: vòng cùng số giờ là một trang khác
   nhanNoiDung(moi.noiDung);
 }
 
@@ -623,11 +630,20 @@ function noiKenh() {
   if (!khoa) { hoiApp(); setInterval(hoiApp, 15000); tuHoi(); }
 }
 
+// Trang lưu sẵn (một file HTML được đưa vào việc) mở ở cửa sổ riêng: luôn nằm trong một khung bị chốt, không bao giờ là trang của
+// chính cửa sổ. Là trang của cửa sổ thì chữ lệnh trong nó tự đưa được cửa sổ sang một địa chỉ khác, mà cửa sổ app không hiện địa
+// chỉ. Trong khung thì nó không ra khỏi khung được (frame-src 'self' của trang này) và không đụng được tới cửa sổ.
+function hienTrangLuu() {
+  document.title = `${R.vong.ten} · DOC.LAB`;
+  const k = document.createElement('iframe');
+  k.className = 'khung-luu'; k.title = R.vong.ten; k.setAttribute('sandbox', 'allow-scripts'); k.src = '/api/html?' + thamSo();
+  document.body.replaceChildren(k);
+}
 async function khoiDong() {
   if (TINH) { R = TINH; khoa = true; }
   else {
     R = await api('/api/vong?' + thamSo());
-    if (R.vong.loai !== 'trang') { location.replace('/api/html?' + thamSo()); return; }
+    if (R.vong.loai !== 'trang') { hienTrangLuu(); return; }
     khoa = R.khoa; rev = R.traLoi.rev || 0; coRieng = R.traLoi.rieng !== undefined;
     try { tab = +localStorage.getItem(KHOA_TAB()) || 0; } catch { /* mở tab đầu */ }
   }

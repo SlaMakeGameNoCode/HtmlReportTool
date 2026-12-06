@@ -11,7 +11,7 @@ import fs from 'node:fs';
 import fsp from 'node:fs/promises';
 import path from 'node:path';
 import crypto from 'node:crypto';
-import { DocError, banSao, checkNoiDung, checkPA, checkSo, duongMay, fail, khongBanSao, lapKhoi, now, readJSON, readJSONor, rememberProject, readState, slug, tenPA, trangDir, viecDir, withLock, within, writeFileAtomic, writeJSON, DAI } from './store.mjs';
+import { DocError, banSao, checkNoiDung, checkPA, checkSo, duAnHien, duongMay, fail, khongBanSao, lapKhoi, motDong, now, readJSON, readJSONor, rememberProject, slug, tenPA, trangDir, viecDir, withLock, within, writeFileAtomic, writeJSON, DAI } from './store.mjs';
 export * from './store.mjs';
 
 const viecFile = (project, viec) => path.join(viecDir(project, viec), 'viec.json');
@@ -71,10 +71,10 @@ export async function listViec(project) {
   }
   return out.sort((a, b) => String(a.tao).localeCompare(String(b.tao)));
 }
-/** Every project the app has shown that still has pages. */
+/** Every project that still has pages: the ones of this machine the app has shown, then the copies of other machines' projects. */
 export async function mucLuc() {
   const duAn = [];
-  for (const p of (await readState()).recent) {
+  for (const p of await duAnHien()) {
     if (!fs.existsSync(trangDir(p))) continue;
     const m = banSao(p);   // the copy of a project that lives on another machine: named as it is there, with that machine's name
     duAn.push({ duong: p, ten: m ? path.win32.basename(m.duong) || m.duong : path.basename(p), ...(m ? { may: m.ten, duongMay: m.duong, ...(m.daGo ? { daGo: true } : {}) } : {}), viec: await listViec(p) });
@@ -87,7 +87,8 @@ async function themVong(project, { viec, tenViec }, lam) {
   if (!!viec === !!tenViec) fail('pass "job" (the id of an existing job) or "job_title" (to start a new job), not both');
   let id = viec;
   if (tenViec) {
-    if (typeof tenViec !== 'string' || tenViec.length > DAI.ten) fail('job_title: text, at most 300 characters');
+    if (typeof tenViec !== 'string' || tenViec.length > DAI.ten || !motDong(tenViec)) fail('job_title: text, at most 300 characters');
+    tenViec = motDong(tenViec);   // a title is one line of text
     const base = slug(tenViec); id = base;
     for (let i = 2; fs.existsSync(viecDir(project, id)); i++) id = `${base.slice(0, 44)}-${i}`;
   } else await readViec(project, viec);
@@ -118,7 +119,7 @@ export async function createRound(project, { viec, tenViec, ten, noiDung }) {
       b.goc = b.tep; b.tep = ten;
     }
     await writeJSON(vongFile(project, id, so, 'json'), nd);
-    return { ten: (typeof ten === 'string' && ten.trim().slice(0, DAI.ten)) || nd.ten || `Vòng ${so}`, loai: 'trang' };
+    return { ten: (typeof ten === 'string' && motDong(ten).slice(0, DAI.ten)) || motDong(nd.ten || '') || `Vòng ${so}`, loai: 'trang' };
   });
   await lamTinh(project, r.job, r.round);
   return { ...r, file: `${r.folder}/vong-${r.round}.json`, answersFile: `${r.folder}/vong-${r.round}.tra-loi.json`, tabs: nd.tab.length, questions: nd.tab.filter(t => t.pa).length };
@@ -134,7 +135,7 @@ export async function addHtml(project, { viec, tenViec, ten, tep }) {
   const r = await themVong(project, { viec, tenViec }, async (id, so) => {
     await fsp.mkdir(viecDir(project, id), { recursive: true });
     await fsp.copyFile(src, vongFile(project, id, so, 'html'));
-    return { ten: (typeof ten === 'string' && ten.trim().slice(0, DAI.ten)) || path.basename(src), loai: 'html' };
+    return { ten: (typeof ten === 'string' && motDong(ten).slice(0, DAI.ten)) || motDong(path.basename(src)).slice(0, DAI.ten) || `Vòng ${so}`, loai: 'html' };
   });
   return { ...r, file: `${r.folder}/vong-${r.round}.html` };
 }
@@ -179,7 +180,9 @@ export async function readVong(project, viec, so) {
   const m = banSao(project), tepTraLoi = rel(project, vongFile(project, viec, n, 'tra-loi.json'));
   const out = { duAn: project, ...(m ? { may: { ten: m.ten, duong: m.duong, tepTraLoi: duongMay(m.duong, tepTraLoi), ...(m.daGo ? { daGo: true } : {}) } } : {}), viec: { id: meta.id, ten: meta.ten }, vong: v, moiNhat: meta.vong.at(-1).so };
   if (v.loai !== 'trang') return { ...out, tinhTrang: 'xem', khoa: true };
-  const noiDung = await readJSON(vongFile(project, viec, n, 'json')), traLoi = { ...TRONG(), ...(await readJSONor(vongFile(project, viec, n, 'tra-loi.json'), {})) };
+  // The page file can be gone a moment after the job file was read (the copy of another machine's job being set aside): that is "no such page", not a failure of this server.
+  const noiDung = await readJSON(vongFile(project, viec, n, 'json')).catch(e => (e.code === 'ENOENT' ? fail(`round ${n} of job "${viec}" is not there any more`, 'NOT_FOUND') : Promise.reject(e)));
+  const traLoi = { ...TRONG(), ...(await readJSONor(vongFile(project, viec, n, 'tra-loi.json'), {})) };
   const tt = tinhTrang(meta, v, traLoi);
   return { ...out, tinhTrang: tt, khoa: tt === 'cu', noiDung, traLoi, tepTraLoi };
 }
@@ -193,9 +196,14 @@ function sachGhi(g, KHOI, w, canId) {
   const anh = Array.isArray(g.anh) ? g.anh.filter(a => typeof a === 'string' && ANH.test(a)).slice(0, 12) : [];
   return { ...(canId ? { id: Number.isInteger(g.id) ? g.id : fail(`${w}.id: a whole number`) } : {}), khoi: g.khoi, tab: KHOI[g.khoi].tab, loai: g.loai, doan, chu, anh };
 }
-/** The owner's answers to the newest round. Called by the app window only. `rev` is the revision the window last saw. */
-export async function saveTraLoi(project, viec, so, tl, rev) {
+/** The owner's answers to the newest round. Called by the app window only. `rev` is the revision the window last saw.
+ *  `tao`: the page the window shows, named by the time that round was created. A job that was deleted and begun again under the
+ *  same name has other pages under the same numbers (the copy of another machine's job is replaced that way, app/may.mjs): an
+ *  answer given to the old page is refused, never kept as the answer to the new one. */
+export async function saveTraLoi(project, viec, so, tl, rev, tao) {
   const r = await readVong(project, viec, so);
+  const thay = () => fail('this page was replaced by another one after this window opened it; reload the page', 'CONFLICT');
+  if (tao !== undefined && tao !== r.vong.tao) thay();
   if (r.vong.loai !== 'trang') fail('this page takes no answers', 'FORBIDDEN');
   if (r.khoa) fail(`round ${r.vong.so} is closed: the job has a newer round (${r.moiNhat})`, 'FORBIDDEN');
   const KHOI = lapKhoi(r.noiDung.tab), cau = Object.fromEntries(r.noiDung.tab.filter(t => t.pa).map(t => [t.id, t]));
@@ -215,12 +223,19 @@ export async function saveTraLoi(project, viec, so, tl, rev) {
   out.stt = Math.max(Number.isInteger(tl.stt) ? tl.stt : 0, ...out.ghi.map(g => g.id), 0);
   out.sua = Date.now(); out.gui = typeof tl.gui === 'number' ? tl.gui : null;
   const file = vongFile(project, viec, so, 'tra-loi.json');
-  const moi = await withLock(file, async () => {
-    const cu = await readJSONor(file, null), revCu = cu?.rev || 0;
-    if (revCu !== rev) fail(`the answers changed somewhere else (revision ${revCu}, this window has ${rev}); reload the page`, 'CONFLICT');
-    out.rev = revCu + 1;
-    await writeJSON(file, out);
-    return out.rev;
+  // Under the job's lock, the one every writer of its pages takes: the page checked above is still that round of the job at the
+  // moment the answers are written. Then the lock of the answers file, in the order addOption takes the two.
+  const moi = await withLock(viecFile(project, viec), async () => {
+    const meta = await readJSONor(viecFile(project, viec), null).catch(() => null), v = meta?.vong?.find(x => x.so === r.vong.so);
+    if (!v || v.tao !== r.vong.tao) thay();
+    if (meta.vong.at(-1).so !== v.so) fail(`round ${v.so} is closed: the job has a newer round (${meta.vong.at(-1).so})`, 'FORBIDDEN');
+    return withLock(file, async () => {
+      const cu = await readJSONor(file, null), revCu = cu?.rev || 0;
+      if (revCu !== rev) fail(`the answers changed somewhere else (revision ${revCu}, this window has ${rev}); reload the page`, 'CONFLICT');
+      out.rev = revCu + 1;
+      await writeJSON(file, out);
+      return out.rev;
+    });
   });
   lamTinhTre(project, viec, so);
   return { rev: moi, sua: out.sua, gui: out.gui };
