@@ -182,6 +182,9 @@ async function api(req, res, url, xa) {
     case 'POST /api/xa': return xa ? tro(res) : send(res, 200, await (await xaMod()).bat(await json(req)));
     case 'GET /api/xa': return xa ? tro(res) : send(res, 200, (await xaMod()).xem());
     case 'DELETE /api/xa': { if (xa) return tro(res); const x = await xaMod(), wasOn = x.tat('asked to (DELETE /api/xa)', true); return send(res, 200, { ...x.xem(), wasOn }); }
+    // Asked to stop, from this machine only (doc-lab stop on Windows, where a process gets no signal it could clean up on): the
+    // same way out as SIGTERM. Nobody who comes through the remote link can stop the server.
+    case 'POST /api/dung': { if (xa) return tro(res); res.on('finish', () => dung('asked to (POST /api/dung)')); return send(res, 200, { ok: true, pid: process.pid }); }
     case 'GET /api/muc-luc': return send(res, 200, await S.mucLuc());
     case 'POST /api/mo': { const b = await json(req), p = duAnCoTrang(b.duAn); await S.rememberProject(p); await dongBoDuAn(); emit('mo', { duAn: p, viec: b.viec ?? null, vong: b.vong ?? null }); return send(res, 200, { ok: true, windows: soApp() }); }
     case 'GET /api/vong': return send(res, 200, await vongCua(duAnCoTrang(q.duAn), q.viec, q.vong));
@@ -251,7 +254,8 @@ for (const loai of ['uncaughtException', 'unhandledRejection']) process.on(loai,
   if (loiLot.length > 20) { log('more than 20 such errors in a minute: exiting'); process.exit(1); }
 });
 // Asked to stop (doc-lab stop, Ctrl+C): close the tunnel first, finish the .html copies that were waiting, then go.
-for (const sig of ['SIGTERM', 'SIGINT', 'SIGHUP']) process.on(sig, () => { log(`${sig}: exiting`); X?.tat('the server is stopping'); S.xaTinh().finally(() => process.exit(0)); setTimeout(() => process.exit(0), 3000).unref(); });
+function dung(vi) { log(`${vi}: exiting`); X?.tat('the server is stopping'); S.xaTinh().finally(() => process.exit(0)); setTimeout(() => process.exit(0), 3000).unref(); }
+for (const sig of ['SIGTERM', 'SIGINT', 'SIGHUP']) process.on(sig, () => dung(sig));
 process.on('exit', () => { X?.tat('the server is stopping'); });   // whatever the way out, the tunnel this server started does not outlive it
 server.on('error', e => { console.error(e.code === 'EADDRINUSE' ? `Port ${PORT} is in use. Is DOC.LAB already running? Open http://127.0.0.1:${PORT}/ to see.` : e); process.exit(1); });
 // A machine with a kept address has remote access loaded before the port opens, so that the first request already finds it on.
