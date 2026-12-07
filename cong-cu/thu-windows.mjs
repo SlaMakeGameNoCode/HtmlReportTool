@@ -493,10 +493,11 @@ if (THAT) {
   x = await W.goi('create_round', { project: W.duAn, job: VG, title: 'Lúc file việc đang bị giữ', content: MAU() }); await g1.xong();
   kiem('Windows thật, một chương trình khác đang mở file việc và chưa cho thay nó: công cụ thử lại, và ghi xong vòng mới khi file được nhả', r.ma === 0 && x.ma === 0 && x.kq.round === 2 && JSON.stringify(vongCua()) === '[1,2]', [r.loi || r.kq?.round, x.loi || x.kq?.round, vongCua()]);
   // b) File khoá bị một chương trình khác chộp lấy ngay khi nó xuất hiện: xoá nó (nhả khoá) bị Windows từ chối cho tới khi được nhả.
-  const g2 = giuTep(tepKhoa, 400, true); await g2.sanSang();
+  // Số vòng được đếm từ lúc này, không từ con số phép thử (a) để lại: phép thử này chỉ hỏng vì việc của chính nó.
+  const g2 = giuTep(tepKhoa, 400, true), truocB = vongCua().length; await g2.sanSang();
   x = []; for (let i = 0; i < 8 && !g2.soLan(); i++) x.push(await W.goi('create_round', { project: W.duAn, job: VG, title: `Lúc file khoá bị giữ, lần ${i + 1}`, content: MAU() }));
   x2 = await g2.thoi();
-  kiem('Windows thật, một chương trình khác chộp lấy file khoá và chưa cho xoá nó: công cụ thử lại việc nhả khoá, lời gọi vẫn xong và không file khoá nào nằm lại', x2 >= 1 && x.length >= 1 && x.every(k => k.ma === 0) && !co(tepKhoa) && vongCua().length === 2 + x.length, [`giữ được ${x2} lần trong ${x.length} lời gọi`, x.map(k => `${k.ma} ${k.loi.trim().slice(0, 200)}`), vongCua()]);
+  kiem('Windows thật, một chương trình khác chộp lấy file khoá và chưa cho xoá nó: công cụ thử lại việc nhả khoá, lời gọi vẫn xong và không file khoá nào nằm lại', x2 >= 1 && x.length >= 1 && x.every(k => k.ma === 0) && !co(tepKhoa) && vongCua().length === truocB + x.length, [`giữ được ${x2} lần trong ${x.length} lời gọi`, x.map(k => `${k.ma} ${k.loi.trim().slice(0, 200)}`), vongCua()]);
   // c) File khoá của một lần ghi trước đang trên đường bị xoá: với Node 20, tên của file đã xoá còn đó cho tới khi mọi chương trình đóng
   // file, và tạo một file cùng tên trong lúc ấy bị từ chối ("không được phép" chứ không phải "đã có"). Từ Node 22, tên file mất ngay.
   const thuChoXoa = () => { const f = path.join(goc, `cho-xoa-${crypto.randomBytes(3).toString('hex')}`); fs.writeFileSync(f, ''); const h = fs.openSync(f, 'r'); fs.unlinkSync(f); let k = ''; try { fs.closeSync(fs.openSync(f, 'wx')); } catch (e) { k = e.code; } fs.closeSync(h); fs.rmSync(f, { force: true }); return k; };
