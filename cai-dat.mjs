@@ -113,7 +113,8 @@ function doiTen(tu, den) {
 function ghi(f, noiDung, mode = 0o644) {   // ghi ra file tạm rồi đổi tên: file đang được dùng không bao giờ ở trạng thái ghi dở
   fs.mkdirSync(path.dirname(f), { recursive: true });
   const tam = `${f}.${process.pid}.tmp`;
-  fs.writeFileSync(tam, noiDung, { mode }); fs.chmodSync(tam, mode); doiTen(tam, f);
+  fs.writeFileSync(tam, noiDung, { mode }); fs.chmodSync(tam, mode);
+  try { doiTen(tam, f); } catch (e) { try { fs.rmSync(tam, { force: true }); } catch { /* lỗi của việc đổi tên mới là lỗi cần báo */ } throw e; }   // thay không được: file cũ còn nguyên, file tạm không nằm lại
 }
 // Một lệnh của máy, tìm theo tên trong PATH. Windows: file chương trình mang tên đó (.exe), hoặc, khi `duoi` cho phép, file .cmd
 // hay .bat mà một trình quản lý gói ghi ra cho nó (file như vậy được chạy thế nào: lenhThat); PATH không có thì nhìn vào chỗ bộ cài

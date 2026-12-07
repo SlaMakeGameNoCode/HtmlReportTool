@@ -654,6 +654,20 @@ if (THAT) {
   const g3 = giuTep(E.lenhMjs, 1200); await g3.sanSang();
   r = await E.cai(['noi', 'may-chinh', '--thu-muc', TM_E2]); await g3.xong(); x = await E.goi('status');
   kiem('Windows thật, một chương trình khác đang mở file doc-lab.mjs lúc bộ cài cần thay nó: bộ cài thử lại và ghi xong, không dòng lỗi nào, không file tạm nào nằm lại', r.ma === 24 && !coDong(r, /^lỗi:/) && coDong(r, /^xong: lệnh doc-lab \(/) && JSON.stringify(x.kq?.mayUse) === JSON.stringify([E.nha, TM_E, TM_E2]) && !fs.readdirSync(E.userBin).some(t => /\.tmp$/.test(t)), [r.ra + r.loi, x.loi || x.kq?.mayUse, fs.readdirSync(E.userBin)]);
+  // File bị giữ lâu hơn bộ cài chịu chờ (chừng hai giây): việc đó hỏng với một dòng lỗi. File cũ phải còn nguyên, không file tạm
+  // nào được nằm lại cạnh nó, và lần chạy sau, khi file đã được nhả, phải xong. Lần chạy sau đó cũng đưa bản cài về trạng thái đủ
+  // cho phép thử kế tiếp, dù các phép thử trên ra sao.
+  const TM_E3 = path.join(E.goc, 'thư mục thứ ba'); fs.mkdirSync(TM_E3);
+  const mjsTruoc = doc(E.lenhMjs), dungTruoc = (await E.goi('status')).kq?.mayUse;
+  const g5 = giuTep(E.lenhMjs, 8000); await g5.sanSang();
+  r = await E.cai(['noi', 'may-chinh', '--thu-muc', TM_E3]);
+  const tamCon = fs.readdirSync(E.userBin).filter(t => /\.tmp$/.test(t)), mjsSau = doc(E.lenhMjs), keHong = dj(E.ke).tep || [];
+  ghiChu(`sau lần chạy mà việc "lệnh doc-lab" hỏng, bản kê ${[E.lenhMjs, E.lenhCmd, E.lenhSh].some(f => keHong.includes(f)) ? 'vẫn ghi' : 'không còn ghi'} ba file của lệnh (nó ghi ${keHong.length} thứ đang ở đúng chỗ); lần chạy sau ghi lại đủ`);
+  await g5.xong(); x = await E.goi('status'); x2 = await E.cai(['noi', 'may-chinh', '--thu-muc', TM_E3]); x3 = await E.goi('status');
+  kiem('Windows thật, file doc-lab.mjs bị một chương trình khác giữ lâu hơn bộ cài chịu chờ: việc đó hỏng với một dòng lỗi và mã 1, file cũ còn nguyên và lệnh vẫn chạy, không file tạm nào nằm lại; file được nhả rồi thì chạy lại là xong, và bản kê ghi đủ ba file của lệnh',
+    r.ma === 1 && coDong(r, /^lỗi: lệnh doc-lab \(/) && tamCon.length === 0 && mjsTruoc.length > 100 && mjsSau === mjsTruoc && Array.isArray(dungTruoc) && JSON.stringify(x.kq?.mayUse) === JSON.stringify(dungTruoc)
+    && x2.ma === 24 && coDong(x2, /^xong: lệnh doc-lab \(/) && !coDong(x2, /^lỗi:/) && JSON.stringify(x3.kq?.mayUse) === JSON.stringify([E.nha, TM_E, TM_E2, TM_E3]) && [E.lenhMjs, E.lenhCmd, E.lenhSh].every(f => dj(E.ke).tep?.includes(f)),
+    [r.ra + r.loi, tamCon, mjsSau === mjsTruoc, x.loi || x.kq?.mayUse, x2.ra + x2.loi, x3.loi || x3.kq?.mayUse, dj(E.ke).tep]);
   const g4 = giuTep(E.lenhMjs, 3000); await g4.sanSang();
   r = await E.cai(['go']); await g4.xong();
   kiem('Windows thật, một chương trình khác đang mở file doc-lab.mjs lúc lệnh go cần xoá nó: bộ cài thử lại và gỡ xong, không dòng lỗi nào', r.ma === 0 && !coDong(r, /^lỗi:/) && [E.lenhMjs, E.lenhCmd, E.lenhSh, E.tepNoi, E.ke].every(f => !co(f)) && dong(r).at(-1).startsWith('Đã gỡ DOC.LAB khỏi máy.'), r.ra + r.loi);
@@ -664,6 +678,12 @@ r = await C.cai(['noi', 'may-chinh']); C.khoa();
 kiem('lệnh claude là một file .cmd mà bộ cài không đọc ra chương trình nó gọi: file đó không được chạy (thư mục nó sẽ tạo không xuất hiện); việc đăng ký được bỏ qua với một dòng nêu lý do và lệnh để tự đăng ký, đường dẫn trong dấu nháy kép; các việc khác vẫn xong',
   r.ma === 24 && coDong(r, `bỏ qua: đăng ký máy chủ MCP doc-lab với Claude Code: lệnh claude của máy là file ${path.join(C.npm, 'claude.cmd')}, và bộ cài không đọc ra được chương trình nó gọi; bộ cài không chạy file .cmd hay .bat (việc đó phải qua cmd.exe). Tự đăng ký bằng: claude mcp add --scope user doc-lab -- ${C.node.replace(/\\/g, '/')} "${C.lenhMjs.replace(/\\/g, '/')}" mcp  (gõ trong Git Bash hoặc PowerShell)`)
   && !co(path.join(C.nha, 'BI-CHEN-CMD')) && !C.soSpawn().some(quaShell) && !C.nhatKy().some(g => g.ten === 'claude') && JSON.stringify(dj(C.ke).mcp) === '[]' && co(C.lenhMjs), r.ra + r.loi);
+// Không thay được một file (ở đây: chỗ của bản kê bị một thư mục chiếm, cách dựng được trên cả Linux lẫn Windows): việc đó báo lỗi,
+// và file tạm bộ cài vừa ghi không được nằm lại cạnh nó.
+const keC = doc(C.ke); fs.rmSync(C.ke); fs.mkdirSync(C.ke); fs.writeFileSync(path.join(C.ke, 'giữ chỗ'), '');
+x = await C.cai(['noi', 'may-chinh']); x2 = fs.readdirSync(C.duLieu);
+fs.rmSync(C.ke, { recursive: true }); fs.writeFileSync(C.ke, keC);
+kiem('bộ cài không thay được một file (chỗ của bản kê bị một thư mục chiếm): việc đó báo lỗi, mã 1, và không file tạm nào nằm lại cạnh nó', keC.length > 20 && x.ma === 1 && coDong(x, /^lỗi: bản kê cài đặt \(/) && !x2.some(t => /\.tmp$/.test(t)), [x.ra + x.loi, x2]);
 x = await C.cai(['go']);
 kiem('go trên máy đó: không có đăng ký nào để gỡ, không lời nào về lệnh claude; mã 0', x.ma === 0 && !coDong(x, /máy chủ MCP|lệnh claude/) && dong(x).at(-1).startsWith('Đã gỡ DOC.LAB khỏi máy.') && !C.soSpawn().some(quaShell), x.ra + x.loi);
 C.xoaNK();
