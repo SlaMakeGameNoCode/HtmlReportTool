@@ -110,6 +110,7 @@ function mayThu(ten, { kieu = 'win', nhaTen = 'nha', claude = 'cmd', ts = 'path'
     nhatKy: () => docDong(tepNK), soSpawn: () => docDong(tepSo), xoaNK: () => { fs.rmSync(tepNK, { force: true }); fs.rmSync(tepSo, { force: true }); fs.rmSync(path.join(gia, 'chot.jsonl'), { force: true }); },
     daChot: () => docDong(path.join(gia, 'chot.jsonl')) };
 }
+const mocGio = [], moc = so => mocGio.push([so, Date.now()]);   // giờ bắt đầu của từng phần: cuối bộ, trên Windows, một dòng ghi phần nào mất bao lâu
 const tatCaRa = [], cacKhoa = new Set();   // mọi thứ các lệnh được thử in ra, và mọi khoá máy từng có: cuối bộ, không chỗ nào được có khoá
 const nho = r => { tatCaRa.push(r.ra + r.loi); return r; };
 const soDay = [], nkDay = [], cacMay = [];   // mọi dòng của sổ tiến trình con và của nhật ký lệnh giả, của mọi máy
@@ -224,6 +225,21 @@ function dangChay() {
   return k.status === 0 ? k.stdout.trim().split(/\r?\n/).filter(Boolean) : [`không hỏi được danh sách tiến trình (mã ${k.status}): ${String(k.stderr || k.error?.message || '').trim().slice(0, 200)}`];
 }
 async function conChay() { let con = dangChay(); for (let i = 0; con.length && i < 5; i++) { await nghi(1000); con = dangChay(); } return con; }
+// Windows thật: một chương trình khác mở một file mà không cho ai thay hay xoá nó trong lúc đó, như một trình diệt virus đang quét hay
+// một trình soạn đang mở file. Ở đây là PowerShell của bộ thử, mở file với quyền chia sẻ "chỉ cho đọc". `rinh` là false: mở file đang
+// có rồi giữ `ms` mili giây. `rinh` là true: chờ file xuất hiện, giữ nó `ms` mili giây, nhả ra và chờ nó bị xoá, rồi lại chờ nó xuất
+// hiện, tới khi được bảo thôi (mỗi file khoá chỉ bị giữ một lần: giữ đi giữ lại thì không lần thử lại nào của công cụ lọt qua được).
+function giuTep(tep, ms, rinh = false) {
+  const dau = path.join(goc, `giu-${crypto.randomBytes(3).toString('hex')}`);
+  const lenh = rinh
+    ? `$n = 0; [IO.File]::WriteAllText($env:DL_DAU, 'san-sang'); while (-not [IO.File]::Exists($env:DL_DAU + '.thoi')) { $f = $null; try { $f = [IO.File]::Open($env:DL_TEP, 'Open', 'Read', 'Read') } catch { }; if ($f) { $n++; [IO.File]::WriteAllText($env:DL_DAU + '.dem', "$n"); Start-Sleep -Milliseconds ([int]$env:DL_MS); $f.Close(); while ([IO.File]::Exists($env:DL_TEP) -and -not [IO.File]::Exists($env:DL_DAU + '.thoi')) { Start-Sleep -Milliseconds 5 } } }`
+    : `$f = [IO.File]::Open($env:DL_TEP, 'Open', 'Read', 'Read'); [IO.File]::WriteAllText($env:DL_DAU, 'san-sang'); Start-Sleep -Milliseconds ([int]$env:DL_MS); $f.Close()`;
+  const p = spawn(PS, ['-NoProfile', '-NonInteractive', '-EncodedCommand', Buffer.from(lenh, 'utf16le').toString('base64')], { env: { ...process.env, DL_TEP: tep, DL_DAU: dau, DL_MS: String(ms) }, stdio: 'ignore', windowsHide: true });
+  const xong = new Promise(x => { p.on('close', x); p.on('error', x); }), don = () => { for (const d of ['', '.thoi', '.dem']) fs.rmSync(dau + d, { force: true }); };
+  donDep.push(() => { try { fs.writeFileSync(dau + '.thoi', ''); } catch { /* thư mục thử đã bị dọn */ } p.kill(); });
+  return { sanSang: () => cho(() => fs.existsSync(dau), 30000, 'chương trình giữ file sẵn sàng'), soLan: () => +doc(dau + '.dem') || 0,
+    xong: async () => { await xong; don(); }, thoi: async () => { fs.writeFileSync(dau + '.thoi', ''); await xong; const n = +doc(dau + '.dem') || 0; don(); return n; } };
+}
 // Dọn thư mục thử khi cả bộ đạt. File nào Windows còn giữ thì nói rõ; đó là điều bộ thử thấy về máy, không phải một phép thử.
 const donThuMuc = () => { try { fs.rmSync(goc, { recursive: true, force: true, maxRetries: 4, retryDelay: 100 }); } catch (e) { ghiChu(`thư mục thử chưa xoá được hết (${e.code || e.message}${e.path ? `: ${e.path}` : ''}); nó còn ở ${goc}`); } };
 
@@ -257,6 +273,7 @@ if (CLAUDE_THAT) {
 }
 
 /* 0) Máy thử: môi trường kín, máy chính chạy */
+moc(0);
 const W = mayPhu(TEN.W, DIA.W, { nhaTen: 'nhà thử & co 100% (1)' });   // thư mục nhà có dấu cách, chữ có dấu, "&", "%" và ngoặc
 const kin = [chinh, W].every(m => m.nha.startsWith(THU + path.sep) && m.nha !== os.homedir() && m.env.PATH.split(path.delimiter).every(d => d.startsWith(goc + path.sep) || (THAT && d === SYS32)) && !Object.keys(m.env).some(k => /^(CLAUDE_CONFIG_DIR|XDG_|DBUS_)/.test(k)));
 if (!kin) { console.log('  DỪNG: môi trường thử không kín; không chạy gì.'); process.exit(1); }
@@ -270,6 +287,7 @@ if (THAT) {
 }
 
 /* 1) Windows chỉ có kiểu máy phụ: mọi lệnh khác của bộ cài dừng trước khi làm gì */
+moc(1);
 const M0 = mayPhu('may-moi', '127.0.0.12');
 anh = chup(M0.nha); x = [];
 for (const ts of [[], ['kiem'], ['go'], ['tailscale'], ['nhieu-may'], ['--xem'], ['go', '--ca-du-lieu']]) x.push(await M0.cai(ts));
@@ -279,6 +297,7 @@ x = [await M0.cai(['noi']), await M0.cai(['noi', 'tên sai']), await M0.cai(['no
 kiem('noi thiếu tên, hoặc tên có ký tự của shell ("&", dấu nháy, dấu cách): mã 2, chưa có gì được ghi và chưa lệnh nào được chạy', x.every(k => k.ma === 2) && /không phải tên một máy trong mạng Tailscale/.test(x[2].ra) && giongAnh(chup(M0.nha), anh) && M0.nhatKy().length === 0 && M0.soSpawn().length === 0, x.map(k => `${k.ma} ${k.ra.trim().slice(0, 100)}`));
 
 /* 2) noi --xem: kể việc sẽ làm, không ghi gì, không gửi gì */
+moc(2);
 const P2 = path.join(W.nha, '.claude việc & chơi'), NOI = ['noi', 'may-chinh', '--ho-so', P2];   // một hồ sơ Claude Code thứ hai, tên có dấu cách và "&"
 fs.mkdirSync(P2);
 const SKILL1 = path.join(W.nha, '.claude', 'skills', 'doc-lab'), SKILL2 = path.join(P2, 'skills', 'doc-lab');
@@ -291,6 +310,7 @@ kiem('noi --xem trên máy Windows chưa cài: kể ba file của lệnh doc-lab
   && !coDong(r, /^(xong|lỗi|dừng|đã có):/) && dong(r).at(-1) === 'Chỉ xem: chưa có gì trên máy bị đổi.' && giongAnh(chup(W.nha), anh) && W.nhatKy().every(g => (g.ten === 'claude' && g.ts.join(' ') === 'mcp get doc-lab') || (g.ten === 'tailscale' && g.ts.join(' ') === 'status --json')) && (await quan()).j.waiting.length === 0, r.ra + r.loi);
 
 /* 3) noi khi cửa của máy chính chưa mở: phần công cụ được cài xong, rồi dừng ở mã 23 */
+moc(3);
 W.xoaNK();
 r = await W.cai(NOI);
 const DAY = r.ra.match(/Gọi lệnh bằng đường dẫn đầy đủ: (.+?) \(shell nào cũng được\)/)?.[1] || 'KHÔNG-THẤY-DÒNG-LƯU-Ý', khoaW = W.khoa(), keW = dj(W.ke), soW = W.soSpawn(), nkW = W.nhatKy();
@@ -314,6 +334,7 @@ if (THAT) { x = quyenThat(W.tepNoi); kiem('Windows thật, thư mục dữ liệ
 else kiem('giả lập: bộ cài hỏi mã của người dùng (whoami) và danh sách quyền của file (icacls /save) trước khi ghi khoá; thư mục chỉ cho người dùng, SYSTEM và Administrators thì không chốt gì thêm và không báo gì thêm', nkW.some(g => g.ten === 'whoami' && g.ts.join(' ') === '/user /fo csv /nh') && nkW.some(g => g.ten === 'icacls' && g.ts[1] === '/save') && W.daChot().length === 0 && !/chốt riêng|Không xem được/.test(r.ra), nkW.filter(g => /icacls|whoami/.test(g.ten)));
 
 /* 4) Xin vào, được nhận, chạy lại, kiểm */
+moc(4);
 x = await quan({ bat: true });
 kiem('máy chính bật cửa: cửa mở ở địa chỉ lệnh tailscale báo', x.ma === 200 && x.j.address === `${IP}:${CUA}`, x);
 r = await W.cai(NOI); x = await quan();
@@ -331,6 +352,7 @@ x = [await W.cai([]), await W.cai(['tailscale']), await W.cai(['nhieu-may'])];
 kiem('máy phụ Windows: lệnh cài bản đầy đủ, tailscale, nhieu-may vẫn dừng với mã 3, và câu báo nêu máy này đang là máy phụ của máy nào', x.every(k => k.ma === 3 && LOI_WIN.test(dong(k)[0]) && dong(k)[0].includes('máy này đang là máy phụ của máy "may-chinh"')) && giongAnh(chup(W.nha), anh), x.map(k => `${k.ma} ${k.ra.trim().slice(0, 160)}`));
 
 /* 5) Công cụ, qua lệnh đã cài: trang lên máy chính với tên máy và đường dẫn của dự án trên máy Windows; câu trả lời và ảnh về đúng từng byte */
+moc(5);
 const DA = chuan(W.duAn), V1 = 'chon-mau-nut', tepW = (viec, ten) => path.join(W.duAn, 'docs', 'trang', viec, ...ten.split('/'));
 r = await W.goi('create_round', { project: W.duAn, job_title: 'Chọn màu nút', content: MAU() });
 const banW = banSao(MAY.W, DA), tepMC = (viec, ten) => path.join(banW, 'docs', 'trang', viec, ...ten.split('/'));
@@ -359,6 +381,7 @@ kiem('status: ở đây không có máy chủ; máy chính trả lời, đã nh�
   && JSON.stringify(r.kq.sentByOwner) === JSON.stringify([{ project: DA, job: V1, jobTitle: 'Chọn màu nút', round: 1, title: 'Vòng 1: trang mẫu để thử' }]) && r.kq.notOnMainMachineYet?.length === 0 && JSON.stringify(r.kq.projects) === JSON.stringify([DA]) && JSON.stringify(r.kq.mayUse) === JSON.stringify([W.nha]), r.loi || r.kq);
 
 /* 6) Lệnh doc-lab gọi được từ từng shell, bằng đường dẫn đầy đủ và bằng tên khi thư mục của nó nằm trong PATH */
+moc(6);
 const tepTS = path.join(W.nha, 'tham số & co.json');
 fs.writeFileSync(tepTS, '\uFEFF' + JSON.stringify({ project: W.duAn }));   // có dấu thứ tự byte ở đầu, như trình soạn của Windows ghi
 const TEN_VO = { mjs: 'node và file doc-lab.mjs (dòng lệnh đã đăng ký cho MCP)', bash: THAT ? 'Git Bash (file doc-lab)' : 'file lệnh sh (file doc-lab, dành cho Git Bash)', cmd: 'cmd.exe (file doc-lab.cmd)', ps: 'Windows PowerShell (file doc-lab.cmd)', pwsh: 'PowerShell 7 (file doc-lab.cmd)' };
@@ -392,6 +415,7 @@ r = await W.cai(['kiem'], { PATH: [W.userBin, W.env.PATH].join(path.delimiter) }
 kiem('thư mục của lệnh đã nằm trong PATH: bộ cài gọi lệnh bằng tên "doc-lab" trong lời của nó và không còn dòng lưu ý về PATH', r.ma === 0 && !coDong(r, /chưa nằm trong PATH/) && dong(r).at(-1) === `Bản cài máy phụ DOC.LAB ${BAN} đủ và chạy được.`, r.ra + r.loi);
 
 /* 7) Dòng lệnh đã đăng ký cho MCP: chạy thẳng, không qua shell, trả lời initialize, tools/list và tools/call qua stdio */
+moc(7);
 function mcp(m, cwd, yeuCau) {
   const dk = dangKy(path.join(m.nha, '.claude.json')) || { command: 'chua-dang-ky', args: [] };
   return new Promise(xong => {
@@ -411,6 +435,7 @@ kiem('dòng lệnh đã đăng ký cho MCP, chạy không qua shell trong thư m
   path.isAbsolute(x.dk.command) && /node(\.exe)?$/i.test(x.dk.command) && x.ma === 0 && JSON.stringify(x.tra[0]?.result?.serverInfo) === JSON.stringify({ name: 'doc-lab', version: BAN }) && x.tra[1]?.result?.tools?.map(t => t.name).join() === TEN_CC && chuMCP(x.tra[2]).viewer?.mainMachine?.admitted === true && chuMCP(x.tra[3]).project === (THAT ? DA : fs.realpathSync(W.duAn)), [x.ma, x.loi, x.dk.command, x.tra[0]?.result?.serverInfo, x.tra[1]?.result?.tools?.map(t => t.name).join(), chuMCP(x.tra[2]).viewer, chuMCP(x.tra[3]).project ?? x.tra[3]]);
 
 /* 8) open_viewer: mở trang ở địa chỉ đọc từ xa của máy chính bằng trình duyệt mặc định, không qua shell */
+moc(8);
 W.xoaNK(); r = await W.goi('open_viewer', { project: W.duAn, job: V1 });
 kiem('open_viewer khi đọc từ xa của máy chính đang tắt: không mở gì, không chạy gì, nói chủ dự án làm được gì', r.kq?.opened === false && /^The remote link of DOC\.LAB on "may-chinh" is off, so there is no address to open from here\./.test(r.kq.note) && W.soSpawn().length === 0 && !(await congBan(8179)), r.loi || r.kq);
 x = await (await api(mt, 'api/xa', { method: 'POST', body: JSON.stringify({ host: HG, keep: true }) })).json().catch(() => ({}));
@@ -425,6 +450,7 @@ kiem('biến DOCLAB_BROWSER: chương trình nêu ở đó nhận địa chỉ t
 await api(mt, 'api/xa', { method: 'DELETE' });
 
 /* 9) Máy chính tắt: công cụ vẫn ghi trang tại máy và nói rõ trang chưa lên; doc-lab gui gửi nó sau */
+moc(9);
 await tatMC();
 let ms; [r, ms] = await dongHo(() => W.goi('create_round', { project: W.duAn, job_title: 'Viết lúc máy chính tắt', content: MAU() }));
 const V2 = 'viet-luc-may-chinh-tat';
@@ -447,6 +473,7 @@ kiem('địa chỉ Tailscale của máy này không còn trên máy (Tailscale t
   && x2.ma === 0 && byte(tepW(V2, 'vong-2.json')).length > 0 && byte(tepW(V2, 'vong-2.json')).equals(byte(tepMC(V2, 'vong-2.json'))), [r.loi || r.kq, x.ra, x2.ra + x2.loi]);
 
 /* 10) Nhiều lời gọi công cụ cùng lúc: không lời nào hỏng vì file đang bị tiến trình khác giữ, không file nào ghi dở */
+moc(10);
 x = await Promise.all(Array.from({ length: 8 }, (_, i) => W.goi('create_round', { project: W.duAn, job_title: `Song song ${i + 1}`, content: MAU() })));
 x2 = await Promise.all(Array.from({ length: 6 }, (_, i) => W.goi('create_round', { project: W.duAn, job: V2, title: `Cùng lúc ${i + 1}`, content: MAU() })));
 const duoc = x2.filter(k => k.ma === 0).map(k => k.kq.round).sort((a, b) => a - b), loiLa = [...x, ...x2].filter(k => /DOC\.LAB error|EPERM|EBUSY|EACCES|ENOENT/.test(k.loi + k.ra));
@@ -457,7 +484,32 @@ const thuaLai = [W.duLieu, path.join(W.duAn, 'docs')].flatMap(d => fs.readdirSyn
 kiem('sau đó doc-lab gui đưa mọi trang lên: mười một việc đã khớp, file ở hai máy giống nhau từng byte, danh sách dự án đọc được, không còn file khoá hay file tạm nào', x3.ma === 0 && /^DOC\.LAB của máy "may-chinh": 11 việc đã khớp/.test(dong(x3)[0]) && ssViec.every(v => byte(tepW(v, 'vong-1.json')).length > 0 && byte(tepW(v, 'vong-1.json')).equals(byte(tepMC(v, 'vong-1.json')))) && byte(tepW(V2, 'viec.json')).equals(byte(tepMC(V2, 'viec.json')))
   && JSON.stringify(dj(path.join(W.duLieu, 'state.json')).recent) === JSON.stringify([DA]) && thuaLai.length === 0 && JSON.stringify(dj(W.tepCho)) === '[]', [x3.ra + x3.loi, thuaLai, dj(path.join(W.duLieu, 'state.json'))]);
 
+if (THAT) {
+  // Ba tình huống của một file đang bị chương trình khác giữ, mỗi tình huống dựng một cách chắc chắn; kho (app/store.mjs) thử lại ở cả ba.
+  const VG = 'viet-khi-file-bi-giu', tepViec = tepW(VG, 'viec.json'), tepKhoa = tepViec + '.lock', vongCua = () => dj(tepViec).vong?.map(v => v.so) || [];
+  r = await W.goi('create_round', { project: W.duAn, job_title: 'Viết khi file bị giữ', content: MAU() });
+  // a) File việc đang được một chương trình khác mở: thay nó bằng bản mới bị Windows từ chối cho tới khi chương trình đó đóng file.
+  const g1 = giuTep(tepViec, 1200); await g1.sanSang();
+  x = await W.goi('create_round', { project: W.duAn, job: VG, title: 'Lúc file việc đang bị giữ', content: MAU() }); await g1.xong();
+  kiem('Windows thật, một chương trình khác đang mở file việc và chưa cho thay nó: công cụ thử lại, và ghi xong vòng mới khi file được nhả', r.ma === 0 && x.ma === 0 && x.kq.round === 2 && JSON.stringify(vongCua()) === '[1,2]', [r.loi || r.kq?.round, x.loi || x.kq?.round, vongCua()]);
+  // b) File khoá bị một chương trình khác chộp lấy ngay khi nó xuất hiện: xoá nó (nhả khoá) bị Windows từ chối cho tới khi được nhả.
+  const g2 = giuTep(tepKhoa, 400, true); await g2.sanSang();
+  x = []; for (let i = 0; i < 8 && !g2.soLan(); i++) x.push(await W.goi('create_round', { project: W.duAn, job: VG, title: `Lúc file khoá bị giữ, lần ${i + 1}`, content: MAU() }));
+  x2 = await g2.thoi();
+  kiem('Windows thật, một chương trình khác chộp lấy file khoá và chưa cho xoá nó: công cụ thử lại việc nhả khoá, lời gọi vẫn xong và không file khoá nào nằm lại', x2 >= 1 && x.length >= 1 && x.every(k => k.ma === 0) && !co(tepKhoa) && vongCua().length === 2 + x.length, [`giữ được ${x2} lần trong ${x.length} lời gọi`, x.map(k => `${k.ma} ${k.loi.trim().slice(0, 200)}`), vongCua()]);
+  // c) File khoá của một lần ghi trước đang trên đường bị xoá: với Node 20, tên của file đã xoá còn đó cho tới khi mọi chương trình đóng
+  // file, và tạo một file cùng tên trong lúc ấy bị từ chối ("không được phép" chứ không phải "đã có"). Từ Node 22, tên file mất ngay.
+  const thuChoXoa = () => { const f = path.join(goc, `cho-xoa-${crypto.randomBytes(3).toString('hex')}`); fs.writeFileSync(f, ''); const h = fs.openSync(f, 'r'); fs.unlinkSync(f); let k = ''; try { fs.closeSync(fs.openSync(f, 'wx')); } catch (e) { k = e.code; } fs.closeSync(h); fs.rmSync(f, { force: true }); return k; };
+  const kieuXoa = thuChoXoa(), truocC = vongCua().length;
+  ghiChu(`Node ${process.versions.node} xoá một file mà chương trình khác còn mở: ${kieuXoa ? `tên file còn đó tới khi file được đóng, và tạo file cùng tên trong lúc ấy bị từ chối (${kieuXoa})` : 'tên file mất ngay'}`);
+  fs.writeFileSync(tepKhoa, ''); const hC = fs.openSync(tepKhoa, 'r'); fs.unlinkSync(tepKhoa);
+  const dangGoi = W.goi('create_round', { project: W.duAn, job: VG, title: 'Lúc file khoá đang trên đường bị xoá', content: MAU() });
+  await nghi(1200); fs.closeSync(hC); x = await dangGoi;
+  kiem('Windows thật, file khoá của lần ghi trước đang trên đường bị xoá (với Node 20, Windows báo "không được phép" thay cho "đã có"): công cụ chờ như chờ một khoá đang bị giữ, rồi ghi xong', x.ma === 0 && vongCua().length === truocC + 1 && !co(tepKhoa), [kieuXoa, x.ma, x.loi.trim().slice(0, 300) || x.kq?.round, vongCua()]);
+}
+
 /* 11) Windows thật: một thư mục dự án, nhiều cách viết đường dẫn, một dự án ở máy chính */
+moc(11);
 if (THAT) {
   const ngan = (await chayTho(CMD, ['/d', '/c', `for %I in ("${DA}") do @echo %~sI`], { ...W.env, COMSPEC: CMD })).ra.trim();
   const cach = { 'toàn chữ thường': DA.toLowerCase(), 'TOÀN CHỮ HOA': DA.toUpperCase(), 'dấu "/"': DA.replace(/\\/g, '/'), 'dấu "\\" ở cuối': DA + '\\', 'ổ đĩa viết thường': DA[0].toLowerCase() + DA.slice(1), 'kiểu Git Bash (/c/…)': DA_BASH, ...(ngan && ngan !== DA && fs.existsSync(ngan) ? { 'tên ngắn 8.3': ngan } : {}) };
@@ -505,6 +557,7 @@ if (THAT) {
 }
 
 /* 12) Máy có tên thư mục khó, lệnh ngoài nằm ngoài PATH, và tên máy lạ do Tailscale báo: không gì trong đó chạy thành lệnh */
+moc(12);
 const K = mayPhu(TEN.K, DIA.K, { nhaTen: 'nhà & mkdir BI-CHEN & rem %OS% (2)', claude: 'exe-nha', ts: 'pf', kb: { may: [CHINH, { id: 'nXau66CNTRL', ten: 'x"&mkdir BI-CHEN-TS&"', dns: 'may-xau', os: 'windows', ip: '127.0.0.8' }] } });
 const TM_K = path.join(K.goc, 'dự án ngoài & co'), HS_K = path.join(K.nha, '.claude & việc'), DA_K = path.join(TM_K, 'game');
 fs.mkdirSync(DA_K, { recursive: true }); fs.mkdirSync(HS_K); fs.writeFileSync(path.join(K.userBin, 'cua-nguoi-dung.cmd'), '@echo off\r\n');
@@ -533,6 +586,7 @@ kiem(`go trên máy đó, gọi qua lệnh doc-lab đã cài (${THAT ? 'Git Bash
 K.xoaNK();
 
 /* 13) File giữ khoá của máy: ai trên máy đọc được nó. Windows không có quyền 600: thứ quyết định là danh sách quyền của file */
+moc(13);
 const dongNoi = k => dong(k).find(d => /^(xong|lỗi|đã có): file nối/.test(d)) || '(không có dòng nào về file nối)';
 const CAU_CHOT = 'Thư mục chứa nó cho người dùng khác của máy đọc, nên file này được chốt riêng: chỉ người dùng này, SYSTEM và nhóm Administrators đọc được', CAU_KHONG_XEM = 'Không xem được danh sách quyền của file (lệnh whoami hoặc icacls của Windows không trả lời)';
 if (THAT) {
@@ -572,6 +626,7 @@ if (THAT) {
 }
 
 /* 14) Các dạng của lệnh claude trên Windows */
+moc(14);
 const E = mayPhu(TEN.E, DIA.E, { claude: 'exe' });
 r = await E.cai(['noi', 'may-chinh']); E.khoa(); x = E.nhatKy().filter(g => g.ten === 'claude' && g.ts[1] === 'add');
 kiem('lệnh claude là claude.exe trong PATH: được chạy thẳng, đăng ký đúng dòng lệnh', r.ma === 24 && coDong(r, `xong: máy chủ MCP doc-lab cho Claude Code, hồ sơ ${E.gon(path.join(E.nha, '.claude'))}`) && x.length === 1 && JSON.stringify(x[0].ts.slice(6)) === JSON.stringify([E.node, E.lenhMjs, 'mcp']) && E.soSpawn().some(e => e.tep === path.join(E.bin, 'claude.exe')) && !E.soSpawn().some(quaShell), [r.ra + r.loi, x]);
@@ -594,12 +649,14 @@ kiem('máy không có Claude Code: một dòng bỏ qua, kèm dòng lệnh MCP �
 N.xoaNK();
 
 /* 15) Máy chính nhận một đường dẫn dự án kiểu Windows (C:\…): tên dự án và đường dẫn file câu trả lời viết theo kiểu của máy đó */
+moc(15);
 const DA_WIN = 'C:\\Users\\Tèo & Tí\\dự án win';
 x = []; for (const t of ['vong-1.json', 'viec.json']) x.push(await cua(DIA.W, `/may/tep?duAn=${enc(DA_WIN)}&viec=${V1}&ten=${t}`, { method: 'PUT', khoa: W.khoa(), than: byte(tepW(V1, t)) }));
 ml = await mucLuc(); dA = ml.find(d => d.may === 'may-win' && d.duongMay === DA_WIN); x2 = dA ? await vongMC(dA.duong, V1, 1) : { j: {} };
 kiem('máy chính nhận trang của một dự án ở đường dẫn kiểu Windows: danh mục gọi dự án bằng tên thư mục cuối, và đường dẫn file câu trả lời ở máy đó được viết bằng dấu "\\"', x.every(k => k.ma === 200) && dA?.ten === 'dự án win' && x2.j.may?.tepTraLoi === `${DA_WIN}\\docs\\trang\\${V1}\\vong-1.tra-loi.json`, [x, dA, x2.j.may]);
 
 /* 16) go: gỡ đúng những gì bộ cài đã ghi */
+moc(16);
 anh = chup(W.nha); r = await W.cai(['go', '--xem']);
 kiem('go --xem: kể mười thứ sẽ gỡ, không đổi gì trên máy', r.ma === 0 && dong(r).filter(d => d.startsWith('sẽ làm: gỡ ')).length === 10 && dong(r).at(-1) === 'Chỉ xem: chưa có gì trên máy bị đổi.' && giongAnh(chup(W.nha), anh), r.ra + r.loi);
 W.xoaNK(); r = await goiVo(THAT ? 'cmd' : 'mjs', W, ['cai-dat', 'go']);
@@ -611,6 +668,7 @@ r = await W.cai(['kiem']); x = await W.cai(['go']);
 kiem('máy đã gỡ trở lại là một máy Windows chưa cài: kiem và go dừng với mã 3', r.ma === 3 && x.ma === 3 && LOI_WIN.test(dong(r)[0]) && !dong(r)[0].includes('đang là máy phụ'), [r.ra, x.ra]);
 
 /* 17) Mở một địa chỉ bằng trình duyệt mặc định: chương trình và tham số, không shell nào đọc địa chỉ */
+moc(17);
 process.env.DOCLAB_DATA = path.join(goc, 'du-lieu-bo-thu'); process.env.DOCLAB_ROOTS = goc;   // app/tools.mjs được nạp vào chính bộ thử: không để nó nhìn vào thư mục dữ liệu thật
 const { lenhMoUrl } = await import(pathToFileURL(path.join(GOC, 'app', 'tools.mjs')).href), U = 'https://may-chinh.mang-thu.ts.net/?may=may-win&duAn=C%3A%5CUsers%5CT%C3%A8o%20%26%20T%C3%AD&viec=x&vong=2';
 kiem('lệnh mở địa chỉ trên Windows: rundll32.exe trong thư mục System32 của Windows, gọi bằng đường dẫn đầy đủ, với đúng hai tham số (url.dll,FileProtocolHandler và địa chỉ nguyên vẹn, còn đủ "&" và "%xx"); không bao giờ là cmd /c start',
@@ -638,6 +696,7 @@ if (THAT) {
 }
 
 /* ═════ kết: tắt máy chính, rồi những điều phải đúng với cả bộ ═════ */
+moc('kết');
 for (const m of cacMay) m.xoaNK();
 await tatMC();
 for (const f of donDep) await f();
@@ -647,6 +706,7 @@ kiem('trong cả bộ, không tiến trình nào của bộ cài hay của app c
 kiem('máy chính chạy suốt bộ thử mà không báo lỗi nào của chính nó', tatCaNK.length >= 1 && !/machines: error|TypeError|ReferenceError|UnhandledPromiseRejection/.test(tatCaNK.join('\n')), tatCaNK.join('\n').split('\n').filter(d => /error|Error/.test(d)).slice(0, 5));
 kiem('bản cài thật trên máy này không bị đụng tới', dauThat() === thatTruoc, [thatTruoc, dauThat()]);
 if (THAT) { x = await conChay(); kiem('Windows thật, cuối bộ: không tiến trình nào chạy từ thư mục thử còn sống; bộ cài, lệnh doc-lab, công cụ và máy chủ MCP đều đã thoát, không để lại gì chạy ngầm', x.length === 0, x); }
+if (THAT) { moc('hết'); ghiChu(`số giây của từng phần: ${mocGio.slice(0, -1).map(([so, luc], i) => `${so}: ${Math.round((mocGio[i + 1][1] - luc) / 1000)}`).join(' · ')}`); }
 const ma = ket();
 if (ma === 0) donThuMuc(); else console.log(`  (thư mục thử được giữ lại để xem: ${goc})`);
 process.exit(ma);
