@@ -11,6 +11,8 @@ import fs from 'node:fs';
 import fsp from 'node:fs/promises';
 import path from 'node:path';
 import crypto from 'node:crypto';
+import os from 'node:os';
+import { execFile } from 'node:child_process';
 import { DocError, banSao, checkNoiDung, checkPA, checkSo, duAnHien, duongHe, duongMay, fail, khongBanSao, lanLuotBanSao, lapKhoi, motDong, now, readJSON, readJSONor, rememberProject, slug, tenPA, trangDir, viecDir, withLock, within, writeFileAtomic, writeJSON, DAI } from './store.mjs';
 export * from './store.mjs';
 
@@ -67,6 +69,39 @@ const threadT3 = () => (T3_ID.test(process.env.T3CODE_THREAD_ID || '') ? process
 // when the owner presses "Gửi cho AI", in a terminal, in the Desktop app or in an IDE, where nothing can post into the open session.
 const phienCC = () => (T3_ID.test(process.env.CLAUDE_CODE_SESSION_ID || '') ? process.env.CLAUDE_CODE_SESSION_ID.toLowerCase() : null);
 export const laThreadT3 = id => typeof id === 'string' && T3_ID.test(id);
+// The `t3` command of T3 Code on this machine: the one T3 Code named for this process (T3CODE_CLI_PATH), else `t3` on PATH, else
+// ~/.t3/bin/t3. Returns [program, ...its first arguments], or null. Never a .cmd or .bat file (running one is running cmd.exe on a
+// command line it reads as a language of its own); a JavaScript file is run with the Node running this.
+export function lenhT3() {
+  const ten = process.platform === 'win32' ? ['t3.exe', 't3.js', 't3'] : ['t3'];
+  const f = [process.env.T3CODE_CLI_PATH, ...(process.env.PATH || '').split(path.delimiter).filter(Boolean).flatMap(d => ten.map(t => path.join(d, t))), ...ten.map(t => path.join(os.homedir(), '.t3', 'bin', t))]
+    .find(x => x && path.isAbsolute(x) && !/\.(cmd|bat)$/i.test(x) && (() => { try { return fs.statSync(x).isFile(); } catch { return false; } })());
+  return !f ? null : /\.[cm]?js$/i.test(f) ? [process.execPath, f] : [f];
+}
+/** Posts `chu` into the T3 Code thread `thread` with the `t3` command (no shell). Resolves, or rejects with T3 Code's own words. */
+export function guiT3(thread, chu) {
+  const l = lenhT3();
+  if (!l) return Promise.reject(new DocError('the t3 command of T3 Code is not on this machine', 'NOT_FOUND'));
+  return new Promise((xong, hong) => execFile(l[0], [...l.slice(1), 'thread', 'send', thread, chu], { timeout: 20000, windowsHide: true }, (e, _out, err) => {
+    if (!e) return xong();
+    hong(new DocError(`T3 Code did not take the message (${String(err || e.message).trim().split('\n').pop().slice(0, 200)})`, 'BAD'));
+  }));
+}
+/** How DOC.LAB on a máy phụ tells its AI that the owner answered a round: 't3' it posts into the T3 Code thread the page was written
+ *  in, 'cc' the wake-up hook of the Claude Code session wakes it, null neither. The máy chính keeps this word, never the id. */
+export const baoCua = v => (v?.loai === 'trang' ? (laThreadT3(v.t3) ? 't3' : laThreadT3(v.cc) ? 'cc' : null) : null);
+/** The job file as the máy chính keeps it (app/may.mjs), byte for byte: a máy phụ sends this form, so an unchanged job file is not
+ *  sent again at every sync. Any field the máy chính does not keep (the thread and session ids) stays on this machine. */
+export function viecChoMayChinh(b) {
+  let j; try { j = JSON.parse(b.toString('utf8')); } catch { return b; }
+  if (!j || !Array.isArray(j.vong)) return b;
+  const g = { version: 1, id: j.id, ten: j.ten, tao: j.tao, vong: j.vong.map(v => { const bao = baoCua(v); return { so: v?.so, tao: v?.tao, ten: v?.ten, loai: v?.loai, ...(bao ? { bao } : {}) }; }) };
+  return Buffer.from(JSON.stringify(g, null, 1) + '\n');
+}
+/** The message "the owner has answered", as T3 Code gets it: the job's name, the round and the answers file as a path on this machine. */
+export const loiDaTraLoi = (project, tenViec, so, tepTraLoi, nn = 'vi') => (nn === 'en'
+  ? `I finished answering on DOC.LAB: job “${tenViec}”, round ${so}. Answers file: ${project}/${tepTraLoi}`
+  : `Tôi trả lời xong trên DOC.LAB: việc “${tenViec}”, vòng ${so}. File câu trả lời: ${project}/${tepTraLoi}`);
 const mtime = async f => { try { return Math.round((await fsp.stat(f)).mtimeMs); } catch { return 0; } };
 // What the catalog needs of a round's page and of its answers, remembered for as long as the file keeps its size and its times.
 // The catalog is built again whenever any file changes; reading every page of every job each time would grow with all that was

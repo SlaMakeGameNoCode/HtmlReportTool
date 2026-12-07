@@ -15,7 +15,7 @@ import { spawnSync } from 'node:child_process';
 import { GOC, THU, chay, cho, soThu } from './chung.mjs';
 
 const { kiem, ket } = soThu('bộ cài');
-const CONG = 8170, TEN = 'may-thu.mang-thu.ts.net', URL_MC = `http://127.0.0.1:${CONG}/`, BAN = '0.6.0';
+const CONG = 8170, TEN = 'may-thu.mang-thu.ts.net', URL_MC = `http://127.0.0.1:${CONG}/`, BAN = '0.6.1';
 const goc = path.join(THU, 'cai-dat'), nha = path.join(goc, 'nha'), gia = path.join(goc, 'gia'), ngoai = path.join(goc, 'du-an-ngoai');
 const BIN = path.join(goc, 'bin'), BIN_NODE = path.join(goc, 'bin-node'), BIN_HE = path.join(goc, 'bin-he'), NODE_GIA = path.join(BIN_NODE, 'node');
 const CAI = path.join(GOC, 'cai-dat.mjs'), LENH = path.join(nha, '.local/bin/doc-lab'), DU_LIEU = path.join(nha, '.doc-lab'), KE = path.join(DU_LIEU, 'cai-dat.json');

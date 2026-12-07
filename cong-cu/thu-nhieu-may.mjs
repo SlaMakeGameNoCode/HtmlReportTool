@@ -17,7 +17,7 @@ import { GOC, MAU, PNG, THU, api, batMayChu, chay, cho, docJSON, goi, mayGia, mo
 const { kiem, ket } = soThu('nhiều máy');
 const goc = path.join(THU, 'nhieu-may'), CONG = 8171, CUA = 8172, IP = '127.0.0.2', IP_A = '127.0.0.3', IP_B = '127.0.0.4', IP_LA = '127.0.0.9';
 const MAY_A = { id: 'nMayA11CNTRL', ten: 'may-a', os: 'windows', taiKhoan: 'chu@thu.example' }, MAY_B = { id: 'nMayB22CNTRL', ten: 'may-b', os: 'linux', taiKhoan: 'nguoi-khac@thu.example' };
-const CHINH = { id: 'nChinh00CNTRL', ten: 'may-chinh', os: 'linux', ip: IP }, CAI = path.join(GOC, 'cai-dat.mjs'), BAN = '0.6.0';
+const CHINH = { id: 'nChinh00CNTRL', ten: 'may-chinh', os: 'linux', ip: IP }, CAI = path.join(GOC, 'cai-dat.mjs'), BAN = '0.6.1';
 const LENH_GIA = ['tailscale', 'claude', 'systemctl', 'loginctl', 'kwriteconfig6', 'qdbus-qt6', 'kbuildsycoca6', 'update-desktop-database', 'flatpak', 'xdg-open', 'sudo', 'firewall-cmd'];
 fs.rmSync(goc, { recursive: true, force: true });
 const byte = f => { try { return fs.readFileSync(f); } catch { return Buffer.alloc(0); } }, doc = f => byte(f).toString('utf8'), jp = chu => { try { return JSON.parse(chu) ?? {}; } catch { return {}; } };
@@ -164,7 +164,7 @@ kiem('file trang và file việc ở hai máy giống nhau từng byte', ['vong-
 let ml = await mucLuc(), dA = ml.find(d => d.duong === banA);
 kiem('danh mục của máy chính: dự án của máy phụ mang tên máy và đường dẫn của dự án ở máy đó', dA?.may === 'may-a' && dA.duongMay === A.duAn && dA.ten === 'du-an' && dA.viec.map(v => v.id).sort().join() === 'chon-mau-nut,trang-viet-luc-cho' && !('daGo' in dA), dA);
 x = await vongMC(banA, V1, 1);
-kiem('trang của máy phụ mở ở máy chính: kèm tên máy, đường dẫn dự án và đường dẫn file câu trả lời như ở máy đó', x.ma === 200 && x.j.tinhTrang === 'cho-ban' && JSON.stringify(x.j.may) === JSON.stringify({ ten: 'may-a', duong: A.duAn, tepTraLoi: `${A.duAn}/docs/trang/${V1}/vong-1.tra-loi.json` }), x.j.may);
+kiem('trang của máy phụ mở ở máy chính: kèm tên máy, đường dẫn dự án và đường dẫn file câu trả lời như ở máy đó', x.ma === 200 && x.j.tinhTrang === 'cho-ban' && JSON.stringify(x.j.may) === JSON.stringify({ ten: 'may-a', duong: A.duAn, tepTraLoi: `${A.duAn}/docs/trang/${V1}/vong-1.tra-loi.json`, cho: false }), x.j.may);
 // Chủ dự án trả lời ở máy chính, qua đúng các đường cửa sổ app vẫn dùng: dán một ảnh, chọn, viết ý thêm, góp ý, gửi.
 const anhDan = await (await api(mt, `api/anh?duAn=${enc(banA)}&viec=${V1}`, { method: 'POST', body: PNG })).json().catch(() => ({}));
 const TL1 = { chon: { 'mau-nen': 1 }, loi: { 'mau-nen': 'nhưng giữ menu tối' }, ghi: [{ id: 1, khoi: 'mo-dau/b0', loai: 'gopy', doan: '', chu: 'góp ý viết ở máy chính', anh: [anhDan.tep] }], stt: 1, gui: Date.now() };
@@ -950,6 +950,39 @@ kiem('máy phụ có dự án nằm ở một đường dẫn máy chính không
 const sk7 = await moDo(`/may/tep?${qs('/nha/f/sau-khi-go', 'viec-do', 'vong-1.html')}`, 1000); await nghi(250);
 const tra7 = docTra(sk7); x = await quan({ bo: 'may-f', xoa: true }); sk7.write('x'); x2 = await tra7; x3 = await quan();
 kiem('chủ dự án gỡ một máy và xoá trang của nó đúng lúc máy đó đang gửi dở một file: file ấy bị bỏ (403, thân trống), không gì của máy đó được ghi lại sau khi gỡ, việc gỡ đã nằm trên đĩa, không thư mục xoá dở nào còn lại, danh mục không còn dự án nào của nó', x.ma === 200 && /^HTTP\/1\.1 403 /.test(x2) && /\r\n\r\n$/.test(x2) && !co(kho(MAY_F)) && !fs.readdirSync(path.join(DU_LIEU, 'may')).some(d => d.startsWith('.xoa-')) && !!docJSON(TEP_MAY).go[MAY_F.id] && !docJSON(TEP_MAY).may[MAY_F.id] && x3.j.removed.some(m => m.name === 'may-f' && m.pagesKept === false) && !(await mucLuc()).some(d => d.may === 'may-f'), [x.ma, x2.slice(0, 40), x3.j.removed]);
+
+/* 18) Gửi cho AI ở máy phụ: chủ dự án bấm gửi ở máy chính, DOC.LAB ở máy phụ lấy câu trả lời về và gửi lời nhắn vào thread T3 Code ở máy đó */
+// Lệnh t3 giả: một file JavaScript (app chạy nó bằng Node), ghi lại tham số nó nhận được.
+const T3_GIA = path.join(A.goc, 't3-gia.mjs'), T3_NK = path.join(A.goc, 't3-gia.jsonl'), TID = 'aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee';
+fs.writeFileSync(T3_GIA, `import fs from 'node:fs'; fs.appendFileSync(${JSON.stringify(T3_NK)}, JSON.stringify(process.argv.slice(2)) + '\\n');\n`);
+const t3Goi = () => doc(T3_NK).trim().split('\n').filter(Boolean).map(jp), NHIP_A = path.join(A.duLieu, 'cho-ai-nhip.json');
+const choSong = () => { const n = dj(NHIP_A); try { process.kill(n.pid, 0); return Date.now() - n.luc < 30000; } catch { return false; } };
+kiem('các lần gọi công cụ trước ở máy phụ (trang không viết trong T3 Code hay Claude Code) không để lại tiến trình chờ nào', await cho(() => !choSong(), 10000, 'tiến trình chờ tự thoát').then(() => true, () => false), dj(NHIP_A));
+const ENV_T3 = { T3CODE_THREAD_ID: TID, T3CODE_CLI_PATH: T3_GIA, DOCLAB_CHO_NHIP_MS: '400' };
+r = await A.goi('create_round', { project: A.duAn, job_title: 'Hỏi qua T3', content: MAU() }, ENV_T3);
+const VT3 = String(r.kq?.job);
+kiem('AI ở máy phụ viết trang trong T3 Code: trang lên máy chính, và DOC.LAB ở máy phụ bắt đầu chờ câu trả lời', r.ma === 0 && r.kq.mainMachine?.synced === true && await cho(choSong, 5000, 'tiến trình chờ').then(() => true, () => false), r.loi || r.kq);
+x = await cho(async () => { const y = await vongMC(banA, VT3, 1); return y.j.may?.cho === true && y; }, 8000, 'máy chính thấy máy phụ đang chờ').catch(() => vongMC(banA, VT3, 1));
+kiem('máy chính biết trang đó được báo qua T3 Code ở máy kia (bao "t3") và máy kia đang chờ; mã thread không lên máy chính', x.j?.vong?.bao === 't3' && x.j.may?.cho === true && !doc(tepMC(VT3, 'viec.json')).includes(TID) && doc(tepA(VT3, 'viec.json')).includes(TID), [x.j?.vong, x.j?.may]);
+x = await traLoiMC(banA, VT3, 1, { chon: { 'mau-nen': 0 }, ghi: [], gui: Date.now() }, 0);
+const daGoi = await cho(() => t3Goi().length > 0, 10000, 'lệnh t3 được gọi').then(() => true, () => false);
+await nghi(1500);
+const g3 = t3Goi();
+kiem('chủ dự án bấm gửi ở máy chính: trong vài giây máy phụ gọi đúng một lần  t3 thread send <thread> <lời nhắn> , lời nhắn nêu việc, vòng và file câu trả lời ở máy phụ', x.ma === 200 && daGoi && g3.length === 1 && g3[0][0] === 'thread' && g3[0][1] === 'send' && g3[0][2] === TID && g3[0][3] === `Tôi trả lời xong trên DOC.LAB: việc “Hỏi qua T3”, vòng 1. File câu trả lời: ${A.duAn}/docs/trang/${VT3}/vong-1.tra-loi.json`, g3);
+kiem('câu trả lời đã về thư mục dự án ở máy phụ trước khi lời nhắn đi, giống bản ở máy chính từng byte', byte(tepA(VT3, 'vong-1.tra-loi.json')).length > 0 && byte(tepA(VT3, 'vong-1.tra-loi.json')).equals(byte(tepMC(VT3, 'vong-1.tra-loi.json'))));
+kiem('báo xong thì không còn trang nào chờ: tiến trình chờ tự thoát', await cho(() => !choSong(), 8000, 'tiến trình chờ thoát').then(() => true, () => false), dj(NHIP_A));
+r = await A.goi('get_answers', { project: A.duAn, job: VT3 }, ENV_T3);
+await nghi(1500);
+kiem('get_answers sau đó không làm lời nhắn đi lần nữa', r.ma === 0 && r.kq.status === 'cho-ai' && t3Goi().length === 1 && !choSong(), [t3Goi().length, r.kq?.status]);
+// Đã đọc câu trả lời rồi mới bấm gửi lại (sửa sau khi gửi): lần gửi mới được báo; get_answers đọc trước thì không báo
+r = await A.goi('create_round', { project: A.duAn, job: VT3, title: 'Vòng 2 qua T3', content: MAU() }, ENV_T3);
+await cho(choSong, 5000, 'tiến trình chờ').catch(() => {});
+try { process.kill(dj(NHIP_A).pid, 'SIGKILL'); } catch { /* đã thoát */ }   // tiến trình chờ không chạy lúc chủ dự án gửi: get_answers tới trước, chắc chắn
+await nghi(300);
+x = await traLoiMC(banA, VT3, 2, { chon: { 'mau-nen': 1 }, ghi: [], gui: Date.now() }, 0);
+r = await A.goi('get_answers', { project: A.duAn, job: VT3 }, ENV_T3);
+await nghi(2000);
+kiem('AI đã tự đọc câu trả lời (get_answers) trước khi tiến trình chờ kịp báo: không lời nhắn nào đi cho lần gửi đó, và tiến trình chờ thoát', r.ma === 0 && r.kq.round === 2 && !!r.kq.sentAt && t3Goi().length === 1 && await cho(() => !choSong(), 8000, 'thoát').then(() => true, () => false), [t3Goi(), r.kq?.round]);
 
 /* 15) Không khoá nào của máy nào nằm ngoài file nối của chính máy đó */
 tatCaNK.push(mc.nhatKy());

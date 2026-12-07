@@ -158,6 +158,8 @@ export const IMPL = {
     const tl = await S.traLoiChoAI(project, args.job, args.round);
     // The AI of this Claude Code session has now read this sending of the answers: the wake-up hook (app/cho-gui.mjs) does not wake it for it again.
     if (tl.sentAt && process.env.CLAUDE_CODE_SESSION_ID) await import('./cho-gui.mjs').then(c => c.ghiDaBao(process.env.CLAUDE_CODE_SESSION_ID, project, args.job, tl.round, Date.parse(tl.sentAt))).catch(() => {});
+    // On a máy phụ, the waiting side (app/cho-ai.mjs) does not post about this sending into the T3 Code thread either.
+    if (tl.sentAt && p) await p.ghiDaDoc(project, args.job, tl.round, Date.parse(tl.sentAt)).catch(() => {});
     return { ...tl, ...(m ? { mainMachine: m } : {}) };
   },
   async get_round(args) {
@@ -217,6 +219,10 @@ export async function callTool(name, args) {
   if (!impl) return { isError: true, content: [{ type: 'text', text: `unknown tool ${name}. Tools: ${Object.keys(IMPL).join(', ')}` }] };
   try {
     const r = await impl(args || {});
+    // On a máy phụ every tool call, once done (a page it wrote is on disk), makes sure the waiting side runs (app/cho-ai.mjs): it
+    // brings the owner's answers down and tells the AI when the owner sends them. It ends by itself when no page waits.
+    const p = await phu();
+    if (p) await p.batCho().catch(() => {});
     return { content: [{ type: 'text', text: typeof r === 'string' ? r : JSON.stringify(r, null, 1) }] };
   } catch (e) { return { isError: true, content: [{ type: 'text', text: e instanceof S.DocError ? e.message : `DOC.LAB error: ${e.stack || e}` }] }; }
 }

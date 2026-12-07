@@ -29,7 +29,7 @@ import { GOC, MAU, PNG, THU, api, batMayChu, chay, cho, nghi, soThu } from './ch
 
 const THAT = process.platform === 'win32', CLAUDE_THAT = process.argv[2] === '--claude' ? process.argv[3] : '';
 const { kiem, ket } = soThu(CLAUDE_THAT ? 'máy phụ Windows với Claude Code thật' : THAT ? 'máy phụ Windows (Windows thật)' : 'máy phụ Windows (giả lập trên Linux)');
-const goc = path.join(THU, CLAUDE_THAT ? 'windows-claude' : 'windows'), CONG = 8169, CUA = 8175, IP = '127.0.0.2', BAN = '0.6.0';
+const goc = path.join(THU, CLAUDE_THAT ? 'windows-claude' : 'windows'), CONG = 8169, CUA = 8175, IP = '127.0.0.2', BAN = '0.6.1';
 const CAI = path.join(GOC, 'cai-dat.mjs'), LENH_GIA = path.join(GOC, 'cong-cu', 'lenh-gia.mjs'), NAP = path.join(GOC, 'cong-cu', 'gia-win.cjs');
 const CHINH = { id: 'nChinh00CNTRL', ten: 'may-chinh', os: 'linux', ip: IP }, HG = 'may-chinh.mang-thu.ts.net';
 const byte = f => { try { return fs.readFileSync(f); } catch { return Buffer.alloc(0); } }, doc = f => byte(f).toString('utf8'), jp = chu => { try { return JSON.parse(chu) ?? {}; } catch { return {}; } }, dj = f => jp(doc(f));
@@ -377,7 +377,7 @@ kiem('create_round qua lệnh đã cài: file trang nằm trong thư mục dự 
 let ml = await mucLuc(), dA = ml.find(d => d.duong === banW);
 x = await vongMC(banW, V1, 1);
 kiem('danh mục của máy chính: dự án mang tên máy và đường dẫn của dự án như trên máy Windows; tên dự án là tên thư mục cuối; trang mở ở máy chính kèm đường dẫn file câu trả lời như ở máy đó', dA?.may === 'may-win' && dA.duongMay === DA && dA.ten === path.win32.basename(DA) && dA.viec.map(v => v.id).join() === V1 && ml.filter(d => d.may === 'may-win').length === 1
-  && x.ma === 200 && JSON.stringify(x.j.may) === JSON.stringify({ ten: 'may-win', duong: DA, tepTraLoi: path.join(DA, 'docs', 'trang', V1, 'vong-1.tra-loi.json') }), [dA, x.j.may]);
+  && x.ma === 200 && JSON.stringify(x.j.may) === JSON.stringify({ ten: 'may-win', duong: DA, tepTraLoi: path.join(DA, 'docs', 'trang', V1, 'vong-1.tra-loi.json'), cho: false }), [dA, x.j.may]);
 r = await W.goi('add_option', { project: W.duAn, job: V1, tab: 'mau-nen', option: { ten: 'Nền theo giờ', la: 'Sáng ban ngày, tối ban đêm.', hq: 'Phải làm hai bộ màu.' } });
 kiem('add_option: phương án mới lên máy chính, hai file giống nhau từng byte', r.ma === 0 && r.kq.options === 3 && r.kq.mainMachine?.synced === true && byte(tepW(V1, 'vong-1.json')).equals(byte(tepMC(V1, 'vong-1.json'))) && dj(tepMC(V1, 'vong-1.json')).tab?.[1].pa.length === 3, r.loi || r.kq);
 fs.writeFileSync(path.join(W.duAn, 'báo cáo.html'), '<!doctype html><meta charset="utf-8"><title>Báo cáo</title><p>Báo cáo viết ở máy Windows</p>');
@@ -465,6 +465,13 @@ W.xoaNK(); r = await W.goi('open_viewer', { project: W.duAn }, { DOCLAB_BROWSER:
 kiem('biến DOCLAB_BROWSER: chương trình nêu ở đó nhận địa chỉ thành một tham số; status chỉ nêu tên miền của link đọc từ xa, không có khoá', r.kq?.opened === true && mo.length === 1 && mo[0].tep === path.join(W.bin, 'trinh-duyet-rieng') && JSON.stringify(mo[0].ts) === JSON.stringify([`https://${HG}/?may=may-win&duAn=${enc(DA)}`]) && !quaShell(mo[0])
   && JSON.stringify(x.kq.viewer?.mainMachine?.remote) === JSON.stringify({ on: true, host: HG }) && !x.ra.includes(KX) && !/[?&]k=/.test(x.ra), [r.loi || r.kq, mo, x.kq.viewer]);
 await api(mt, 'api/xa', { method: 'DELETE' });
+// Gửi cho AI ở máy phụ (0.6.1): trang viết trong T3 Code thì sau lần gọi công cụ có một tiến trình chờ chạy riêng, bật không qua
+// shell và không hiện cửa sổ; lần gọi công cụ chỉ về trang không ai chờ thì không bật gì (lần open_viewer ở trên).
+W.xoaNK(); r = await W.goi('create_round', { project: W.duAn, job_title: 'Hỏi qua T3', content: MAU() }, { T3CODE_THREAD_ID: 'aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee' }); mo = W.soSpawn();
+const nhipW = path.join(path.dirname(W.tepNoi), 'cho-ai-nhip.json'), choW = await cho(() => co(nhipW), 5000, 'tiến trình chờ').then(() => true, () => false);
+try { process.kill(dj(nhipW).pid, 'SIGKILL'); } catch { /* đã thoát */ }
+fs.rmSync(path.join(W.duAn, 'docs', 'trang', String(r.kq?.job || 'x')), { recursive: true, force: true });   // không còn trang nào chờ: lần gọi công cụ sau không bật lại tiến trình chờ
+kiem('trang viết trong T3 Code ở máy phụ Windows: đúng một tiến trình chờ được bật, bằng Node kèm app/cho-ai.mjs, không qua shell, ẩn cửa sổ; nó ghi nhịp của nó vào thư mục dữ liệu', r.ma === 0 && mo.length === 1 && !quaShell(mo[0]) && mo[0].ham === 'spawn' && /cho-ai\.mjs$/.test(mo[0].ts.at(-1) || '') && mo[0].an === true && choW, [r.loi || r.kq?.mainMachine, mo]);
 
 /* 9) Máy chính tắt: công cụ vẫn ghi trang tại máy và nói rõ trang chưa lên; doc-lab gui gửi nó sau */
 moc(9);

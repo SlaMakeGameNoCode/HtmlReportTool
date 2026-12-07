@@ -216,7 +216,9 @@ export const EN = {
   'Đang gửi lời nhắn vào thread chat của AI…': 'Posting the message into the AI’s chat thread…',
   'Đã gửi lời nhắn vào thread chat của AI. Không cần dán gì.': 'The message was posted into the AI’s chat thread. Nothing to paste.',
   'Chưa gửi được vào thread chat ({0}). Chép lời nhắn rồi dán vào chat.': 'Could not post into the chat thread ({0}). Copy the message and paste it into the chat.',
-  'Câu trả lời chưa lưu xong nên chưa gửi vào thread chat. Chép lời nhắn rồi dán vào chat.': 'Your answers are not saved yet, so nothing was posted into the chat thread. Copy the message and paste it into the chat.',
+  'DOC.LAB ở máy {0} đang chờ: nó lấy câu trả lời về và báo AI ở đó trong vài giây. Không cần dán gì.': 'DOC.LAB on the machine {0} is waiting: it brings your answers over and tells the AI there within seconds. Nothing to paste.',
+  'DOC.LAB ở máy {0} chưa chờ câu trả lời (máy tắt, hoặc AI ở đó chưa gọi công cụ doc-lab nào từ lúc bật máy). Chép lời nhắn rồi dán vào chat ở máy đó.': 'DOC.LAB on the machine {0} is not waiting for answers (the machine is off, or the AI there has not used a doc-lab tool since it started). Copy the message and paste it into the chat on that machine.',
+  'Câu trả lời chưa lưu xong nên chưa gửi vào thread chat. Chép lời nhắn rồi dán vào chat.':'Your answers are not saved yet, so nothing was posted into the chat thread. Copy the message and paste it into the chat.',
   // Cài đặt
   'Cài đặt': 'Settings',
   'Ngôn ngữ': 'Language',

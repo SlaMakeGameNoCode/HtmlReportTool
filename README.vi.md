@@ -107,7 +107,8 @@ Trả lời xong thì bấm "Gửi cho AI". Câu trả lời đã lưu sẵn; n�
 
 - **AI viết trang trong T3 Code** (Claude Code hay Codex): sau khi câu trả lời lưu xong, máy chủ gửi một lời nhắn vào đúng thread chat đã viết trang, bằng lệnh `t3 thread send` của máy. Lời nhắn nêu tên việc, số vòng và đường dẫn file câu trả lời. Dòng báo dưới nút nói đã gửi, hoặc nói lý do không gửi được.
 - **AI là Claude Code chạy ngoài T3 Code** (terminal, app Desktop, IDE): hook bộ cài đặt cho Claude Code chờ ở nền sau mỗi lượt của AI. Bạn bấm gửi thì phiên đã viết trang thức dậy, kể cả khi nó đang nghỉ, và đọc câu trả lời. Đã thử với Claude Code trong terminal trên Linux; chưa thử trên app Desktop.
-- **Ở chỗ khác** (Codex ngoài T3 Code, AI khác, trang của máy phụ): bấm "Chép lời nhắn cho AI" rồi dán vào chat. Lời nhắn có đường dẫn file câu trả lời.
+- **Trang của máy phụ** (mục "Nhiều máy, một DOC.LAB") mà AI ở đó viết trong T3 Code hay Claude Code: DOC.LAB ở máy đó tự làm việc này ở máy đó. Sau mỗi lần gọi công cụ `doc-lab`, nó giữ một tiến trình nhỏ chạy nền ở máy đó, cứ vài giây hỏi máy chính xem bạn đã trả lời chưa. Bạn bấm gửi thì trong vài giây nó lấy câu trả lời về thư mục dự án ở máy đó và gửi lời nhắn vào thread T3 Code ở máy đó (Claude Code ngoài T3 Code thì hook ở đó đánh thức phiên). Dòng báo dưới nút nói máy đó có đang chờ không; không chờ (máy tắt, hoặc AI ở đó chưa gọi công cụ `doc-lab` nào từ lúc bật máy) thì chép lời nhắn như cũ. Tiến trình nền tự thoát khi không còn trang nào của máy đó chờ bạn, và chậm nhất sau 3 ngày.
+- **Ở chỗ khác** (Codex ngoài T3 Code, AI khác): bấm "Chép lời nhắn cho AI" rồi dán vào chat. Lời nhắn có đường dẫn file câu trả lời.
 
 Sửa sau khi gửi thì dấu đã gửi tự gỡ, cần bấm gửi lại.
 
@@ -215,7 +216,7 @@ Một trang HTML lưu sẵn (`add_html`) do AI ở máy phụ gửi lên thì �
 File nằm ở đâu:
 
 - File trang nằm trong `docs/trang` của dự án, trên máy phụ, như mọi khi. Máy chính giữ một bản sao để hiện, trong thư mục dữ liệu của nó (`may/<phần của máy đó>/<dự án>/docs/trang/`).
-- Câu trả lời của bạn được lưu ở máy chính. Mỗi lần AI ở máy phụ gọi `get_answers` hoặc `status`, công cụ lấy câu trả lời và ảnh bạn dán về thư mục dự án ở máy phụ.
+- Câu trả lời của bạn được lưu ở máy chính. Mỗi lần AI ở máy phụ gọi `get_answers` hoặc `status`, công cụ lấy câu trả lời và ảnh bạn dán về thư mục dự án ở máy phụ. Khi có trang của máy đó đang chờ bạn, một tiến trình nền ở đó cũng lấy về ngay khi bạn bấm "Gửi cho AI", rồi báo AI ở đó (mục "Gửi cho AI").
 - File trang chỉ đi từ máy phụ lên máy chính, file câu trả lời chỉ đi chiều ngược lại: không file nào bị ghi từ hai phía.
 
 Máy chính đang tắt, hoặc máy phụ không vào được mạng Tailscale: AI ở máy phụ vẫn viết trang, file vẫn nằm trong thư mục dự án, và công cụ nói rõ là trang chưa tới DOC.LAB. Trang tự lên ở lần gọi công cụ đầu tiên sau khi máy chính chạy lại, hoặc ngay khi chạy `doc-lab gui` trên máy phụ. Không gì bị mất. Trong lúc đó `get_answers` trả bản câu trả lời đã lấy về lần trước và nói rõ điều đó. Công cụ không bao giờ treo: mỗi lần gọi chỉ chờ máy chính vài giây, và khi Tailscale ở máy phụ đang tắt thì nó không gọi đi đâu cả, trả lời ngay.

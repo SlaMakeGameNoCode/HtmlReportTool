@@ -220,7 +220,11 @@ function viecJson(b, goc, id) {
     truoc = so;
     if (v.loai !== 'trang' && v.loai !== 'html') S.fail(`${w}.loai: "trang" or "html"`);
     if (v.loai === 'trang' ? !co('json') : !co('html') || co('json')) S.fail(`${w}: send the file of round ${so} (vong-${so}.${v.loai === 'trang' ? 'json' : 'html'}) before the job file that lists it`, 'CONFLICT');
-    return { so, tao: luc(v.tao, `${w}.tao`), ten: ten(v.ten, `${w}.ten`), loai: v.loai };
+    // `bao`: how DOC.LAB on that machine tells its AI that the owner answered: 't3' it posts into the T3 Code thread the page was
+    // written in, 'cc' the wake-up hook of the Claude Code session wakes it. Only that word is kept here, never the thread or session id.
+    // A máy phụ sends the word itself (S.viecChoMayChinh); an older one sends the ids, and the word is made from them here.
+    const bao = v.bao === 't3' || v.bao === 'cc' ? v.bao : S.baoCua(v);
+    return { so, tao: luc(v.tao, `${w}.tao`), ten: ten(v.ten, `${w}.ten`), loai: v.loai, ...(bao ? { bao } : {}) };
   });
   return { version: 1, id, ten: ten(raw.ten, 'ten'), tao: luc(raw.tao, 'tao'), vong };
 }
@@ -295,7 +299,13 @@ async function duaTep(m, q, _req, res) {
   if (!conNhan(m)) return null;   // the owner removed this machine while the file was being read: nothing of it leaves (the usual empty 403)
   res.writeHead(200, { 'Content-Type': 'application/octet-stream', 'Content-Length': b.length, 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' }); res.end(b);
 }
-async function danhSach(m) {
+// When each machine last asked for its list as the waiting side of DOC.LAB there (app/cho-ai.mjs, header X-DocLab-Cho): that one
+// asks every few seconds while a page waits for the owner. Kept in memory only.
+const nhipCho = new Map();   // machine id → when
+/** Whether DOC.LAB on the machine whose copy `project` is waits for the owner's answers right now (asked within the last 20 s). */
+export const dangCho = project => [...nhipCho].some(([id, luc]) => Date.now() - luc < 20000 && Object.hasOwn(tt.may, id) && S.within(project, khoCua(id)));
+async function danhSach(m, _q, req) {
+  if (req?.headers['x-doclab-cho'] === '1') nhipCho.set(m.id, Date.now());
   const viec = [];
   for (const d of await fsp.readdir(khoCua(m.id)).catch(() => [])) {
     const goc = path.join(khoCua(m.id), d), duAn = S.banSao(goc)?.duong;

@@ -459,7 +459,19 @@ function gui() {
 // Trang do AI viết trong một thread của T3 Code (vòng mang mã thread, R.vong.t3): máy chủ tự gửi lời nhắn vào đúng thread đó, chủ
 // dự án không phải chép và dán. Gửi sau khi câu trả lời đã lưu xong, để AI đọc đúng bản mới. Không gửi được thì lời báo nói lý do,
 // và nút "Chép lời nhắn cho AI" vẫn ở đó như trước. Trang của máy khác không có mã thread: AI ở máy đó, thread ở máy đó.
+// Trang của máy khác mà AI ở đó viết trong T3 Code hoặc Claude Code (R.vong.bao): DOC.LAB ở máy đó đang chờ thì nó tự lấy câu trả
+// lời về và báo AI ở đó trong vài giây (app/cho-ai.mjs). Máy chủ ở đây chỉ biết máy đó có đang hỏi không (R.may.cho), hỏi lại lúc gửi.
+async function baoMayKhac(nhac) {
+  const bc = $('bao-chep');
+  for (let i = 0; i < 80 && (dangLuu || canLuu); i++) await new Promise(x => setTimeout(x, 100));
+  if (loiLuu || lech || dangLuu || canLuu) return;
+  let cho = false;
+  try { cho = !!(await api('/api/vong?' + thamSo())).may?.cho; } catch { /* không hỏi được: coi như máy đó không chờ */ }
+  bc.textContent = (cho ? T('DOC.LAB ở máy {0} đang chờ: nó lấy câu trả lời về và báo AI ở đó trong vài giây. Không cần dán gì.', R.may.ten)
+    : T('DOC.LAB ở máy {0} chưa chờ câu trả lời (máy tắt, hoặc AI ở đó chưa gọi công cụ doc-lab nào từ lúc bật máy). Chép lời nhắn rồi dán vào chat ở máy đó.', R.may.ten)) + nhac;
+}
 async function guiThread(nhac) {
+  if (!TINH && R.may && !R.may.daGo && R.vong.bao) return baoMayKhac(nhac);
   if (TINH || R.may || !R.vong.t3) return;
   const bc = $('bao-chep');
   for (let i = 0; i < 80 && (dangLuu || canLuu); i++) await new Promise(x => setTimeout(x, 100));

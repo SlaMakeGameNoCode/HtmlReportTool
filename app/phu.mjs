@@ -30,10 +30,10 @@ export function cauHinh() {
   try { const j = JSON.parse(fs.readFileSync(TEP, 'utf8')); return typeof j.ten === 'string' && j.ten && V4.test(j.ip) && V4.test(j.tu) && /^[A-Za-z0-9_-]{43}$/.test(j.khoa) && Number.isInteger(j.cong) ? j : null; } catch { return null; }
 }
 /** One request to the door of the máy chính. Resolves { ma, than } or { loi }; never later than `han` ms, whatever the network does. */
-export function goi(c, method, duong, { than = null, han = HAN } = {}) {
+export function goi(c, method, duong, { than = null, han = HAN, dau = {} } = {}) {
   return new Promise(xong => {
     const req = http.request({ host: c.ip, port: c.cong, path: duong, method, agent: false, localAddress: c.tu,
-      headers: { 'X-DocLab-Khoa': c.khoa, ...(than ? { 'Content-Type': 'application/octet-stream', 'Content-Length': than.length } : {}) } }, res => {
+      headers: { ...dau, 'X-DocLab-Khoa': c.khoa, ...(than ? { 'Content-Type': 'application/octet-stream', 'Content-Length': than.length } : {}) } }, res => {
       const ds = []; let n = 0;
       res.on('data', d => { n += d.length; if (n > 13 << 20) req.destroy(new Error('too large')); else ds.push(d); });
       res.on('end', () => { clearTimeout(hen); xong({ ma: res.statusCode, than: Buffer.concat(ds) }); });
@@ -74,7 +74,8 @@ async function dongBo(c, project, viec, het, hanMoi = HAN) {
   // 423: too many calls of this machine there at once. An empty 403: not admitted (or no longer). Any other refusal comes with the
   // door's reason (a project path it does not take, a job id): that reason is passed on, not mistaken for "not admitted".
   if (r.loi || r.ma !== 200) return { len: false, vi: r.loi === TAT ? 'tat' : r.loi ? 'khong-toi' : r.ma === 423 ? 'chua-xong' : r.ma === 403 && !r.than.length ? 'tu-choi' : 'loi', chu: jp(r)?.error };
-  const o = jp(r)?.tep || {}, doc = f => fsp.readFile(f).then(b => [b, bam(b)], () => [null, null]), len = [];
+  // The job file goes up in the form the máy chính keeps (S.viecChoMayChinh), so the two compare equal while nothing changed.
+  const o = jp(r)?.tep || {}, doc = f => fsp.readFile(f).then(b => (path.basename(f) === 'viec.json' ? S.viecChoMayChinh(b) : b)).then(b => [b, bam(b)], () => [null, null]), len = [];
   // The list above is of the job as it is here now (its `tao` went with the question). Should the job be deleted and begun again
   // while this call runs, nothing more of it goes up and nothing that comes down is kept: those files belong to the other job.
   const conDo = async () => (await S.readJSONor(path.join(dir, 'viec.json'), null).catch(() => null))?.tao === meta.tao;
@@ -184,6 +185,63 @@ export async function moTrang(project, viec, vong, mo) {
   mo(url);
   return { project, ...(viec ? { job: viec } : {}), ...(vong ? { round: vong } : {}), opened: true, url, note: `Opened in this machine's default browser: the page as ${ten} shows it, through its remote link. An empty page means this browser has not opened the owner's DOC.LAB link yet: the owner opens that link in it once.` };
 }
+/** For the waiting side (app/cho-ai.mjs): the jobs of this machine as the máy chính has them (GET /may/ds, saying it is the waiting
+ *  side), or null when it cannot be asked. */
+export async function dsCho(c) { const r = await goi(c, 'GET', '/may/ds', { dau: { 'X-DocLab-Cho': '1' } }); return r.ma === 200 ? jp(r)?.viec || null : null; }
+/** For the waiting side: one job synced, with time for a large answer. true when everything that changed there came down. */
+export async function layVe(c, project, viec) {
+  const k = await dongBo(c, project, viec, Date.now() + 30000, 10000).catch(() => null);
+  if (k?.len) await suaCho(project, viec, false);
+  return !!k?.len && !k.thieu;
+}
+// The waiting side runs as a process of its own, started from a tool call (app/cho-ai.mjs says why). It writes when it last looked
+// into cho-ai.json, and a second one gives way to the first.
+export const TEP_NHIP = path.join(S.DATA, 'cho-ai-nhip.json'), TEP_BAO = path.join(S.DATA, 'cho-ai.json');
+const conSong = pid => { try { process.kill(pid, 0); return true; } catch (e) { return e.code === 'EPERM'; } };
+/** Whether a waiting side is running: it looked within the last 30 s, and its process is there. */
+export function dangChay() {
+  try { const j = JSON.parse(fs.readFileSync(TEP_NHIP, 'utf8')); return Date.now() - j.luc < 30000 && Number.isInteger(j.pid) && conSong(j.pid); } catch { return false; }
+}
+/** Starts the waiting side when none is running. It ends by itself when no page of this machine waits (see app/cho-ai.mjs). */
+export const TEP_T3 = path.join(S.DATA, 'cho-ai-t3.json'), CUA_SO = 3 * 86400e3;
+export const khoaBao = (p, v, so) => `${p}\n${v}\n${so}`;
+export const docBao = async () => { const j = await S.readJSONor(TEP_BAO, null).catch(() => null); return j && typeof j === 'object' && j.bao && typeof j.bao === 'object' ? j.bao : null; };
+export const guiCua = async f => (await S.readJSONor(f, null).catch(() => null))?.gui || null;
+/** The rounds the waiting side waits for: the newest round of each job of the projects this machine's tools have used, a page with
+ *  questions written in T3 Code or Claude Code within the last 3 days, whose sending (the answers' `gui` here) the AI has not been
+ *  told of. [{ duAn, viec, ten, so, t3, gui }] */
+export async function vongDangCho() {
+  const ds = [], bao = (await docBao()) || {};
+  for (const duAn of (await S.readState()).recent) {
+    let ten; try { ten = await fsp.readdir(S.trangDir(duAn)); } catch { continue; }
+    for (const id of ten) {
+      if (id.startsWith('.')) continue;
+      const meta = await S.readJSONor(path.join(S.viecDir(duAn, id), 'viec.json'), null).catch(() => null), v = meta?.vong?.at?.(-1);
+      if (!v || v.loai !== 'trang' || !S.baoCua(v) || !(Date.now() - Date.parse(v.tao) < CUA_SO)) continue;
+      const gui = await guiCua(S.vongFile(duAn, meta.id, v.so, 'tra-loi.json'));
+      if (gui && bao[khoaBao(duAn, meta.id, v.so)] === gui) continue;
+      ds.push({ duAn, viec: meta.id, ten: meta.ten, so: v.so, t3: S.laThreadT3(v.t3) ? v.t3 : null, gui });
+    }
+  }
+  return ds;
+}
+export async function batCho() {
+  if (!cauHinh()) return false;
+  // The `t3` command T3 Code names for this tool call: kept for the waiting side, which may have been started from elsewhere.
+  const t3 = process.env.T3CODE_CLI_PATH;
+  if (t3 && path.isAbsolute(t3) && fs.existsSync(t3) && (await S.readJSONor(TEP_T3, null).catch(() => null))?.t3 !== t3) await S.writeJSON(TEP_T3, { t3 }).catch(() => {});
+  if (dangChay() || !(await vongDangCho()).length) return false;   // nothing to wait for: no process is started
+  const { spawn } = await import('node:child_process');
+  const p = spawn(process.execPath, [path.join(S.APP_ROOT, 'app', 'cho-ai.mjs')], { detached: true, stdio: 'ignore', windowsHide: true, cwd: S.DATA, env: process.env });
+  p.on('error', () => {}); p.unref();
+  return true;
+}
+/** get_answers on this machine: the AI has read this sending of the answers, so the waiting side does not post about it again. */
+export async function ghiDaDoc(project, viec, so, gui) {
+  if (!gui) return;
+  await S.withLock(TEP_BAO, async () => { const j = await S.readJSONor(TEP_BAO, {}).catch(() => ({})); const bao = j && typeof j.bao === 'object' && j.bao ? j.bao : {}; bao[`${project}\n${viec}\n${so}`] = gui; await S.writeJSON(TEP_BAO, { ...j, bao }); });
+}
+
 /** For `doc-lab gui`: every job of every project this machine's tools have written is synced, with time to spare for large files.
  *  Returns { toi, tinhTrang, ten, xong: [[project, job]], hong: [[project, job, why]], moi: how many jobs had a file to send }. */
 export async function guiHet() {
