@@ -123,13 +123,15 @@ export async function createRound(project, { viec, tenViec, ten, noiDung }) {
   const nd = checkNoiDung(noiDung, project);
   const r = await themVong(project, { viec, tenViec }, async (id, so) => {
     // A picture named in the page may sit anywhere in the project: copy it into the job, so the page and its .html copy need nothing else.
+    // A video goes the same way, into the same folder, under "vd-" (not "nd-": it is not sent on to the main machine, see app/may.mjs).
     for (const t of nd.tab) for (const b of t.khoi || []) {
-      if (b.k !== 'anh' || /^anh\/[A-Za-z0-9._-]+$/.test(b.tep) && fs.existsSync(path.join(viecDir(project, id), b.tep))) continue;
-      const bytes = await fsp.readFile(path.resolve(project, b.tep));
-      if (bytes.length > 12 << 20) fail(`${b.tep} is larger than 12 MB`);
-      const ext = path.extname(b.tep).toLowerCase();
-      if (!['.png', '.jpg', '.jpeg', '.webp', '.gif'].includes(ext)) fail(`${b.tep}: a PNG, JPEG, WebP or GIF picture`);
-      const ten = `anh/nd-${crypto.createHash('sha256').update(bytes).digest('hex').slice(0, 12)}${ext}`;
+      const vd = b.k === 'video';
+      if ((b.k !== 'anh' && !vd) || /^anh\/[A-Za-z0-9._-]+$/.test(b.tep) && fs.existsSync(path.join(viecDir(project, id), b.tep))) continue;
+      const ext = path.extname(b.tep).toLowerCase(), src = path.resolve(project, b.tep);
+      if (vd ? !['.mp4', '.webm'].includes(ext) : !['.png', '.jpg', '.jpeg', '.webp', '.gif'].includes(ext)) fail(vd ? `${b.tep}: an MP4 or WebM video` : `${b.tep}: a PNG, JPEG, WebP or GIF picture`);
+      if ((await fsp.stat(src)).size > (vd ? 300 << 20 : 12 << 20)) fail(`${b.tep} is larger than ${vd ? 300 : 12} MB`);
+      const bytes = await fsp.readFile(src);
+      const ten = `anh/${vd ? 'vd' : 'nd'}-${crypto.createHash('sha256').update(bytes).digest('hex').slice(0, 12)}${ext}`;
       await writeFileAtomic(path.join(viecDir(project, id), ten), bytes);
       b.goc = b.tep; b.tep = ten;
     }

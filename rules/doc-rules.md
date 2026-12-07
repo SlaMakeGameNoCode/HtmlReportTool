@@ -36,6 +36,7 @@ Tab văn có thêm `khoi`, một danh sách khối:
 - `{ "k": "q", "t": "Bạn góp ý ở tab 2", "c": "nguyên văn lời chủ dự án" }`: một đoạn trích; `t` là nhãn của đoạn trích.
 - `{ "k": "ul", "c": ["mục", "mục"] }` và `{ "k": "ol", "c": ["bước một", "bước hai"] }`
 - `{ "k": "anh", "tep": "đường dẫn ảnh trong dự án", "chu": "chú thích" }`: ảnh PNG, JPEG, WebP hoặc GIF. Công cụ chép ảnh vào thư mục của việc.
+- `{ "k": "video", "tep": "đường dẫn video trong dự án", "chu": "chú thích" }`: video MP4 (H.264) hoặc WebM, tối đa 300 MB. Công cụ chép video vào thư mục của việc. Bản lưu `.html` không mang video, và trang viết ở máy phụ chưa đưa video lên máy chính.
 
 Tab câu hỏi có thêm:
 

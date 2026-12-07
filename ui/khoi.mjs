@@ -30,7 +30,7 @@ export function lapKhoi(tabs) {
     if (!t.pa) {
       t.khoi.forEach((b, i) => {
         if (Array.isArray(b.c)) b.c.forEach((c, j) => them(`${t.id}/b${i}/${j}`, t.id, c));
-        else if (b.k === 'anh') them(`${t.id}/b${i}`, t.id, b.chu || '');
+        else if (b.k === 'anh' || b.k === 'video') them(`${t.id}/b${i}`, t.id, b.chu || '');
         else them(`${t.id}/b${i}`, t.id, b.c);
       });
     } else {

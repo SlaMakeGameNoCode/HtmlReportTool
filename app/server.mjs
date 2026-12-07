@@ -23,7 +23,7 @@ const PORT = S.PORT, UI = path.join(S.APP_ROOT, 'ui');
 const IDLE_MIN = (v => v !== undefined && v.trim() !== '' && isFinite(+v) && +v >= 0 ? +v : 20)(process.env.DOCLAB_IDLE_MIN);
 const IDLE_MS = Math.round(IDLE_MIN * 60000);
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.mjs': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.json': 'application/json; charset=utf-8',
-  '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.webp': 'image/webp', '.gif': 'image/gif', '.md': 'text/plain; charset=utf-8', '.txt': 'text/plain; charset=utf-8' };
+  '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.webp': 'image/webp', '.gif': 'image/gif', '.mp4': 'video/mp4', '.webm': 'video/webm', '.md': 'text/plain; charset=utf-8', '.txt': 'text/plain; charset=utf-8' };
 const log = (...a) => console.log(new Date().toLocaleString('sv-SE'), ...a);
 
 /* ───────── open windows (server-sent events) and file watching ───────── */
@@ -136,10 +136,20 @@ function vaoBangLink(req, res, r) {
 // The stream is tied to the response both ways (pipeline): a file that went away since it was looked up (a job set aside, a
 // machine removed), or any other error while reading, ends the response; a reader who leaves early closes the file. Nothing
 // here can raise an error that no one listens for, and no file stays open.
-async function serveFile(res, abs, extraHeaders = {}) {
+// A video is asked for in parts (a Range header): the player reads the start, then jumps to wherever the owner seeks. One range
+// of the form "bytes=a-b", "bytes=a-" or "bytes=-n" is answered with that part; anything else gets the whole file, as before.
+async function serveFile(res, abs, extraHeaders = {}, range) {
   let st; try { st = await fsp.stat(abs); } catch { return send(res, 404, 'not found'); }
   if (!st.isFile()) return send(res, 404, 'not found');
-  res.writeHead(200, { 'Content-Type': MIME[path.extname(abs).toLowerCase()] || 'application/octet-stream', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff', 'Content-Length': st.size, ...extraHeaders });
+  const head = { 'Content-Type': MIME[path.extname(abs).toLowerCase()] || 'application/octet-stream', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff', 'Accept-Ranges': 'bytes', ...extraHeaders };
+  const m = /^bytes=(\d*)-(\d*)$/.exec(String(range || '').trim());
+  if (m && (m[1] || m[2])) {
+    let a = m[1] ? +m[1] : Math.max(0, st.size - +m[2]), b = m[1] && m[2] ? Math.min(+m[2], st.size - 1) : st.size - 1;
+    if (a >= st.size || a > b) { res.writeHead(416, { ...head, 'Content-Range': `bytes */${st.size}`, 'Content-Length': 0 }); return res.end(); }
+    res.writeHead(206, { ...head, 'Content-Range': `bytes ${a}-${b}/${st.size}`, 'Content-Length': b - a + 1 });
+    return pipeline(fs.createReadStream(abs, { start: a, end: b }), res, () => {});
+  }
+  res.writeHead(200, { ...head, 'Content-Length': st.size });
   pipeline(fs.createReadStream(abs), res, () => {});
 }
 
@@ -178,7 +188,7 @@ async function api(req, res, url, xa) {
     case 'PUT /api/tra-loi': { const b = await json(req); return send(res, 200, await S.saveTraLoi(duAnCoTrang(q.duAn), q.viec, q.vong, b.traLoi, b.rev, typeof b.tao === 'string' ? b.tao : undefined)); }
     case 'POST /api/anh': return send(res, 200, await S.saveAnh(duAnCoTrang(q.duAn), q.viec, await readBody(req, 12 << 20)));
     // A picture of a page, shown inside the app's page. Never run as a page of its own.
-    case 'GET /api/file': return serveFile(res, S.shownFile(duAnCoTrang(q.duAn), q.path), { 'Content-Security-Policy': "sandbox; default-src 'none'; style-src 'unsafe-inline'; img-src data:", 'Cross-Origin-Resource-Policy': 'same-origin' });
+    case 'GET /api/file': return serveFile(res, S.shownFile(duAnCoTrang(q.duAn), q.path), { 'Content-Security-Policy': "sandbox; default-src 'none'; style-src 'unsafe-inline'; img-src data:", 'Cross-Origin-Resource-Policy': 'same-origin' }, req.headers.range);
     // A stored HTML page (an older page, a report), shown in a frame: its scripts run, but it has no origin, no network and no way to call this server.
     // Always in a frame: as a window's own document its script could send that window to any address, and an app window shows
     // no address. A browser that asks for it as a document is sent to the page that frames it (ui/trang.js).

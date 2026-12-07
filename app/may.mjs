@@ -197,8 +197,8 @@ function trang(b) {
   nd.tab.forEach((t, i) => {
     (t.pa || []).forEach((p, k) => { const moi = raw.tab[i].pa[k].moi; if (Number.isFinite(moi) && moi > 0) p.moi = moi; });
     (t.khoi || []).forEach((kh, j) => {
-      if (kh.k !== 'anh') return;
-      if (!/^anh\/(?!\.)[A-Za-z0-9._-]{1,200}$/.test(kh.tep)) S.fail(`tab[${i}].khoi[${j}].tep "${kh.tep}": a picture inside the job's anh folder`);
+      if (kh.k !== 'anh' && kh.k !== 'video') return;
+      if (!/^anh\/(?!\.)[A-Za-z0-9._-]{1,200}$/.test(kh.tep)) S.fail(`tab[${i}].khoi[${j}].tep "${kh.tep}": a ${kh.k === 'video' ? 'video' : 'picture'} inside the job's anh folder`);
       const goc = raw.tab[i].khoi[j].goc; if (typeof goc === 'string' && goc.length <= 1000 && !S.LA.test(goc)) kh.goc = goc;   // the picture's name where it was taken from: one line of plain text, or it is left out
     });
   });

@@ -234,7 +234,8 @@ export function checkNoiDung(raw, project) {
         if (b?.k === 'q') return { k: 'q', ...(b.t ? { t: str(b.t, `${wb}.t`, 80) } : {}), c: str(b.c, `${wb}.c`) };
         if (b?.k === 'ul' || b?.k === 'ol') { if (!Array.isArray(b.c) || !b.c.length) fail(`${wb}.c: a list of lines`); return { k: b.k, c: b.c.map((c, n) => str(c, `${wb}.c[${n}]`)) }; }
         if (b?.k === 'anh') { const tep = str(b.tep, `${wb}.tep`, 1000); if (project) { const abs = path.resolve(project, tep); if (path.isAbsolute(tep) || !within(abs, project) || !fs.existsSync(abs)) fail(`${wb}.tep "${tep}": a picture file inside the project, by its path relative to the project`); } return { k: 'anh', tep, ...(b.chu ? { chu: str(b.chu, `${wb}.chu`, 500) } : {}) }; }
-        fail(`${wb}.k: one of p, h, q, ul, ol, anh`);
+        if (b?.k === 'video') { const tep = str(b.tep, `${wb}.tep`, 1000); if (project) { const abs = path.resolve(project, tep); if (path.isAbsolute(tep) || !within(abs, project) || !fs.existsSync(abs)) fail(`${wb}.tep "${tep}": a video file inside the project, by its path relative to the project`); } return { k: 'video', tep, ...(b.chu ? { chu: str(b.chu, `${wb}.chu`, 500) } : {}) }; }
+        fail(`${wb}.k: one of p, h, q, ul, ol, anh, video`);
       });
     } else fail(`${w}: needs "khoi" (a text tab) or "pa" (a question with options)`);
     return out;
