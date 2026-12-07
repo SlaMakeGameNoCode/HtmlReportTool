@@ -93,7 +93,7 @@ const roundOut = v => ({ round: v.so, title: v.ten, kind: v.loai === 'trang' ? '
 async function pageOf(args, project) {
   if (!!args.content === !!args.content_file) throw new S.DocError('pass the page as "content" (an object) or as "content_file" (the path of a JSON file), not both');
   if (args.content) return args.content;
-  const tep = S.duongHe(String(args.content_file)), file = path.isAbsolute(tep) ? tep : path.resolve(project, tep);
+  const tep = S.duongHe(args.content_file), file = path.isAbsolute(tep) ? tep : path.resolve(project, tep);
   let text; try { text = await fsp.readFile(file, 'utf8'); } catch { throw new S.DocError(`${file}: no such file`, 'NOT_FOUND'); }
   try { return JSON.parse(text.replace(/^\uFEFF/, '')); } catch (e) { throw new S.DocError(`${file} is not JSON: ${e.message}`); }   // a byte order mark, as Windows editors write one, is no part of the page
 }

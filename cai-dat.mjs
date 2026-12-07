@@ -727,7 +727,7 @@ async function go() {
   }
   for (const f of tep.filter(f => f !== DICH_VU && coDo(f))) {
     if (!cuaBoCai(f) || (LENH_HET.includes(f) && !(doc(f) || '').includes(DAU))) boQua(gon(f), 'thứ đang ở đó không phải thứ bộ cài ghi, nên được để nguyên');
-    else await bo(gon(f), () => fs.rmSync(f, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }));   // Windows: a file another program holds open for a moment is tried again
+    else await bo(gon(f), () => fs.rmSync(f, { recursive: true, force: true, ...(WIN ? { maxRetries: 10, retryDelay: 100 } : {}) }));   // Windows: a file another program holds open for a moment is tried again
   }
   if (ke.kwin && tim('kwriteconfig6') && (Object.keys(nhomKDE(NHOM)).length || trongDanhSach())) await bo('luật cửa sổ KWin', () => { for (const k of Object.keys(nhomKDE(NHOM))) kwrite(NHOM, k, null); danhSachLuat(false); napLaiKWin(); });
   if (!xem) lamMoiMenu();
