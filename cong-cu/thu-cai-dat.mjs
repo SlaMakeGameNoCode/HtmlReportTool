@@ -15,7 +15,7 @@ import { spawnSync } from 'node:child_process';
 import { GOC, THU, chay, cho, soThu } from './chung.mjs';
 
 const { kiem, ket } = soThu('bộ cài');
-const CONG = 8170, TEN = 'may-thu.mang-thu.ts.net', URL_MC = `http://127.0.0.1:${CONG}/`, BAN = '0.6.1';
+const CONG = 8170, TEN = 'may-thu.mang-thu.ts.net', URL_MC = `http://127.0.0.1:${CONG}/`, BAN = '0.6.2';
 const goc = path.join(THU, 'cai-dat'), nha = path.join(goc, 'nha'), gia = path.join(goc, 'gia'), ngoai = path.join(goc, 'du-an-ngoai');
 const BIN = path.join(goc, 'bin'), BIN_NODE = path.join(goc, 'bin-node'), BIN_HE = path.join(goc, 'bin-he'), NODE_GIA = path.join(BIN_NODE, 'node');
 const CAI = path.join(GOC, 'cai-dat.mjs'), LENH = path.join(nha, '.local/bin/doc-lab'), DU_LIEU = path.join(nha, '.doc-lab'), KE = path.join(DU_LIEU, 'cai-dat.json');
@@ -148,10 +148,14 @@ kiem('--xem chỉ gọi lệnh đọc; hồ sơ chưa có file cấu hình thì 
 // Hồ sơ B đã có settings.json của người dùng: một hook Stop khác, một khoá khác, thụt dòng 4 dấu cách. Chúng phải còn nguyên.
 const HOOK_NGUOI = { matcher: '', hooks: [{ type: 'command', command: 'echo cua-nguoi-dung' }] }, CD_B = path.join(hoSoB, 'settings.json');
 fs.writeFileSync(CD_B, JSON.stringify({ model: 'opus', hooks: { Stop: [HOOK_NGUOI], PreToolUse: [] } }, null, 4) + '\n');
+// Hồ sơ B cũng đã có CLAUDE.md của người dùng: chữ đó phải còn nguyên, khối luật của DOC.LAB nằm sau nó.
+const LUAT_B = path.join(hoSoB, 'CLAUDE.md'), CHU_B = '# Luật của người dùng\n\n- Viết tiếng Việt.\n'; fs.writeFileSync(LUAT_B, CHU_B);
+const coKhoi = f => { const c = doc(f); return c.split('<!-- DOC.LAB: bắt đầu.').length === 2 && c.includes('# DOC.LAB: bản viết dài đưa lên trang') && c.trimEnd().endsWith('<!-- DOC.LAB: hết -->'); };
 const HOOK_DL = `'${NODE_GIA}' '${path.join(GOC, 'app', 'cho-gui.mjs')}'`, hookDL = h => (docJSON(path.join(h, 'settings.json')).hooks?.Stop || []).filter(e => e.hooks?.some(x => x.command === HOOK_DL));
 xoaNK();
 r = await cai(THAM_SO, envB);
-kiem('cài lần đầu: mã 0, mỗi việc một dòng "xong", không dòng lỗi', r.ma === 0 && dong(r).filter(d => d.startsWith('xong: ')).length === 17 && !coDong(r, /^(lỗi|sẽ làm|thiếu|dừng):/) && dong(r).some(d => d.startsWith(`Đã cài DOC.LAB ${BAN}.`)), r.ra + r.loi);
+kiem('cài lần đầu: mã 0, mỗi việc một dòng "xong", không dòng lỗi', r.ma === 0 && dong(r).filter(d => d.startsWith('xong: ')).length === 20 && !coDong(r, /^(lỗi|sẽ làm|thiếu|dừng):/) && dong(r).some(d => d.startsWith(`Đã cài DOC.LAB ${BAN}.`)), r.ra + r.loi);
+kiem('luật dùng DOC.LAB: mỗi hồ sơ có đúng một khối trong CLAUDE.md; hồ sơ chưa có file thì file chỉ có khối đó; chữ có sẵn của người dùng còn nguyên ở đầu file, cách khối một dòng trống; bản kê nhớ cả ba hồ sơ', [hoSoA, hoSoB, hoSoC].every(h => coKhoi(path.join(h, 'CLAUDE.md'))) && doc(LUAT_B).startsWith(CHU_B + '\n<!-- DOC.LAB: bắt đầu.') && doc(path.join(hoSoA, 'CLAUDE.md')).startsWith('<!-- DOC.LAB: bắt đầu.') && docJSON(KE).luat?.length === 3, [doc(LUAT_B).slice(0, 200), docJSON(KE).luat]);
 const boc = doc(LENH);
 kiem('lệnh ~/.local/bin/doc-lab: chạy được (755), ghi rõ là do bộ cài sinh ra, trỏ tới thư mục app', quyen(LENH) === 0o755 && boc.startsWith('#!/usr/bin/env bash\n') && /File do bộ cài sinh ra \(doc-lab-cai-dat\)/.test(boc) && boc.includes(`\nAPP='${GOC}'\n`) && boc.trimEnd().endsWith('exec "$APP/bin/doc-lab" "$@"'), boc);
 kiem('lệnh bọc ghi đường dẫn Node như PATH đang có (lối tắt), không lần ra file thật', boc.includes(`\nNODE_SAN='${NODE_GIA}'`) && !boc.includes(fs.realpathSync(NODE_GIA)) && boc.includes('DOCLAB_NODE="${DOCLAB_NODE:-$NODE_SAN}"'), boc);
@@ -191,7 +195,7 @@ kiem('thư mục app không còn: lệnh bọc nói rõ và chỉ cách cài l�
 /* 5) Chạy lại: không đổi file nào, lựa chọn cũ được nhớ */
 xoaNK(); anh = chup(nha);
 r = await cai();   // không tham số, không có biến CLAUDE_CONFIG_DIR: mọi lựa chọn lấy từ bản kê
-kiem('chạy lại không tham số: mọi việc "đã có", không dòng xong, sẽ làm hay lỗi nào', r.ma === 0 && dong(r).filter(d => d.startsWith('đã có: ')).length === 17 && !coDong(r, /^(xong|sẽ làm|lỗi|thiếu|dừng):/), r.ra + r.loi);
+kiem('chạy lại không tham số: mọi việc "đã có", không dòng xong, sẽ làm hay lỗi nào', r.ma === 0 && dong(r).filter(d => d.startsWith('đã có: ')).length === 20 && !coDong(r, /^(xong|sẽ làm|lỗi|thiếu|dừng):/), r.ra + r.loi);
 kiem('chạy lại không đổi file nào trong thư mục nhà', giongAnh(chup(nha), anh));
 kiem('chạy lại chỉ gọi lệnh đọc, và vẫn xét đủ ba hồ sơ đã nhớ', nhatKy().every(chiDoc) && goiGia('claude').length === 3, nhatKy());
 // settings.json của một hồ sơ hỏng (không phải JSON): bộ cài không ghi đè nó, báo lỗi kèm việc phải làm; sửa xong thì chạy lại là xong.
@@ -326,7 +330,7 @@ fs.mkdirSync(path.join(hoSoA, 'skills/skill-khac')); fs.writeFileSync(path.join(
 fs.writeFileSync(KWIN, doc(KWIN).replace('Order=doc-lab-cua-so', 'Order=luat-khac,doc-lab-cua-so').replace('rules=doc-lab-cua-so', 'rules=luat-khac,doc-lab-cua-so').replace('count=1', 'count=2') + '\n[luat-khac]\nDescription=luật của người dùng\n');
 const keGo = docJSON(KE), duoi = f => (fs.statSync(f, { throwIfNoEntry: false })?.isDirectory() ? [f, ...fs.readdirSync(f, { recursive: true }).map(t => path.join(f, t))] : [f]);
 // settings.json do chính bộ cài tạo (hồ sơ A, C chưa có file đó): gỡ hook xong nó chỉ còn {} nên cũng bị bỏ. Hồ sơ B giữ file của người dùng.
-const phaiMat = [...(keGo.tep || []).flatMap(duoi), KE, path.join(hoSoA, 'settings.json'), path.join(hoSoC, 'settings.json')].map(f => path.relative(nha, f)).sort();
+const phaiMat = [...(keGo.tep || []).flatMap(duoi), KE, path.join(hoSoA, 'settings.json'), path.join(hoSoC, 'settings.json'), path.join(hoSoA, 'CLAUDE.md'), path.join(hoSoC, 'CLAUDE.md')].map(f => path.relative(nha, f)).sort();
 xoaNK(); anh = chup(nha, NHAT_KY_APP);
 r = await cai(['go', '--xem']);
 kiem('go --xem: liệt kê từng thứ sẽ gỡ, không đổi gì, máy chủ vẫn chạy', r.ma === 0 && ['dịch vụ doc-lab (~/.config/systemd/user/doc-lab.service)', 'máy chủ DOC.LAB đang chạy (tắt nó)', 'đăng ký máy chủ MCP doc-lab, hồ sơ ~/.claude', '~/.local/bin/doc-lab', '~/.claude/skills/doc-lab', 'luật cửa sổ KWin', 'bản kê cài đặt (~/.doc-lab/cai-dat.json)'].every(t => dong(r).includes(`sẽ làm: gỡ ${t}`)) && giongAnh(chup(nha, NHAT_KY_APP), anh) && nhatKy().every(chiDoc) && await yNguyen(), r.ra + r.loi);
@@ -334,8 +338,9 @@ const truocGo = Object.keys(chup(nha));
 xoaNK();
 r = await cai(['go']);
 const sauGo = Object.keys(chup(nha)), daMat = truocGo.filter(f => !sauGo.includes(f)).sort();
-kiem('go: mã 0, mỗi thứ một dòng "xong: gỡ …", dòng cuối nói đã gỡ', r.ma === 0 && [18, 19].includes(dong(r).filter(d => d.startsWith('xong: gỡ ')).length) && !coDong(r, /^(lỗi|sẽ làm):/) && /^Đã gỡ DOC\.LAB khỏi máy\. Thư mục app \(.*\) không bị đụng tới/.test(dong(r).at(-1)), r.ra + r.loi);
+kiem('go: mã 0, mỗi thứ một dòng "xong: gỡ …", dòng cuối nói đã gỡ', r.ma === 0 && [21, 22].includes(dong(r).filter(d => d.startsWith('xong: gỡ ')).length) && !coDong(r, /^(lỗi|sẽ làm):/) && /^Đã gỡ DOC\.LAB khỏi máy\. Thư mục app \(.*\) không bị đụng tới/.test(dong(r).at(-1)), r.ra + r.loi);
 kiem('go xoá đúng những đường dẫn bản kê ghi, cùng chính bản kê, không hơn', JSON.stringify(daMat) === JSON.stringify(phaiMat) && sauGo.filter(f => !truocGo.includes(f)).length === 0, [daMat.filter(f => !phaiMat.includes(f)), phaiMat.filter(f => !daMat.includes(f))]);
+kiem('go bỏ khối luật của DOC.LAB: CLAUDE.md của người dùng trở lại đúng từng byte như trước khi cài; file chỉ có khối đó thì bị xoá', doc(LUAT_B) === CHU_B && !co(path.join(hoSoA, 'CLAUDE.md')) && coDong(r, /^xong: gỡ luật dùng DOC\.LAB, hồ sơ .*\.claude-b/), doc(LUAT_B));
 kiem('go giữ thư mục dữ liệu (kể cả địa chỉ cố định đã nhớ) và nói cách xoá cả nó', xaTruoc.length > 0 && byte(TEP_XA).equals(xaTruoc) && coDong(r, /^bỏ qua: thư mục dữ liệu ~\/\.doc-lab: được giữ lại; muốn xoá cả nó thì thêm --ca-du-lieu$/), r.ra);
 kiem('go giữ skill của người dùng và luật KWin của người dùng; luật của bộ cài được rút khỏi danh sách', co(path.join(hoSoA, 'skills/skill-khac/SKILL.md')) && !doc(KWIN).includes('doc-lab-cua-so') && doc(KWIN).includes('[luat-khac]') && doc(KWIN).includes('Order=luat-khac\n') && doc(KWIN).includes('rules=luat-khac\n') && doc(KWIN).includes('count=1\n'), doc(KWIN));
 kiem('go gỡ đăng ký MCP ở cả ba hồ sơ, tắt và bỏ dịch vụ, tắt máy chủ', [hoSoA, hoSoB, hoSoC].every(h => !dangKy(h)) && goiGia('claude', /^mcp remove doc-lab -s user$/).map(g => g.cfg).join() === [null, hoSoC, hoSoB].join() && goiGia('systemctl', /^--user disable --now doc-lab$/).length === 1 && !(await trangThai()) && !song(tt1?.pid), nhatKy().filter(g => !chiDoc(g)));

@@ -214,7 +214,7 @@ fetch(mt.url + 'api/events?vai=app', { signal: acPA.signal }).then(async y => { 
 await cho(() => suKien.join('').includes('event: hello'), 4000, 'lời chào của luồng sự kiện').catch(() => {});
 await nghi(400);   // máy chủ bắt đầu theo dõi thư mục của dự án ngay sau khi có cửa sổ nối
 j = await (await api(mt, 'api/status')).json();
-kiem('máy chủ và công cụ cùng báo bản 0.5.0', j.version === '0.6.1' && (await goi(mt, 'status')).kq.version === '0.6.1', j.version);
+kiem('máy chủ và công cụ cùng báo bản 0.5.0', j.version === '0.6.2' && (await goi(mt, 'status')).kq.version === '0.6.2', j.version);
 r = await goi(mt, 'add_option', { project: duAnPA, job: viecPA, tab: 'mau-nen', option: { ...PA_MOI, moi: 1, la2: 'thừa' } });
 kiem('add_option nối một phương án vào câu hỏi: trả vòng, tab, tên hiển thị của phương án, và lời dặn báo cho chủ dự án', r.ma === 0 && r.kq.round === 1 && r.kq.tab === 'mau-nen' && r.kq.option === 'Phương án C: Địa chỉ cố định qua Tailscale' && r.kq.options === 3 && /Tell the owner in chat/.test(r.kq.next), r.loi || r.kq);
 let ndPA = trangPA();

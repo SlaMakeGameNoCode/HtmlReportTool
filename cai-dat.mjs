@@ -393,10 +393,40 @@ function datHook(h, lenh, bo) {
   ghi(f, JSON.stringify(j, null, d.thut) + d.cuoi, mode);
 }
 
+/* ───────── Claude Code: luật dùng DOC.LAB trong CLAUDE.md của hồ sơ ───────── */
+// Skill doc-lab chỉ được mở khi AI tự thấy việc khớp với dòng mô tả của nó, nên một bản viết dài vẫn có lúc bị dán vào chat (chủ
+// dự án gặp ở một máy phụ, 2026-12-07). CLAUDE.md của hồ sơ được nạp ở mọi phiên, mọi dự án. Bộ cài ghi một khối nằm giữa hai dòng
+// dấu, ở cuối file; mọi chữ khác của file được giữ nguyên. Hồ sơ dùng chung một file qua lối tắt thì file thật được ghi một lần.
+const LUAT_DAU = '<!-- DOC.LAB: bắt đầu.', LUAT_HET = '<!-- DOC.LAB: hết -->';
+const LUAT_KHOI = [
+  `${LUAT_DAU} Phần này do bộ cài DOC.LAB ghi (doc-lab cai-dat): đừng sửa tay, lần cài sau ghi lại; gỡ bằng doc-lab cai-dat go -->`,
+  '# DOC.LAB: bản viết dài đưa lên trang',
+  '',
+  '- Bản viết dài hơn vài đoạn (báo cáo, thống kê, so sánh, spec, plan, danh sách dài) và câu hỏi chủ dự án phải chọn giữa từ hai cách làm: đưa lên một trang DOC.LAB ngay từ đầu (skill `doc-lab`, công cụ MCP `doc-lab`; không có MCP thì lệnh `doc-lab goi`), không dán vào chat. Chat chỉ mang lời báo ngắn: trang nói về gì, chủ dự án cần làm gì trên đó.',
+  '- Chủ dự án nhắn đã trả lời xong trên DOC.LAB, hoặc lời nhắn "Tôi trả lời xong trên DOC.LAB" tới: đọc bằng `get_answers` rồi làm tiếp.',
+  LUAT_HET].join('\n');
+const tepLuat = h => thuc(path.join(h, 'CLAUDE.md'));   // file thật: ghi qua lối tắt thì lối tắt bị thay bằng một file
+/** Chữ của file sau khi bỏ khối của DOC.LAB (mọi khối, kể cả bản cũ khác chữ). */
+function boKhoi(chu) {
+  for (let a; (a = chu.indexOf(LUAT_DAU)) >= 0;) {
+    const b = chu.indexOf(LUAT_HET, a); if (b < 0) break;
+    chu = chu.slice(0, a).replace(/\n+$/, '\n').replace(/^\n$/, '') + chu.slice(b + LUAT_HET.length).replace(/^\r?\n/, '');
+  }
+  return chu;
+}
+const thieuLuat = h => { const c = doc(tepLuat(h)), n = c === null ? 0 : c.split(LUAT_DAU).length - 1; return c === null ? 'chưa có file' : n === 1 && c.includes(LUAT_KHOI) ? '' : n ? 'khác bản của bộ cài' : 'chưa có'; };
+function datLuat(h, them) {
+  const f = tepLuat(h), cu = doc(f), mode = (() => { try { return fs.statSync(f).mode & 0o777; } catch { return 0o644; } })();
+  let moi = boKhoi(cu || '');
+  if (them) moi = (moi.trim() ? `${moi.replace(/\n*$/, '')}\n\n` : '') + LUAT_KHOI + '\n';
+  else if (!moi.trim()) { fs.rmSync(f, { force: true }); return; }   // file chỉ còn khối của bộ cài: bộ cài đã tạo nó
+  if (moi !== cu) ghi(f, moi, mode);
+}
+
 /* ───────── cài, cập nhật, và kiểm (lệnh kiem đi cùng các bước này nhưng không làm gì) ───────── */
 // `phu`: máy phụ. Chỉ có lệnh doc-lab, skill và đăng ký MCP; không có mục menu, biểu tượng, luật cửa sổ hay dịch vụ.
 async function cai(phu = PHU) {
-  const co1 = { tep: [], mcp: [], hook: {}, kwin: false };   // những gì đang ở đúng chỗ, để ghi vào bản kê
+  const co1 = { tep: [], mcp: [], hook: {}, luat: [], kwin: false };   // những gì đang ở đúng chỗ, để ghi vào bản kê
   // Lệnh doc-lab
   await viec(`lệnh doc-lab (${WIN ? `${gon(BIN)}: doc-lab.cmd cho cmd và PowerShell, doc-lab cho Git Bash, doc-lab.mjs` : gon(LENH)})`, () => {
     for (const [f, noiDung] of TEP_LENH) {
@@ -458,9 +488,17 @@ async function cai(phu = PHU) {
   // Lần này không đặt được hook ở một hồ sơ (settings.json hỏng): bản kê vẫn nhớ hook cũ ở đó, để go còn gỡ được nó.
   // Giữ thứ tự hồ sơ như lần đầu, để bản kê không đổi chỉ vì thứ tự.
   co1.hook = Object.fromEntries(hoSoMCP.map(h => [h, co1.hook[h] ?? ke.hook?.[h]]).filter(([, l]) => l));
+  // Luật dùng DOC.LAB trong CLAUDE.md của từng hồ sơ (một lần cho mỗi file thật).
+  const tepLuatDa = new Set();
+  for (const h of hoSo) {
+    const f = tepLuat(h), k = WIN ? f.toLowerCase() : f;
+    if (tepLuatDa.has(k)) continue; tepLuatDa.add(k);
+    await viec(`luật dùng DOC.LAB cho mọi phiên AI, hồ sơ ${gon(h)} (${gon(path.join(h, 'CLAUDE.md'))})`, () => thieuLuat(h), () => datLuat(h, true), () => co1.luat.push(h));
+  }
   // Bản kê: thứ lệnh kiem và lệnh go dựa vào. Không có khoá, không có link trong đó. Máy phụ: ghi kiểu cài và tên máy chính.
-  const moi = phu ? { app: APP, version: VERSION, kieu: 'phu', mayChinh: mayChinh || ke.mayChinh, thietLap: TL, tep: co1.tep, mcp: co1.mcp, hook: co1.hook }
-    : { app: APP, version: VERSION, thietLap: TL, tep: gop(co1.tep, (ke.tep || []).filter(f => f === DICH_VU && coDo(f))), mcp: co1.mcp, hook: co1.hook, kwin: co1.kwin, xa: !!ke.xa, ...(ke.nhieuMay ? { nhieuMay: true } : {}) };
+  const luat = gop(co1.luat, (ke.luat || []).filter(h => !co1.luat.includes(h) && (doc(tepLuat(h)) || '').includes(LUAT_DAU)));   // một hồ sơ lần này bị bỏ qua: bản kê vẫn nhớ khối ở đó, để go còn gỡ được nó
+  const moi = phu ? { app: APP, version: VERSION, kieu: 'phu', mayChinh: mayChinh || ke.mayChinh, thietLap: TL, tep: co1.tep, mcp: co1.mcp, hook: co1.hook, luat }
+    : { app: APP, version: VERSION, thietLap: TL, tep: gop(co1.tep, (ke.tep || []).filter(f => f === DICH_VU && coDo(f))), mcp: co1.mcp, hook: co1.hook, luat, kwin: co1.kwin, xa: !!ke.xa, ...(ke.nhieuMay ? { nhieuMay: true } : {}) };
   await viec(`bản kê cài đặt (${gon(KE)})`, () => (!ke.app ? 'chưa có' : ke.app !== APP ? `đang ghi app nằm ở ${ke.app}` : ke.version !== VERSION ? `đang ghi bản ${ke.version}, còn file của app là bản ${VERSION}` : lenh === 'kiem' || JSON.stringify(ke) === JSON.stringify(moi) ? '' : 'cần ghi lại'), () => ghi(KE, JSON.stringify(moi, null, 1) + '\n'));
   if (lenh === 'noi') return;   // phần còn lại của lệnh noi (xin vào DOC.LAB của máy chính) nằm ở hàm noi
   // Máy chủ đang chạy: bộ cài không tự khởi động lại nó. Máy phụ không có máy chủ.
@@ -825,6 +863,7 @@ async function go() {
     if (d.loi) { if (coDo(tepCaiDat(h))) { hong++; in1('lỗi', `gỡ hook của DOC.LAB, hồ sơ ${gon(h)}: ${tepCaiDat(h)} ${d.loi}; bộ cài không ghi đè file đó. Sửa nó cho đúng JSON rồi chạy lại, hoặc tự bỏ khỏi "hooks" > "Stop" mục có lệnh: ${lenh}`); } continue; }
     if (Array.isArray(d.j.hooks?.Stop) && d.j.hooks.Stop.some(e => Array.isArray(e?.hooks) && e.hooks.some(x => laHookNay(x, lenh)))) await bo(`hook đánh thức phiên của DOC.LAB, hồ sơ ${gon(h)} (${gon(tepCaiDat(h))})`, () => datHook(h, null, [lenh]));
   }
+  for (const h of ke.luat || []) if ((doc(tepLuat(h)) || '').includes(LUAT_DAU)) await bo(`luật dùng DOC.LAB, hồ sơ ${gon(h)} (${gon(path.join(h, 'CLAUDE.md'))}; phần còn lại của file được giữ)`, () => datLuat(h, false));
   for (const h of ke.mcp || []) {   // trước khi xoá lệnh doc-lab: lệnh claude còn hỏi tới nó
     if (!CLAUDE_LENH) boQua(`đăng ký máy chủ MCP ở hồ sơ ${gon(h)}`, `${CLAUDE ? `bộ cài không chạy được lệnh claude của máy (${CLAUDE})` : 'không thấy lệnh claude'}. Tự gỡ bằng: ${lenhTay(h, 'go')}`);
     else if (mcpDung(mcpDang(h))) await bo(`đăng ký máy chủ MCP doc-lab, hồ sơ ${gon(h)}`, () => { const r = claude(h, 'remove', 'doc-lab', '-s', 'user'); if (r.ma !== 0) throw new Error(`${(r.loi || r.ra).trim()}. Tự gỡ bằng: ${lenhTay(h, 'go')}`); });

@@ -45,7 +45,7 @@ Bộ cài in mỗi việc một dòng: `xong`, `đã có`, `bỏ qua` kèm lý d
 
 - đặt lệnh `doc-lab` vào `~/.local/bin` (Windows: `C:\Users\<bạn>\.local\bin`, ba file `doc-lab.cmd`, `doc-lab`, `doc-lab.mjs`; bộ cài không tự sửa PATH mà in cách gọi đầy đủ);
 - thêm mục DOC.LAB vào menu ứng dụng. Linux: file `.desktop`, và trên máy KDE dùng Chrome bản Flatpak thì kèm một luật cửa sổ để app có biểu tượng riêng trên thanh tác vụ. Windows: một lối tắt trong menu Start, có biểu tượng của app;
-- với Claude Code, ở từng hồ sơ: chép skill `doc-lab`, đăng ký máy chủ MCP `doc-lab`, và đặt hook đánh thức phiên khi bạn bấm "Gửi cho AI" (mục "Gửi cho AI"). Hook chỉ là một mục của DOC.LAB trong `settings.json`; các hook khác của bạn không bị đụng tới, và `settings.json` không đọc được thì bộ cài dừng ở việc đó và nói cách chữa, không ghi đè;
+- với Claude Code, ở từng hồ sơ: chép skill `doc-lab`, đăng ký máy chủ MCP `doc-lab`, và đặt hook đánh thức phiên khi bạn bấm "Gửi cho AI" (mục "Gửi cho AI"). Hook chỉ là một mục của DOC.LAB trong `settings.json`; các hook khác của bạn không bị đụng tới, và `settings.json` không đọc được thì bộ cài dừng ở việc đó và nói cách chữa, không ghi đè; và thêm một khối luật ngắn của DOC.LAB vào cuối `CLAUDE.md` của hồ sơ (bản viết dài và câu hỏi có phương án đưa lên trang DOC.LAB ngay từ đầu, chat chỉ mang lời báo ngắn). Khối nằm giữa hai dòng dấu; phần còn lại của `CLAUDE.md` giữ nguyên, và `doc-lab cai-dat go` chỉ bỏ đúng khối đó;
 - ghi những gì đã cài vào `cai-dat.json` trong thư mục dữ liệu, để về sau kiểm và gỡ.
 
 Dự án của bạn nằm ngoài thư mục nhà (ổ khác, `/mnt/...`, `D:\...`) thì khai thêm: `node cai-dat.mjs --thu-muc <thư mục>`. Thêm `--xem` vào lệnh nào của bộ cài cũng được: nó chỉ in ra việc sẽ làm. Mọi tham số: `node cai-dat.mjs --help`. Công cụ, skill và hook có mặt ở các phiên AI mở sau khi cài. Máy đã cài thì gọi bộ cài bằng `doc-lab cai-dat`.
@@ -196,7 +196,7 @@ Máy phụ: làm đúng bốn bước ở trên. Câu nói với AI ở máy Win
 Trên máy phụ Windows bộ cài làm ba việc, và chỉ ba việc đó:
 
 - đặt lệnh `doc-lab` vào `C:\Users\<bạn>\.local\bin`, thành ba file: `doc-lab.cmd` cho cmd và PowerShell, `doc-lab` cho Git Bash, và `doc-lab.mjs` mà hai file kia gọi. Thư mục đó chưa nằm trong PATH thì bộ cài không tự sửa PATH: nó in một dòng `lưu ý` kèm lệnh đầy đủ để gọi, và cách tự thêm thư mục vào PATH nếu bạn muốn. Công cụ của AI không cần PATH;
-- chép skill `doc-lab`, đăng ký máy chủ MCP `doc-lab` và đặt hook đánh thức cho từng hồ sơ Claude Code (thêm hồ sơ bằng `--ho-so <thư mục>`, như trên Linux). Dòng lệnh được đăng ký là `node.exe` kèm đường dẫn file `doc-lab.mjs`;
+- chép skill `doc-lab`, đăng ký máy chủ MCP `doc-lab` và đặt hook đánh thức và khối luật DOC.LAB trong `CLAUDE.md` cho từng hồ sơ Claude Code (thêm hồ sơ bằng `--ho-so <thư mục>`, như trên Linux). Dòng lệnh được đăng ký là `node.exe` kèm đường dẫn file `doc-lab.mjs`;
 - ghi file nối với máy chính (kèm khoá riêng của máy) và bản kê cài đặt vào thư mục dữ liệu, `C:\Users\<bạn>\.doc-lab`.
 
 Trên máy phụ nó không thêm gì vào menu Start, không đặt gì chạy lúc đăng nhập, không sửa registry và không sửa PATH. Ở máy phụ không có cửa sổ DOC.LAB: bạn đọc và trả lời ở máy chính, hoặc qua link đọc từ xa của máy chính. Lệnh `doc-lab` ở đó có `status`, `gui`, `goi`, `mcp` và `cai-dat` (`noi`, `kiem`, `go`); lệnh khác được trả lời bằng một câu nói rõ điều đó.
