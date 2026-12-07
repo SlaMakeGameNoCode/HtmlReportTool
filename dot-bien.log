@@ -1,0 +1,70 @@
+may-chinh: cửa tìm lệnh tên "tailscale" như trên Linux: mã 1, 50 giây · (không có dòng tổng kết)
+      · máy chính bật cửa: cửa mở ở địa chỉ lệnh tailscale báo
+          ↳ {"ma":200,"j":{"on":true,"address":null,"admitted":[],"waiting":[],"port":8175,"why":"the tailscale command gave no address for this machine (Tailscale is not installed, not running or not logged in)","removed":[]}}
+      · noi khi cửa đã mở: mã 24, đang chờ chủ dự án nhận; nêu câu để nói với AI ở máy chính; máy chính ghi lời xin của một máy Windows; khoá không đổi
+          ↳ đã có: lệnh doc-lab (~\.local\bin: doc-lab.cmd cho cmd và PowerShell, doc-lab cho Git Bash, doc-lab.mjs)
+      · noi sau khi được nhận: mã 0; khoá cũ giữ nguyên; dòng cuối in lệnh kiểm bằng đường dẫn đầy đủ
+          ↳ đã có: lệnh doc-lab (~\.local\bin: doc-lab.cmd cho cmd và PowerShell, doc-lab cho Git Bash, doc-lab.mjs)
+      · noi chạy lại trên máy đã nối xong (không nhắc lại --ho-so): mã 0, mười việc đều "đã có", không file nào trong thư mục nhà bị ghi lại, không lệnh nào l
+      · kiem trên máy phụ Windows đã được nhận: mã 0; lệnh doc-lab chạy được, công cụ báo đúng bản, máy chính trả lời và đã nhận máy này; không ghi gì
+      · create_round qua lệnh đã cài: file trang nằm trong thư mục dự án ở máy Windows, kết quả báo trang đã lên máy chính; file trang và file việc ở hai máy 
+      · danh mục của máy chính: dự án mang tên máy và đường dẫn của dự án như trên máy Windows; tên dự án là tên thư mục cuối; trang mở ở máy chính kèm đường 
+      · add_option: phương án mới lên máy chính, hai file giống nhau từng byte
+      · add_html: trang lưu sẵn lên máy chính đúng từng byte, mở ở đó trong khung bị chốt
+      · get_answers: lấy câu trả lời từ máy chính rồi mới đọc: đã gửi, đúng lựa chọn, ý thêm và góp ý
+      · file câu trả lời và ảnh chủ dự án dán ở máy chính về tới thư mục dự án ở máy Windows đúng từng byte; get_answers chỉ tới ảnh bằng đường dẫn có dấu "/"
+      · get_round và list_jobs: dàn ý trang, một tab đầy đủ, các việc của dự án kèm tình trạng; dự án được gọi bằng một cách viết duy nhất của đường dẫn
+      · status: ở đây không có máy chủ; máy chính trả lời, đã nhận máy này và gọi nó bằng tên nào; trang chủ dự án đã gửi; không trang nào chưa lên; thư mục d
+      · lệnh doc-lab qua node và file doc-lab.mjs (dòng lệnh đã đăng ký cho MCP), gọi bằng đường dẫn đầy đủ: --help, status, goi với file tham số đều chạy; lệ
+      · lệnh doc-lab qua Git Bash (file doc-lab), gọi bằng đường dẫn đầy đủ: --help, status, goi với file tham số đều chạy; lệnh cần máy chủ được trả lời bằng
+      · lệnh doc-lab qua cmd.exe (file doc-lab.cmd), gọi bằng đường dẫn đầy đủ: --help, status, goi với file tham số đều chạy; lệnh cần máy chủ được trả lời b
+      · lệnh doc-lab qua Windows PowerShell (file doc-lab.cmd), gọi bằng đường dẫn đầy đủ: --help, status, goi với file tham số đều chạy; lệnh cần máy chủ đượ
+      · lệnh doc-lab qua PowerShell 7 (file doc-lab.cmd), gọi bằng đường dẫn đầy đủ: --help, status, goi với file tham số đều chạy; lệnh cần máy chủ được trả 
+      · lệnh doc-lab qua Git Bash (file doc-lab), gọi bằng tên "doc-lab" khi ~/.local/bin nằm trong PATH: --help, status, goi với file tham số đều chạy; lệnh 
+      · lệnh doc-lab qua cmd.exe (file doc-lab.cmd), gọi bằng tên "doc-lab" khi ~/.local/bin nằm trong PATH: --help, status, goi với file tham số đều chạy; lệ
+      · lệnh doc-lab qua Windows PowerShell (file doc-lab.cmd), gọi bằng tên "doc-lab" khi ~/.local/bin nằm trong PATH: --help, status, goi với file tham số đ
+      · lệnh doc-lab qua PowerShell 7 (file doc-lab.cmd), gọi bằng tên "doc-lab" khi ~/.local/bin nằm trong PATH: --help, status, goi với file tham số đều chạ
+      · lệnh đầy đủ mà bộ cài in ra, gõ nguyên văn trong Git Bash: chạy được
+      · lệnh đầy đủ mà bộ cài in ra, gõ nguyên văn trong cmd.exe: chạy được
+      · lệnh đầy đủ mà bộ cài in ra, gõ nguyên văn trong Windows PowerShell: chạy được
+      · lệnh đầy đủ mà bộ cài in ra, gõ nguyên văn trong PowerShell 7: chạy được
+      · Windows thật, đứng trong một thư mục có sẵn một file node.exe lạ: lệnh doc-lab gọi từ cmd.exe, PowerShell và Git Bash vẫn chạy Node của PATH; file lạ 
+      · dòng lệnh đã đăng ký cho MCP, chạy không qua shell trong thư mục dự án: trả lời initialize (tên doc-lab, đúng bản), tools/list (chín công cụ), tools/c
+      · open_viewer khi đọc từ xa của máy chính đang tắt: không mở gì, không chạy gì, nói chủ dự án làm được gì
+      · open_viewer khi đọc từ xa đang bật: địa chỉ mang tên máy và đường dẫn dự án (có "&", "%" và chữ có dấu, đã mã hoá), không kèm khoá; chương trình mở đị
+      · biến DOCLAB_BROWSER: chương trình nêu ở đó nhận địa chỉ thành một tham số; status chỉ nêu tên miền của link đọc từ xa, không có khoá
+      · máy chính tắt mà AI viết trang: file trang vẫn được ghi; kết quả nói rõ trang chưa tới DOC.LAB, sẽ lên ở lần gọi công cụ sau hoặc bằng doc-lab gui; cô
+      · bộ thử dừng giữa chừng
+may-chinh: open_viewer trên Windows không chạy lệnh doc-lab: mã 1, 126 giây · HỎNG 1 trên 116 phép thử máy phụ Windows (Windows thật).
+      · open_viewer trên máy chính Windows: chạy lệnh doc-lab (Node kèm doc-lab.mjs), lệnh đó mở cửa sổ app bằng Chrome; không qua shell; khi không cửa sổ nào
+          ↳ [{"project":"C:\\Users\\runneradmin\\DataRam\\doc-lab-thu\\windows\\may-chinh-win\\nha\\dự án của Tèo","job":"trang-cua-may-chinh-windows","url":"http://127.0.0.1:8179/","windows":0,"note":"The app is running but no window connected yet; the owner can open http://127.0.0.1:8179/ in a browser, or run: node \"D:\\a\\Html
+may-chinh: open_viewer từ chối mọi máy Windows không có máy chủ đang chạy: KHÔNG PHÉP THỬ NÀO HỎNG, 127 giây · ĐẠT: 116 phép thử máy phụ Windows (Windows thật).
+
+may-chinh: lối tắt không có danh sách ID của Shell: mã 1, 128 giây · HỎNG 2 trên 116 phép thử máy phụ Windows (Windows thật).
+      · Windows thật: chính Windows (WScript.Shell) đọc lối tắt menu Start ra đúng chương trình, tham số, thư mục, biểu tượng, kiểu cửa sổ thu nhỏ và lời mô t
+          ↳ {"i":"D:\\a\\HtmlReportTool\\HtmlReportTool\\bin\\doc-lab.ico,0","a":"\"C:\\Users\\runneradmin\\DataRam\\doc-lab-thu\\windows\\may-chinh-win\\nha\\.local\\bin\\doc-lab.mjs\"","t":"","d2":"DOC.LAB: trang làm việc. AI viết trang, bạn đọc, chọn phương án, hỏi và góp ý","s":7,"w":"C:\\Users\\runneradmin\\DataRam\\doc-lab-t
+      · Windows thật: chính Windows đọc lối tắt trong thư mục Startup ra đúng chương trình và tham số "may-chu --nen"
+          ↳ {"i":"D:\\a\\HtmlReportTool\\HtmlReportTool\\bin\\doc-lab.ico,0","a":"\"C:\\Users\\runneradmin\\DataRam\\doc-lab-thu\\windows\\may-chinh-win\\nha\\.local\\bin\\doc-lab.mjs\" may-chu --nen","t":"","d2":"DOC.LAB: giữ máy chủ của app chạy từ lúc đăng nhập (link đọc từ xa, cửa cho máy khác)","s":7,"w":"C:\\Users\\runneradm
+may-chinh: cửa sổ trình duyệt bị ẩn: mã 1, 128 giây · HỎNG 1 trên 116 phép thử máy phụ Windows (Windows thật).
+      · doc-lab: mở cửa sổ app bằng Chrome ở chế độ app, ở địa chỉ kết thúc bằng DOC.LAB, với hồ sơ riêng trong thư mục dữ liệu; cửa sổ không bị ẩn; không qua
+          ↳ ["DOC.LAB đang chạy ở http://127.0.0.1:8179/\n",[{"ham":"spawn","tep":"C:\\Users\\runneradmin\\DataRam\\doc-lab-thu\\windows\\may-chinh-win\\Program Files\\Google\\Chrome\\Application\\chrome.exe","ts":["--app=http://127.0.0.1:8179/DOC.LAB","--user-data-dir=C:\\Users\\runneradmin\\DataRam\\doc-lab-thu\\windows\\may-chi
+may-chinh: stop giết máy chủ thay vì bảo nó tự tắt: mã 1, 145 giây · HỎNG 3 trên 116 phép thử máy phụ Windows (Windows thật).
+      · doc-lab stop: máy chủ tự tắt khi được bảo (đường dọn dẹp của nó chạy, không bị giết), tiến trình thoát hẳn, cổng trống
+          ↳ ["Đã tắt máy chủ DOC.LAB.\n",["2026-12-07 11:55:56 remote off: asked to (DELETE /api/xa)","2026-12-07 11:55:56 remote on, kept address: https://may-chinh-win.mang-thu.ts.net/ (the tunnel is run by something else); on until it is turned off","2026-12-07 11:55:57 remote off: asked to (DELETE /api/xa)",""]]
+      · doc-lab stop trên máy chính đang được giữ chạy: máy chủ tắt, và lệnh giữ chạy cũng thôi (không bật lại máy chủ vừa được bảo tắt)
+          ↳ ["Đã tắt máy chủ DOC.LAB.\n",9912]
+      · go trên máy chính Windows, gọi qua lệnh doc-lab đã cài (doc-lab.cmd trong cmd.exe): mã 0; lối tắt Startup, máy chủ cùng lệnh giữ chạy, đăng ký MCP, ba
+          ↳ [1,"xong: gỡ lối tắt giữ máy chủ chạy từ lúc đăng nhập (~\\AppData\\Roaming\\Microsoft\\Windows\\Start Menu\\Programs\\Startup\\DOC.LAB may chu.lnk)\nlỗi: gỡ máy chủ DOC.LAB đang chạy (tắt nó): máy chủ chưa tắt; tắt bằng: node C:/Users/runneradmin/DataRam/doc-lab-thu/windows/may-chinh-win/nha/.local/bin/doc-lab.mjs sto
+may-chinh: may-chu không bật lại máy chủ khi nó chết: mã 1, 153 giây · HỎNG 2 trên 116 phép thử máy phụ Windows (Windows thật).
+      · máy chủ bị giết: lệnh doc-lab may-chu bật lại nó (tiến trình mới), cửa mở lại, lệnh giữ chạy vẫn là tiến trình cũ, nhật ký ghi lần bật lại
+          ↳ [null,8088,4604,0,["2026-12-07 11:58:19 asked to (POST /api/dung): exiting","2026-12-07 11:58:20 DOC.LAB 0.5.0 at http://127.0.0.1:8179/  data: C:\\Users\\runneradmin\\DataRam\\doc-lab-thu\\windows\\may-chinh-win\\nha\\.doc-lab  auto-stop: off","2026-12-07 11:58:20 machines: the door is turned on","2026-12-07 11:58:20 
+      · máy phụ xin vào DOC.LAB của máy chính Windows (mã 24), doc-lab may ở máy chính kê nó, doc-lab may cho nhận nó, noi chạy lại xong (mã 0), và trang máy 
+          ↳ ["xong: lệnh doc-lab (~\\.local\\bin: doc-lab.cmd cho cmd và PowerShell, doc-lab cho Git Bash, doc-lab.mjs)\nlưu ý: ~\\.local\\bin chưa nằm trong PATH, nên gõ \"doc-lab\" sẽ chưa chạy; bộ cài không tự sửa PATH của người dùng. Công cụ của AI không cần PATH: máy chủ MCP được đăng ký bằng đường dẫn đầy đủ. Gọi lệnh bằng đ
+may-chinh: lối tắt mở cửa sổ thường: mã 1, 126 giây · HỎNG 4 trên 116 phép thử máy phụ Windows (Windows thật).
+      · Windows, cài máy chính: mã 0; lệnh doc-lab, mục DOC.LAB trong menu Start, skill, đăng ký MCP và bản kê đều xong; bản kê không mang kiểu máy phụ; lối t
+          ↳ ["xong: lệnh doc-lab (~\\.local\\bin: doc-lab.cmd cho cmd và PowerShell, doc-lab cho Git Bash, doc-lab.mjs)\nlưu ý: ~\\.local\\bin chưa nằm trong PATH, nên gõ \"doc-lab\" sẽ chưa chạy; bộ cài không tự sửa PATH của người dùng. Công cụ của AI không cần PATH: máy chủ MCP được đăng ký bằng đường dẫn đầy đủ. Gọi lệnh bằng đ
+      · Windows thật: chính Windows (WScript.Shell) đọc lối tắt menu Start ra đúng chương trình, tham số, thư mục, biểu tượng, kiểu cửa sổ thu nhỏ và lời mô t
+          ↳ {"i":"D:\\a\\HtmlReportTool\\HtmlReportTool\\bin\\doc-lab.ico,0","a":"\"C:\\Users\\runneradmin\\DataRam\\doc-lab-thu\\windows\\may-chinh-win\\nha\\.local\\bin\\doc-lab.mjs\"","t":"C:\\Users\\runneradmin\\DataRam\\doc-lab-thu\\windows\\may-chinh-win\\bin-node\\node.exe","d2":"DOC.LAB: trang làm việc. AI viết trang, bạn 
+      · cai-dat nhieu-may trên máy chính Windows: mã 0; lối tắt trong thư mục Startup chạy "doc-lab may-chu --nen"; máy chủ chạy dưới lệnh giữ chạy; cửa mở ở 
+          ↳ ["đã có: Tailscale đang chạy và đã đăng nhập; tên máy này trong mạng là may-chinh-win\nxong: lối tắt giữ máy chủ chạy từ lúc đăng nhập (~\\AppData\\Roaming\\Microsoft\\Windows\\Start Menu\\Programs\\Startup\\DOC.LAB may chu.lnk)\nxong: máy chủ được giữ chạy (doc-lab may-chu): chết thì tự bật lại\nbỏ qua: chạy từ lúc má
+      · Windows thật: chính Windows đọc lối tắt trong thư mục Startup ra đúng chương trình và tham số "may-chu --nen"

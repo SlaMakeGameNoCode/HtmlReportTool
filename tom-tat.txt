@@ -6,3 +6,4 @@ claude-that · thu-windows: mã thoát 0, 13 giây · ĐẠT: 7 phép thử máy
 node20 · thu-windows: mã thoát 0, 129 giây · ĐẠT: 116 phép thử máy phụ Windows (Windows thật).
 node20 · thu-kho: mã thoát 0, 2 giây · ĐẠT: 69 phép thử phần ghi file.
 đột biến (node20, node v20.20.2) · 4 đột biến, 0 cái không bị bắt (xem dot-bien.node20.log)
+đột biến (node22, node v22.23.5) · 8 đột biến, 1 cái không bị bắt (xem dot-bien.log)
