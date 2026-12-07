@@ -372,6 +372,8 @@ function dong() { clearTimeout(hen); hen = null; const s = nghe; nghe = null; ip
 /* ───────── for the server: start, and what its routes for this machine's owner call (GET and POST /api/may) ───────── */
 export function khoiDong(muon) { noi = { ...noi, ...muon }; doc(); donRac().catch(() => {}); if (tt.on) mo(); }
 export const dangBat = () => tt.on;   // while the door is on, the server does not exit for idleness
+/** Whether the copy at `project` (<data>/may/<machine>/<project>) is of a machine that is admitted now. This list decides, not the mark in the copy. */
+export const dangNhan = project => Object.keys(tt.may).some(id => S.within(project, khoCua(id)));
 export const tomTat = () => ({ on: tt.on, address: ipNghe ? `${ipNghe}:${CONG}` : null, admitted: Object.keys(tt.may).length, waiting: Object.keys(tt.cho).length });
 export function xem() {
   hetHan();

@@ -634,16 +634,16 @@ function noiKenh() {
 // Trang lưu sẵn (một file HTML được đưa vào việc) mở ở cửa sổ riêng: luôn nằm trong một khung bị chốt, không bao giờ là trang của
 // chính cửa sổ. Là trang của cửa sổ thì chữ lệnh trong nó tự đưa được cửa sổ sang một địa chỉ khác, mà cửa sổ app không hiện địa
 // chỉ. Trong khung thì nó không ra khỏi khung được (frame-src 'self' của trang này) và không đụng được tới cửa sổ.
-// Trang lưu sẵn do một máy khác gửi lên thì không chạy chữ lệnh nào (khung không có allow-scripts, và máy chủ gửi kèm luật cấm
-// chữ lệnh): chữ lệnh trong trang có thể, sau một lần bấm, đặt một câu của nó vào bộ nhớ tạm, mà thứ chủ dự án dán vào chat là
-// lời của chủ dự án. Phía trên khung có một dòng của chính DOC.LAB nói trang này của máy nào, để trang không tự nhận là DOC.LAB được.
+// Trang lưu sẵn do một máy khác gửi lên chạy trong cùng kiểu khung đó: chủ dự án đọc báo cáo của mọi máy ở đây, nên báo cáo phải
+// chạy được ở đây. Phía trên khung có một dòng của chính DOC.LAB nói trang này của máy nào, để trang không tự nhận là DOC.LAB được.
+// Máy đã bị gỡ thì trang của nó chỉ còn để đọc: khung không có allow-scripts, và máy chủ gửi kèm luật cấm chữ lệnh.
 function hienTrangLuu() {
   document.title = `${R.vong.ten} · DOC.LAB`;
-  const k = document.createElement('iframe');
-  k.className = 'khung-luu'; k.title = R.vong.ten; k.setAttribute('sandbox', R.may ? '' : 'allow-scripts'); k.src = '/api/html?' + thamSo();
+  const k = document.createElement('iframe'), chiDoc = !!R.may?.daGo;
+  k.className = 'khung-luu'; k.title = R.vong.ten; k.setAttribute('sandbox', chiDoc ? '' : 'allow-scripts'); k.src = '/api/html?' + thamSo();
   if (!R.may) return document.body.replaceChildren(k);
   const d = document.createElement('div');
-  d.className = 'thanh-luu'; d.textContent = `Trang HTML do AI ở máy ${R.may.ten} gửi lên${R.may.daGo ? ' (máy đã gỡ)' : ''}. Chỉ để đọc: chữ lệnh trong trang không chạy, và nút trong trang không phải nút của DOC.LAB.`;
+  d.className = 'thanh-luu'; d.textContent = `Trang HTML do AI ở máy ${R.may.ten} gửi lên${chiDoc ? ' (máy đã gỡ). Chỉ để đọc: chữ lệnh trong trang không chạy, và nút trong trang không phải nút của DOC.LAB.' : '. Nút trong trang là của trang đó, không phải nút của DOC.LAB.'}`;
   k.classList.add('duoi-thanh'); document.body.classList.add('co-thanh');
   document.body.replaceChildren(d, k);
 }

@@ -19,7 +19,7 @@ import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { lapKhoi, tenPA, tron } from '../ui/khoi.mjs';
 
-export const VERSION = '0.4.1';
+export const VERSION = '0.4.2';
 const HOME = os.homedir();
 const split = v => String(v).split(path.delimiter).filter(Boolean);
 export const DATA = process.env.DOCLAB_DATA || (fs.existsSync(path.join(HOME, 'DataRam')) ? path.join(HOME, 'DataRam', 'doc-lab') : path.join(HOME, '.doc-lab'));
@@ -56,8 +56,8 @@ export function checkProject(project) {
 }
 // Pages written on another machine of the owner (a "máy phụ") are kept under <data>/may/<machine>/<project>/docs/trang, laid
 // out like a project, so the window shows them and saves the owner's answers with the code it uses for any project. The door
-// in app/may.mjs is the only code that writes those pages; `may.json` in such a folder says whose they are. A tool for agents
-// on this machine may read a copy and never writes one (khongBanSao): only the AI of that machine writes its pages.
+// in app/may.mjs is the only code that writes those pages; `may.json` in such a folder says whose they are. No tool for agents
+// on this machine reads a copy (cuaMayNay in app/tools.mjs) or writes one (khongBanSao): the AI of that machine reads and writes its pages.
 export const KHO_MAY = path.join(DATA, 'may');
 export const laBanSao = p => within(p, KHO_MAY);
 /** For the copy of another machine's project: that machine's name and the project's path there. null for a project of this machine. */

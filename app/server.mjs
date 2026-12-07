@@ -148,9 +148,15 @@ async function serveFile(res, abs, extraHeaders = {}) {
 // docs/trang of a project that has pages, and no hidden names.
 function duAnCoTrang(p) { const project = S.checkProject(p); if (!fs.existsSync(S.trangDir(project))) throw new S.DocError(`${project} has no docs/trang yet`, 'NOT_FOUND'); return project; }
 const KHUNG_TINH = "sandbox allow-scripts; default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; media-src data: blob:; font-src data:";
-// A stored HTML page that another machine sent is shown without running anything in it: a script there could, at one click of the
-// owner, put words of its own into the clipboard, and what the owner pastes into a chat is taken as the owner's word.
-const KHUNG_MAY_KHAC = "sandbox; default-src 'none'; style-src 'unsafe-inline'; img-src data: blob:; media-src data: blob:; font-src data:";
+// A stored HTML page sent by a machine the owner admitted is shown like one of this machine's, in the same locked frame: the owner
+// reads every machine's reports here and nowhere else, so a report has to work here (their decision, 2026-12-07). What that leaves
+// open, for a page of this machine as well: a script in the page can, at one click of the owner inside it, put words of its own into
+// the clipboard. Once the owner has removed a machine, its pages are shown without running anything in them.
+const KHUNG_DA_GO = "sandbox; default-src 'none'; style-src 'unsafe-inline'; img-src data: blob:; media-src data: blob:; font-src data:";
+// Removed or not is read from the list of admitted machines (app/may.mjs), and from the mark in the copy as well: the mark is what
+// the catalog shows, and one that could not be written, or was lost, must not let a removed machine's page run.
+const daGo = async (p, m) => !!m && (!!m.daGo || !(await may()).dangNhan(p));
+const vongCua = async (p, viec, vong) => { const r = await S.readVong(p, viec, vong); if (await daGo(p, r.may)) r.may.daGo = true; return r; };
 async function api(req, res, url, xa) {
   const q = Object.fromEntries(url.searchParams), route = `${req.method} ${url.pathname}`;
   switch (route) {
@@ -168,7 +174,7 @@ async function api(req, res, url, xa) {
     case 'DELETE /api/xa': { if (xa) return tro(res); const x = await xaMod(), wasOn = x.tat('asked to (DELETE /api/xa)', true); return send(res, 200, { ...x.xem(), wasOn }); }
     case 'GET /api/muc-luc': return send(res, 200, await S.mucLuc());
     case 'POST /api/mo': { const b = await json(req), p = duAnCoTrang(b.duAn); await S.rememberProject(p); await dongBoDuAn(); emit('mo', { duAn: p, viec: b.viec ?? null, vong: b.vong ?? null }); return send(res, 200, { ok: true, windows: soApp() }); }
-    case 'GET /api/vong': return send(res, 200, await S.readVong(duAnCoTrang(q.duAn), q.viec, q.vong));
+    case 'GET /api/vong': return send(res, 200, await vongCua(duAnCoTrang(q.duAn), q.viec, q.vong));
     case 'PUT /api/tra-loi': { const b = await json(req); return send(res, 200, await S.saveTraLoi(duAnCoTrang(q.duAn), q.viec, q.vong, b.traLoi, b.rev, typeof b.tao === 'string' ? b.tao : undefined)); }
     case 'POST /api/anh': return send(res, 200, await S.saveAnh(duAnCoTrang(q.duAn), q.viec, await readBody(req, 12 << 20)));
     // A picture of a page, shown inside the app's page. Never run as a page of its own.
@@ -177,9 +183,9 @@ async function api(req, res, url, xa) {
     // Always in a frame: as a window's own document its script could send that window to any address, and an app window shows
     // no address. A browser that asks for it as a document is sent to the page that frames it (ui/trang.js).
     case 'GET /api/html': {
-      const p = duAnCoTrang(q.duAn), r = await S.readVong(p, q.viec, q.vong);
+      const p = duAnCoTrang(q.duAn), r = await vongCua(p, q.viec, q.vong);
       if (req.headers['sec-fetch-dest'] === 'document') return send(res, 302, '', { Location: `/trang.html?duAn=${encodeURIComponent(p)}&viec=${encodeURIComponent(r.viec.id)}&vong=${r.vong.so}` });
-      return serveFile(res, S.vongFile(p, r.viec.id, r.vong.so, 'html'), { 'Content-Type': 'text/html; charset=utf-8', 'Content-Security-Policy': r.may ? KHUNG_MAY_KHAC : KHUNG_TINH });
+      return serveFile(res, S.vongFile(p, r.viec.id, r.vong.so, 'html'), { 'Content-Type': 'text/html; charset=utf-8', 'Content-Security-Policy': r.may?.daGo ? KHUNG_DA_GO : KHUNG_TINH });
     }
     case 'GET /api/events': {
       res.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-store', Connection: 'keep-alive', 'X-Accel-Buffering': 'no' });

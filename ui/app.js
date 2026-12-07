@@ -114,7 +114,7 @@ function napMucLuc() {
 
 /* ───────── các ô trang ───────── */
 // Trang lưu sẵn của chính máy này nằm thẳng trong ô, trong khung bị chốt. Trang lưu sẵn do máy khác gửi lên thì đi qua trang.html:
-// trang đó đặt một dòng của DOC.LAB lên trên và hiện nó mà không chạy chữ lệnh nào (ui/trang.js, hienTrangLuu).
+// trang đó đặt một dòng của DOC.LAB lên trên, nói trang của máy nào, rồi hiện nó trong cùng kiểu khung (ui/trang.js, hienTrangLuu).
 const quaTrang = x => x.v.loai === 'trang' || !!x.may;
 const duongTrang = x => { const q = `duAn=${encodeURIComponent(x.duAn)}&viec=${encodeURIComponent(x.viec)}&vong=${x.v.so}`; return quaTrang(x) ? `/trang.html?${q}` : `/api/html?${q}`; };
 function veO(i) {
