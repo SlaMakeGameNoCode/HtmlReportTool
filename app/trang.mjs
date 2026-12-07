@@ -11,7 +11,7 @@ import fs from 'node:fs';
 import fsp from 'node:fs/promises';
 import path from 'node:path';
 import crypto from 'node:crypto';
-import { DocError, banSao, checkNoiDung, checkPA, checkSo, duAnHien, duongMay, fail, khongBanSao, lanLuotBanSao, lapKhoi, motDong, now, readJSON, readJSONor, rememberProject, slug, tenPA, trangDir, viecDir, withLock, within, writeFileAtomic, writeJSON, DAI } from './store.mjs';
+import { DocError, banSao, checkNoiDung, checkPA, checkSo, duAnHien, duongHe, duongMay, fail, khongBanSao, lanLuotBanSao, lapKhoi, motDong, now, readJSON, readJSONor, rememberProject, slug, tenPA, trangDir, viecDir, withLock, within, writeFileAtomic, writeJSON, DAI } from './store.mjs';
 export * from './store.mjs';
 
 const viecFile = (project, viec) => path.join(viecDir(project, viec), 'viec.json');
@@ -143,6 +143,7 @@ export async function createRound(project, { viec, tenViec, ten, noiDung }) {
 export async function addHtml(project, { viec, tenViec, ten, tep }) {
   khongBanSao(project);
   if (typeof tep !== 'string' || !tep) fail('file: the path of an .html file');
+  tep = duongHe(tep);
   const src = path.isAbsolute(tep) ? path.resolve(tep) : path.resolve(project, tep);
   let st; try { st = await fsp.stat(src); } catch { fail(`${src}: no such file`, 'NOT_FOUND'); }
   if (!st.isFile() || !/\.html?$/i.test(src)) fail(`${src}: not an .html file`);

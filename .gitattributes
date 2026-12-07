@@ -1,0 +1,9 @@
+# Mọi file chữ được lấy về với dấu xuống dòng LF, trên máy nào cũng vậy. Git for Windows mặc định đổi sang CRLF lúc lấy về: khi đó
+# các file lệnh (bin/doc-lab) hỏng dưới Git Bash, và những phép so từng byte (skill đã cài so với file nguồn, file trang ở hai máy)
+# lệch nhau. File lệnh .cmd do bộ cài tự sinh ra trên máy, với CRLF, nên không nằm trong repo.
+* text=auto eol=lf
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.webp binary
+*.gif binary

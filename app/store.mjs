@@ -19,8 +19,8 @@ import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { lapKhoi, tenPA, tron } from '../ui/khoi.mjs';
 
-export const VERSION = '0.4.2';
-const HOME = os.homedir();
+export const VERSION = '0.5.0';
+const HOME = os.homedir(), WIN = process.platform === 'win32';
 const split = v => String(v).split(path.delimiter).filter(Boolean);
 export const DATA = process.env.DOCLAB_DATA || (fs.existsSync(path.join(HOME, 'DataRam')) ? path.join(HOME, 'DataRam', 'doc-lab') : path.join(HOME, '.doc-lab'));
 export const ROOTS = split(process.env.DOCLAB_ROOTS || HOME);
@@ -34,12 +34,22 @@ const fail = (m, code) => { throw new DocError(m, code); };
 const now = () => new Date().toISOString();
 
 /* ───────── paths ───────── */
+// On Windows one folder has many spellings: "c:\users\x", "C:/Users/X/", an 8.3 short name, a path through a junction or a
+// mapped drive. The native call gives the one spelling the system itself uses (case as on disk, long names, links followed); a
+// volume that does not serve that call falls back to the portable one.
+const thuc = f => { if (WIN) { try { return fs.realpathSync.native(f); } catch { /* not served there */ } } return fs.realpathSync(f); };
 function realish(p) { // realpath of the nearest existing ancestor, plus the rest
   let cur = path.resolve(p); const rest = [];
   for (;;) {
-    try { return path.join(fs.realpathSync(cur), ...rest); }
+    try { return path.join(thuc(cur), ...rest); }
     catch { const up = path.dirname(cur); if (up === cur) return path.resolve(p); rest.unshift(path.basename(cur)); cur = up; }
   }
+}
+/** A path as an agent may write it on Windows, where its shell is Git Bash: "/c/Users/x" names C:\Users\x. Left alone when it
+ *  exists as written, on any other system, and for every other form. */
+export function duongHe(p) {
+  const m = WIN && typeof p === 'string' ? /^\/([A-Za-z])(\/.*)?$/.exec(p) : null;
+  return m && !fs.existsSync(path.resolve(p)) ? `${m[1].toUpperCase()}:${m[2] || '/'}` : p;
 }
 const fold = s => (process.platform === 'win32' ? s.toLowerCase() : s);
 const within = (p, root) => { const r = fold(realish(p)), rr = fold(realish(root)); return r === rr || r.startsWith(rr.endsWith(path.sep) ? rr : rr + path.sep); };
@@ -47,11 +57,15 @@ const within = (p, root) => { const r = fold(realish(p)), rr = fold(realish(root
 /** The project folder, checked: absolute, an existing folder, inside the folders the app may use. */
 export function checkProject(project) {
   if (typeof project !== 'string' || !project.trim()) fail('project: pass the absolute path of the project folder');
+  project = duongHe(project);
   if (!path.isAbsolute(project)) fail(`${project}: use an absolute path for the project folder`);
-  const p = path.resolve(project);
+  let p = path.resolve(project);
   let st; try { st = fs.statSync(p); } catch { fail(`${p}: no such folder`, 'NOT_FOUND'); }
   if (!st.isDirectory()) fail(`${p} is not a folder`);
   if (![...ROOTS, KHO_MAY].some(root => within(p, root))) fail(`${p} is outside the folders DOC.LAB may use (${ROOTS.join(', ')}). Set DOCLAB_ROOTS to change that.`, 'FORBIDDEN');
+  // Windows: the one spelling of the folder, whatever the caller wrote. The path is remembered in the list of projects and, on a
+  // máy phụ, names the project on the máy chính: two spellings would be two projects there.
+  if (WIN) { try { p = fs.realpathSync.native(p); } catch { p = p.replace(/^[a-z]:/, o => o.toUpperCase()); } }
   return p;
 }
 // Pages written on another machine of the owner (a "máy phụ") are kept under <data>/may/<machine>/<project>/docs/trang, laid
@@ -103,11 +117,18 @@ export function slug(s, fallback = 'viec') {
 }
 async function readJSON(file) { return JSON.parse(await fsp.readFile(file, 'utf8')); }
 async function readJSONor(file, other) { try { return await readJSON(file); } catch (e) { if (e.code === 'ENOENT') return other; throw e; } }
+// Windows refuses to replace or delete a file for as long as another program holds it open without sharing it (a virus scanner
+// reading what was just written, an indexer, an editor): "not permitted" or "busy", for a moment. There such a step is tried again
+// for about two seconds before it is given up. Elsewhere it is done once, as before.
+const BAN_WIN = new Set(['EPERM', 'EACCES', 'EBUSY']), lai = e => WIN && BAN_WIN.has(e?.code);
+async function kienTri(lam, lan = 25) {
+  for (let i = 0; ; i++) { try { return await lam(); } catch (e) { if (!lai(e) || i >= lan) throw e; await new Promise(r => setTimeout(r, 10 + i * 5)); } }
+}
 async function writeFileAtomic(file, text) {
   await fsp.mkdir(path.dirname(file), { recursive: true });
   const tmp = `${file}.${process.pid}.${crypto.randomBytes(3).toString('hex')}.tmp`;
   await fsp.writeFile(tmp, text);
-  await fsp.rename(tmp, file);
+  try { await kienTri(() => fsp.rename(tmp, file)); } catch (e) { await fsp.rm(tmp, { force: true }).catch(() => {}); throw e; }
 }
 const writeJSON = (file, value) => writeFileAtomic(file, JSON.stringify(value, null, 1) + '\n');
 // One writer at a time per file, across processes (the app server, MCP servers, the command line).
@@ -117,13 +138,16 @@ async function withLock(file, fn) {
   for (let i = 0; ; i++) {
     try { const h = await fsp.open(lock, 'wx'); await h.close(); break; }
     catch (e) {
-      if (e.code !== 'EEXIST') throw e;
-      try { if (Date.now() - (await fsp.stat(lock)).mtimeMs > 15000) { await fsp.rm(lock, { force: true }); continue; } } catch { continue; }
+      // Windows says "not permitted" in place of "exists" while the lock of another writer is on its way out: a reason to wait
+      // too. Should it go on for five seconds, it is no lock: the folder cannot be written, and the error is passed on.
+      if (e.code !== 'EEXIST' && !lai(e)) throw e;
+      if (WIN && i > (e.code === 'EEXIST' ? 600 : 200)) throw e;
+      try { if (Date.now() - (await fsp.stat(lock)).mtimeMs > 15000) { await fsp.rm(lock, { force: true }); continue; } } catch { if (WIN) await new Promise(r => setTimeout(r, 25)); continue; }
       if (i > 200) fail(`${path.basename(file)} is being written by something else; try again`, 'BUSY');
       await new Promise(r => setTimeout(r, 25));
     }
   }
-  try { return await fn(); } finally { await fsp.rm(lock, { force: true }); }
+  try { return await fn(); } finally { await kienTri(() => fsp.rm(lock, { force: true })); }
 }
 // What is written into the copies of one machine's projects goes one at a time, inside the server process: a file that machine
 // sends, a job of it being set aside, the removal of the machine (all three in app/may.mjs), and what the server itself writes

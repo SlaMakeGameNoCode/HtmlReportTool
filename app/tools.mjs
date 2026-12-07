@@ -62,7 +62,7 @@ function server(method, p, payload) {
 }
 const viewer = async () => { const s = await server('GET', '/api/status'); return s && s.app === 'DOC.LAB' ? s : null; };
 const pause = ms => new Promise(r => setTimeout(r, ms));
-const detached = (cmd, args) => spawn(cmd, args, { detached: true, stdio: 'ignore', windowsHide: true }).on('error', () => {}).unref();
+const detached = (cmd, args, hide = true) => spawn(cmd, args, { detached: true, stdio: 'ignore', windowsHide: hide }).on('error', () => {}).unref();
 // The launcher script (bin/doc-lab) starts the server and opens an app window. It is a Linux shell script: elsewhere
 // open_viewer starts the server itself and opens the page in the default browser. DOCLAB_LAUNCH names another launcher;
 // DOCLAB_BROWSER names the command that opens a URL.
@@ -71,10 +71,20 @@ function findLauncher() {
   if (process.platform !== 'linux') return null;
   return [path.join(os.homedir(), '.local', 'bin', 'doc-lab'), path.join(S.APP_ROOT, 'bin', 'doc-lab')].find(f => fs.existsSync(f)) || null;
 }
+/** The command that opens `url` in the default browser, as [program, arguments]; null when there is none for this URL. No shell
+ *  takes part on any system. On Windows that matters: `cmd /c start` reads "&" and "%xx" in an address as its own syntax (the rest
+ *  of the address is cut off, and what follows an "&" runs as a command). There the system's own URL handler is started straight,
+ *  by its full path (a program of that name in the project folder is never the one that runs), and only for an http(s) address
+ *  without a space or a quote: that handler would open a file or start a program just as readily. */
+export function lenhMoUrl(url, he = process.platform, env = process.env) {
+  if (env.DOCLAB_BROWSER) return [env.DOCLAB_BROWSER, [url]];
+  if (he !== 'win32') return [he === 'darwin' ? 'open' : 'xdg-open', [url]];
+  if (!/^https?:\/\/[^\s"<>^|`]+$/.test(url)) return null;
+  return [path.win32.join(env.SystemRoot || env.windir || 'C:\\Windows', 'System32', 'rundll32.exe'), ['url.dll,FileProtocolHandler', url]];
+}
 function openInBrowser(url) {
-  if (process.env.DOCLAB_BROWSER) return detached(process.env.DOCLAB_BROWSER, [url]);
-  if (process.platform === 'win32') return detached('cmd', ['/c', 'start', '', url]);
-  return detached(process.platform === 'darwin' ? 'open' : 'xdg-open', [url]);
+  const l = lenhMoUrl(url);
+  if (l) detached(l[0], l[1], process.platform !== 'win32' || !!process.env.DOCLAB_BROWSER);   // the handler shows the browser the way it was itself started: never hidden
 }
 let opening = null, launchedAt = 0; // open_viewer: one launch at a time, and none while a window launched moments ago has not connected yet
 const STATUS = { 'cho-ban': 'waiting for the owner', 'cho-ai': 'sent by the owner', cu: 'closed', xem: 'read-only' };
@@ -83,9 +93,9 @@ const roundOut = v => ({ round: v.so, title: v.ten, kind: v.loai === 'trang' ? '
 async function pageOf(args, project) {
   if (!!args.content === !!args.content_file) throw new S.DocError('pass the page as "content" (an object) or as "content_file" (the path of a JSON file), not both');
   if (args.content) return args.content;
-  const file = path.isAbsolute(args.content_file) ? args.content_file : path.resolve(project, args.content_file);
+  const tep = S.duongHe(String(args.content_file)), file = path.isAbsolute(tep) ? tep : path.resolve(project, tep);
   let text; try { text = await fsp.readFile(file, 'utf8'); } catch { throw new S.DocError(`${file}: no such file`, 'NOT_FOUND'); }
-  try { return JSON.parse(text); } catch (e) { throw new S.DocError(`${file} is not JSON: ${e.message}`); }
+  try { return JSON.parse(text.replace(/^\uFEFF/, '')); } catch (e) { throw new S.DocError(`${file} is not JSON: ${e.message}`); }   // a byte order mark, as Windows editors write one, is no part of the page
 }
 
 // A project that is this DOC.LAB's copy of another machine's is not for the agents of this machine. The owner reads those pages in
@@ -161,6 +171,9 @@ export const IMPL = {
     if (args.job) { const meta = await S.readViec(project, args.job); if (args.round != null) { round = S.checkSo(args.round); if (!meta.vong.some(v => v.so === round)) throw new S.DocError(`job "${args.job}" has no round ${round}`, 'NOT_FOUND'); } }
     const p = await phu();
     if (p) return p.moTrang(project, args.job ?? null, round, openInBrowser);   // no window and no server on this machine: the page opens where the main machine shows it
+    // Windows: the app's server and window do not run there yet, only the máy phụ does. So nothing is started on a Windows machine
+    // that has not joined a main machine (a server somebody runs there by hand is used as on any system).
+    if (process.platform === 'win32' && !process.env.DOCLAB_LAUNCH && !(await viewer())) throw new S.DocError('The DOC.LAB window does not run on Windows yet, and this machine has not joined the DOC.LAB of a main machine, so there is nowhere to show the page. It is saved in the project folder. Join this machine first: doc-lab cai-dat noi <tên máy chính> (the pages written here go up then).');
     await S.rememberProject(project);
     const launcher = findLauncher(), serverFile = path.join(S.APP_ROOT, 'app', 'server.mjs'), page = `http://127.0.0.1:${S.PORT}/`;
     const byHand = launcher ? `"${launcher}"` : `node "${serverFile}"  (then open ${page} in a browser)`;

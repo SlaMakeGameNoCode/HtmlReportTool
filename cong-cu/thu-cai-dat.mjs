@@ -15,7 +15,7 @@ import { spawnSync } from 'node:child_process';
 import { GOC, THU, chay, cho, soThu } from './chung.mjs';
 
 const { kiem, ket } = soThu('bộ cài');
-const CONG = 8170, TEN = 'may-thu.mang-thu.ts.net', URL_MC = `http://127.0.0.1:${CONG}/`, BAN = '0.4.2';
+const CONG = 8170, TEN = 'may-thu.mang-thu.ts.net', URL_MC = `http://127.0.0.1:${CONG}/`, BAN = '0.5.0';
 const goc = path.join(THU, 'cai-dat'), nha = path.join(goc, 'nha'), gia = path.join(goc, 'gia'), ngoai = path.join(goc, 'du-an-ngoai');
 const BIN = path.join(goc, 'bin'), BIN_NODE = path.join(goc, 'bin-node'), BIN_HE = path.join(goc, 'bin-he'), NODE_GIA = path.join(BIN_NODE, 'node');
 const CAI = path.join(GOC, 'cai-dat.mjs'), LENH = path.join(nha, '.local/bin/doc-lab'), DU_LIEU = path.join(nha, '.doc-lab'), KE = path.join(DU_LIEU, 'cai-dat.json');
@@ -119,10 +119,15 @@ process.on('uncaughtException', async e => { console.log(`  HỎNG: bộ thử d
 /* 1) Từ chối trước khi làm bất cứ việc gì */
 await mayMoi();
 anh = chup(nha);
+// Windows: bộ cài chỉ cài kiểu máy phụ (lệnh noi; cong-cu/thu-windows.mjs thử phần đó). Lệnh cài bản đầy đủ thì dừng như trước, với mã 3.
 r = await cai([], { DOCLAB_THU_HE: 'win32' });
-kiem('máy không chạy Linux (Windows): dừng với mã 3, nói rõ Windows và macOS chưa được hỗ trợ, không ghi gì và không gọi lệnh nào', r.ma === 3 && /^dừng: Bộ cài DOC\.LAB mới chạy trên Linux\. Windows và macOS chưa được hỗ trợ\./.test(r.ra) && giongAnh(chup(nha), anh) && nhatKy().length === 0, r.ra + r.loi);
+kiem('Windows, lệnh cài bản đầy đủ: dừng với mã 3, nói rõ trên Windows mới có kiểu máy phụ và lệnh nào chạy được ở đó, không ghi gì và không gọi lệnh nào', r.ma === 3 && /^dừng: Trên Windows, DOC\.LAB mới chạy kiểu máy phụ: .* Lệnh vừa gọi chưa chạy trên Windows\. Ở đây chạy được: node cai-dat\.mjs noi <tên máy chính> \(cài hoặc cập nhật máy phụ\), và trên máy đã cài kiểu đó: node cai-dat\.mjs kiem , node cai-dat\.mjs go \. Chưa có gì trên máy bị đổi\.\n$/.test(r.ra) && giongAnh(chup(nha), anh) && nhatKy().length === 0, r.ra + r.loi);
 r = await cai(['tailscale'], { DOCLAB_THU_HE: 'darwin' });
 kiem('macOS: lệnh nào của bộ cài cũng dừng với mã 3', r.ma === 3 && giongAnh(chup(nha), anh) && nhatKy().length === 0, r.ra + r.loi);
+const maWin = [];
+for (const ts of [['kiem'], ['go'], ['tailscale'], ['nhieu-may'], ['--xem'], ['kiem', '--xem']]) { const k = await cai(ts, { DOCLAB_THU_HE: 'win32' }); maWin.push(`${k.ma}${/^dừng: Trên Windows, DOC\.LAB mới chạy kiểu máy phụ/.test(k.ra) ? '' : ' (lời khác)'}`); }
+r = await cai(['noi', 'may-chinh'], { DOCLAB_THU_HE: 'darwin' });
+kiem('Windows, máy chưa cài kiểu máy phụ: kiem, go, tailscale, nhieu-may và --xem đều dừng với mã 3 và cùng lời đó; macOS: lệnh noi cũng dừng với mã 3; không ghi gì và không gọi lệnh nào', maWin.every(m => m === '3') && r.ma === 3 && /^dừng: Bộ cài DOC\.LAB chạy trên Linux, và trên Windows cho riêng kiểu máy phụ \(node cai-dat\.mjs noi <tên máy chính>\)\. Hệ điều hành này chưa được hỗ trợ\. Chưa có gì được ghi lên máy\.\n$/.test(r.ra) && giongAnh(chup(nha), anh) && nhatKy().length === 0, [maWin, r.ra + r.loi]);
 const maSai = [];
 for (const ts of [['--thu-muc', path.join(goc, 'khong-co')], ['--them-skill', 'khong-co'], ['--them-skill', '../app'], ['--ho-so', path.join(goc, 'khong-co')], ['--la'], ['--thu-muc'], ['kiem', 'go']]) maSai.push((await cai(ts)).ma);
 kiem('tham số sai (thư mục không có, skill không có, tên skill có dấu chấm, cờ lạ, cờ thiếu giá trị, hai lệnh cùng lúc): mã 2, không ghi gì', maSai.every(m => m === 2) && giongAnh(chup(nha), anh) && nhatKy().length === 0, maSai);

@@ -17,7 +17,7 @@ import { GOC, MAU, PNG, THU, api, batMayChu, chay, cho, docJSON, goi, mayGia, mo
 const { kiem, ket } = soThu('nhiều máy');
 const goc = path.join(THU, 'nhieu-may'), CONG = 8171, CUA = 8172, IP = '127.0.0.2', IP_A = '127.0.0.3', IP_B = '127.0.0.4', IP_LA = '127.0.0.9';
 const MAY_A = { id: 'nMayA11CNTRL', ten: 'may-a', os: 'windows', taiKhoan: 'chu@thu.example' }, MAY_B = { id: 'nMayB22CNTRL', ten: 'may-b', os: 'linux', taiKhoan: 'nguoi-khac@thu.example' };
-const CHINH = { id: 'nChinh00CNTRL', ten: 'may-chinh', os: 'linux', ip: IP }, CAI = path.join(GOC, 'cai-dat.mjs'), BAN = '0.4.2';
+const CHINH = { id: 'nChinh00CNTRL', ten: 'may-chinh', os: 'linux', ip: IP }, CAI = path.join(GOC, 'cai-dat.mjs'), BAN = '0.5.0';
 const LENH_GIA = ['tailscale', 'claude', 'systemctl', 'loginctl', 'kwriteconfig6', 'qdbus-qt6', 'kbuildsycoca6', 'update-desktop-database', 'flatpak', 'xdg-open', 'sudo', 'firewall-cmd'];
 fs.rmSync(goc, { recursive: true, force: true });
 const byte = f => { try { return fs.readFileSync(f); } catch { return Buffer.alloc(0); } }, doc = f => byte(f).toString('utf8'), jp = chu => { try { return JSON.parse(chu) ?? {}; } catch { return {}; } };
@@ -599,8 +599,8 @@ try {
 /* 13) Bộ cài: các mã dừng của lệnh noi, hai lời từ chối đổi kiểu cài, gỡ máy phụ */
 const khongTS = m => { const d = path.join(m.goc, 'bin-khong-ts'); if (!co(d)) { fs.cpSync(m.bin, d, { recursive: true }); fs.rmSync(path.join(d, 'tailscale')); } return { PATH: m.env.PATH.replace(m.bin, d) }; };   // một PATH không có lệnh tailscale
 const D = mayPhu('may-d', IP_D), khoaD = [];
-x = [await D.cai(['noi']), await D.cai(['noi', 'ten sai!']), await D.cai(['noi', 'may-chinh'], { DOCLAB_THU_HE: 'win32' })];
-kiem('noi thiếu tên hoặc tên không hợp lệ: mã 2; trên hệ điều hành khác Linux: mã 3; chưa có gì được ghi lên máy', x[0].ma === 2 && x[1].ma === 2 && /không phải tên một máy trong mạng Tailscale/.test(x[1].ra) && x[2].ma === 3 && /mới chạy trên Linux/.test(x[2].ra) && !co(D.duLieu) && !co(D.lenh), x.map(k => `${k.ma} ${k.ra.trim()}`));
+x = [await D.cai(['noi']), await D.cai(['noi', 'ten sai!']), await D.cai(['noi', 'may-chinh'], { DOCLAB_THU_HE: 'darwin' })];
+kiem('noi thiếu tên hoặc tên không hợp lệ: mã 2; trên hệ điều hành không phải Linux hay Windows (macOS): mã 3; chưa có gì được ghi lên máy', x[0].ma === 2 && x[1].ma === 2 && /không phải tên một máy trong mạng Tailscale/.test(x[1].ra) && x[2].ma === 3 && /Hệ điều hành này chưa được hỗ trợ/.test(x[2].ra) && !co(D.duLieu) && !co(D.lenh), x.map(k => `${k.ma} ${k.ra.trim()}`));
 x = await D.cai(['noi', 'may-chinh'], khongTS(D));
 kiem('noi trên máy không có lệnh tailscale: mã 20, bảo cài Tailscale; phần công cụ đã cài, chưa có file nối và chưa gọi đi đâu', x.ma === 20 && coDong(x, /^dừng: Máy chưa có Tailscale\. Người dùng cài nó theo https:\/\/tailscale\.com\/download\/linux rồi đăng nhập bằng {2}sudo tailscale up {2}\(lệnh đó in ra một link để mở trong trình duyệt\); tài khoản miễn phí là đủ\. Xong thì chạy lại: doc-lab cai-dat noi may-chinh$/) && co(D.lenh) && !co(D.tepNoi), x.ra + x.loi);
 x = await D.cai(['noi', 'may-khac']); x2 = await D.cai(['noi', 'may-chinh']);
