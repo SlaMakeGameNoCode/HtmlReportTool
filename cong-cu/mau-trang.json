@@ -10,7 +10,7 @@
     { "k": "p", "c": "Câu trả lời cho lời trích ở trên nằm ngay dưới nó, thành một đoạn riêng." },
     { "k": "ul", "c": ["Mục thứ nhất của danh sách chấm.", "Mục thứ hai, có **chữ đậm** ở giữa."] },
     { "k": "ol", "c": ["Bước một.", "Bước hai.", "Bước ba."] },
-    { "k": "p", "c": "Một đường dẫn dài không có dấu cách, để thử việc xuống dòng: /var/mnt/data/Project/mot-du-an-co-ten-rat-dai/docs/trang/chon-mau-nen-cho-man-hinh-chinh/vong-1.tra-loi.json" }
+    { "k": "p", "c": "Một đường dẫn dài không có dấu cách, để thử việc xuống dòng: /home/ten-ban/du-an/mot-du-an-co-ten-rat-dai/docs/trang/chon-mau-nen-cho-man-hinh-chinh/vong-1.tra-loi.json" }
    ]
   },
   {

@@ -47,7 +47,7 @@ node cong-cu/trang-cho-chat.mjs <vong-<n>.json> <file .html>
 
 Các bộ thử lái Chrome (`thu-trang`, `thu-cua-so`, `thu-keo-tha`, `thu-man-hep`, và phần cửa sổ của `thu-nhieu-may`) dùng `WebSocket` có sẵn của Node, tức là cần Node 22 trở lên; app thì viết cho Node 20. Đo ngày 2026-12-06 trên một máy thử của GitHub chạy Node 20: bốn bộ đầu dừng với `WebSocket is not defined`. App chạy thật trên Node 20 thì chưa có lần thử nào đủ cả chín bộ: máy phát triển dùng Node 26. Hai bộ chạy được trên Windows, `thu-kho` và `thu-windows`, thì được chạy với cả Node 20 và Node 22 trên máy thử Windows của GitHub (xem "Máy phụ chạy Windows").
 
-Mọi bộ chạy trên dự án giả trong `~/DataRam/doc-lab-thu/`, cổng 8163 tới 8168 (bộ cài: 8170; bộ nhiều máy: 8171 tới 8179; bộ máy phụ Windows: 8169, 8175 và 8179; bộ chéo bản dùng lại 8171, 8172 và 8179; lần thử tay cũng dùng cổng 8169, nên không làm trong lúc bộ máy phụ Windows chạy), thư mục dữ liệu riêng. Không thử trên dự án thật và không dùng cổng 8161. Chrome không màn hình lấy ở `~/.t3/tools/chrome-headless-shell/`; máy khác thì đặt biến `DOCLAB_CHROME`.
+Mọi bộ chạy trên dự án giả trong `~/DataRam/doc-lab-thu/` (máy không có `~/DataRam` thì trong `doc-lab-thu/` của thư mục tạm hệ điều hành; đặt `DOCLAB_THU` để chọn chỗ khác), cổng 8163 tới 8168 (bộ cài: 8170; bộ nhiều máy: 8171 tới 8179; bộ máy phụ Windows: 8169, 8175 và 8179; bộ chéo bản dùng lại 8171, 8172 và 8179; lần thử tay cũng dùng cổng 8169, nên không làm trong lúc bộ máy phụ Windows chạy), thư mục dữ liệu riêng. Không thử trên dự án thật và không dùng cổng 8161. Chrome không màn hình lấy ở `~/.t3/tools/chrome-headless-shell/`; máy khác thì đặt biến `DOCLAB_CHROME`.
 
 Các phép thử thao tác như người dùng (bấm chuột, kéo chuột bôi đen, gõ phím, dán ảnh) rồi đọc file trong dự án giả để xem thứ vừa làm đã lưu đúng chưa. `ui/trang.js` và `ui/app.js` là module nên phép thử không đọc được biến bên trong; nó chỉ nhìn DOM và file.
 
@@ -575,6 +575,6 @@ Thử skill bằng agent mới, mỗi agent một tình huống, trên dự án 
 
 ## Git
 
-Remote `origin` là repo công khai `SlaMakeGameNoCode/HtmlReportTool` trên GitHub, đi qua bí danh SSH `github-htmlreporttool` (khoá deploy riêng của repo này trong `~/.ssh/config`). Thư mục `docs/` nằm trong `.gitignore`: nó chứa các trang trao đổi có lời và ảnh của chủ dự án, chưa đưa lên repo công khai cho tới khi chủ dự án quyết. Stage theo đường dẫn, không `git add -A`.
+Remote `origin` là repo công khai `SlaMakeGameNoCode/HtmlReportTool` trên GitHub. Thư mục `docs/` nằm trong `.gitignore`: nó chứa các trang trao đổi có lời và ảnh của chủ dự án, chưa đưa lên repo công khai cho tới khi chủ dự án quyết. Stage theo đường dẫn, không `git add -A`.
 
 Hai loại nhánh trên `origin` chỉ phục vụ việc thử trên Windows, và không bao giờ được gộp vào nhánh nào: `thu-windows/...` là mã cần thử cộng một commit thêm thư mục `.github` (workflow của máy thử), và `ket-qua-windows` là nhật ký của lần chạy gần nhất, bị đẩy đè mỗi lần. Xem "Máy phụ chạy Windows", đoạn "Thử ở đâu".

@@ -8,7 +8,8 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 export const GOC = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-export const THU = process.env.DOCLAB_THU || path.join(os.homedir(), 'DataRam', 'doc-lab-thu');
+// Máy có ~/DataRam (thư mục trên đĩa dành cho file tạm lớn) thì thử ở đó; máy khác thì ở thư mục tạm của hệ điều hành.
+export const THU = process.env.DOCLAB_THU || (fs.existsSync(path.join(os.homedir(), 'DataRam')) ? path.join(os.homedir(), 'DataRam', 'doc-lab-thu') : path.join(os.tmpdir(), 'doc-lab-thu'));
 export const nghi = ms => new Promise(r => setTimeout(r, ms));
 export async function cho(dk, ms = 8000, ten = 'điều kiện') {
   const het = Date.now() + ms;

@@ -5,7 +5,7 @@ import path from 'node:path';
 import os from 'node:os';
 import assert from 'node:assert/strict';
 
-const GOC = path.join(os.homedir(), 'DataRam', 'doc-lab-thu', 'kho');
+const GOC = path.join(process.env.DOCLAB_THU || (fs.existsSync(path.join(os.homedir(), 'DataRam')) ? path.join(os.homedir(), 'DataRam', 'doc-lab-thu') : path.join(os.tmpdir(), 'doc-lab-thu')), 'kho');
 fs.rmSync(GOC, { recursive: true, force: true }); fs.mkdirSync(path.join(GOC, 'du-an'), { recursive: true });
 process.env.DOCLAB_DATA = path.join(GOC, 'data'); process.env.DOCLAB_ROOTS = GOC;
 const S = await import('../app/trang.mjs');
