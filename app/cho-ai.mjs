@@ -39,7 +39,12 @@ async function chay() {
   }
   log(`waiting side started (pid ${process.pid})`);
   const batDau = Date.now(), hong = new Map();   // hong: how many times T3 Code did not take the message of a round
+  // The app was updated while this ran (git pull): this process still runs the old code. It hands over to a new one, which loads
+  // the files as they are now, and ends.
+  const MA = ['cho-ai.mjs', 'phu.mjs', 'trang.mjs', 'store.mjs'].map(t => path.join(S.APP_ROOT, 'app', t)), dauMa = () => MA.map(f => fs.statSync(f, { throwIfNoEntry: false })?.mtimeMs || 0).join();
+  const maLucDau = dauMa();
   for (;;) {
+    if (dauMa() !== maLucDau) { log('the app was updated: handing over to a waiting side that runs the new code'); fs.rmSync(P.TEP_NHIP, { force: true }); await P.batCho().catch(() => {}); return; }
     const c = P.cauHinh();
     if (!c) return log('this machine is no longer joined to a máy chính: stopping');
     if (Date.now() - batDau > SONG) return log('3 days are over: stopping (the next doc-lab tool call starts it again if a page waits)');

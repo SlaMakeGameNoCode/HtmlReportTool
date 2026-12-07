@@ -17,7 +17,7 @@ import { GOC, MAU, PNG, THU, api, batMayChu, chay, cho, docJSON, goi, mayGia, mo
 const { kiem, ket } = soThu('nhiều máy');
 const goc = path.join(THU, 'nhieu-may'), CONG = 8171, CUA = 8172, IP = '127.0.0.2', IP_A = '127.0.0.3', IP_B = '127.0.0.4', IP_LA = '127.0.0.9';
 const MAY_A = { id: 'nMayA11CNTRL', ten: 'may-a', os: 'windows', taiKhoan: 'chu@thu.example' }, MAY_B = { id: 'nMayB22CNTRL', ten: 'may-b', os: 'linux', taiKhoan: 'nguoi-khac@thu.example' };
-const CHINH = { id: 'nChinh00CNTRL', ten: 'may-chinh', os: 'linux', ip: IP }, CAI = path.join(GOC, 'cai-dat.mjs'), BAN = '0.6.3';
+const CHINH = { id: 'nChinh00CNTRL', ten: 'may-chinh', os: 'linux', ip: IP }, CAI = path.join(GOC, 'cai-dat.mjs'), BAN = '0.6.4';
 const LENH_GIA = ['tailscale', 'claude', 'systemctl', 'loginctl', 'kwriteconfig6', 'qdbus-qt6', 'kbuildsycoca6', 'update-desktop-database', 'flatpak', 'xdg-open', 'sudo', 'firewall-cmd'];
 fs.rmSync(goc, { recursive: true, force: true });
 const byte = f => { try { return fs.readFileSync(f); } catch { return Buffer.alloc(0); } }, doc = f => byte(f).toString('utf8'), jp = chu => { try { return JSON.parse(chu) ?? {}; } catch { return {}; } };
@@ -1001,6 +1001,18 @@ x = await traLoiMC(banA, VW, 1, { chon: { 'mau-nen': 0 }, ghi: [], gui: Date.now
 const daGoiExe = await cho(() => exeGoi().length > 0, 10000, 'chương trình của T3 Code được gọi').then(() => true, () => false), gExe = exeGoi();
 kiem('lệnh t3 là file .cmd như T3 Code viết trên Windows: DOC.LAB không chạy file đó mà chạy thẳng chương trình nó gọi (đường dẫn có dấu cách và ngoặc), kèm script CLI trong kho .asar, các tham số thread send, và các biến file đó đặt', r.ma === 0 && x.ma === 200 && daGoiExe && gExe.length === 1
   && JSON.stringify(gExe[0].ts.slice(0, 4)) === JSON.stringify([CLI_T3, 'thread', 'send', TID2]) && /^Tôi trả lời xong trên DOC\.LAB: việc “Hỏi qua T3 trên Windows”, vòng 1\./.test(gExe[0].ts[4] || '') && gExe[0].e === '1' && gExe[0].h === NHA_T3 && gExe[0].l === '1' && t3Goi().length === 1, [gExe, r.loi || r.kq?.mainMachine]);
+await cho(() => !choSong(), 8000, 'tiến trình chờ thoát').catch(() => {});
+// App được cập nhật (git pull) trong lúc tiến trình chờ chạy: nó nhường chỗ cho một tiến trình mới chạy mã mới, rồi thoát
+r = await A.goi('create_round', { project: A.duAn, job_title: 'Hỏi lúc cập nhật', content: MAU() }, { T3CODE_THREAD_ID: TID2, T3CODE_CLI_PATH: CMD_T3, DOCLAB_CHO_NHIP_MS: '400' });
+const VU = String(r.kq?.job);
+await cho(choSong, 5000, 'tiến trình chờ').catch(() => {});
+const pidCu = dj(NHIP_A).pid, tepMa = path.join(GOC, 'app', 'cho-ai.mjs'), mtMa = fs.statSync(tepMa).mtime;
+fs.utimesSync(tepMa, new Date(), new Date());
+const doiTT = await cho(() => { const p = dj(NHIP_A).pid; if (!p || p === pidCu || !choSong()) return false; try { process.kill(pidCu, 0); return false; } catch { return true; } }, 8000, 'tiến trình mới thay').then(() => true, () => false);
+fs.utimesSync(tepMa, mtMa, mtMa);   // trả lại giờ sửa của file: tiến trình mới thấy file đổi lần nữa thì lại nhường, không sao
+x = await traLoiMC(banA, VU, 1, { chon: { 'mau-nen': 0 }, ghi: [], gui: Date.now() }, 0);
+const daGoiMoi = await cho(() => exeGoi().length > 1, 12000, 'lời nhắn của vòng mới').then(() => true, () => false);
+kiem('file mã của app đổi trong lúc tiến trình chờ chạy: tiến trình cũ thoát, một tiến trình mới thay nó, và tiến trình mới vẫn gửi được lời nhắn khi chủ dự án bấm gửi', doiTT && daGoiMoi && exeGoi()[1]?.ts?.[4]?.includes('“Hỏi lúc cập nhật”'), [doiTT, exeGoi()]);
 await cho(() => !choSong(), 8000, 'tiến trình chờ thoát').catch(() => {});
 // File .cmd nói gì khác dạng đó thì không lấy gì từ nó: dòng chạy có biến, có lệnh ghép, chương trình không có trên máy, đường dẫn tương đối
 const { lenhTuCmd } = await import(path.join(GOC, 'app', 'trang.mjs'));
