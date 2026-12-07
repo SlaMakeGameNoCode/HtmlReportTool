@@ -27,7 +27,16 @@ const TAT_CA = [
   ['bộ cài: chạy thẳng file claude.cmd', [['cai-dat.mjs', "if (!f || !WIN || !/\\.(cmd|bat)$/i.test(f)) return f ? [f] : null;", "if (f) return [f]; if (!f) return null;"]]],
   ['bộ cài: đăng ký MCP bằng file doc-lab.cmd', [['cai-dat.mjs', "const MCP_DONG = WIN ? [TL.node, LENH_MJS, 'mcp'] : [LENH, 'mcp']", "const MCP_DONG = WIN ? [LENH_CMD, 'mcp'] : [LENH, 'mcp']"]]],
   ['bộ cài: đường dẫn in ra nằm trong dấu nháy đơn', [['cai-dat.mjs', "/[$`\"]/.test(d) ? q(d) : `\"${d}\"`; };", "q(d); };"]]],
-  ['app: open_viewer trên máy Windows chưa nối vẫn bật máy chủ', [['app/tools.mjs', "    if (process.platform === 'win32' && !process.env.DOCLAB_LAUNCH && !(await viewer())) throw", "    if (false) throw"]]],
+  ['app: open_viewer trên máy Windows cài kiểu máy phụ mà chưa nối vẫn bật máy chủ', [['app/tools.mjs', "    if (process.platform === 'win32' && !process.env.DOCLAB_LAUNCH && kieuPhu() && !(await viewer())) throw", "    if (false) throw"]]],
+  // Máy chính chạy Windows (mục 18 của bộ thử).
+  ['may-chinh: cửa tìm lệnh tên "tailscale" như trên Linux', [['app/may.mjs', "WIN ? 'tailscale.exe' : 'tailscale'", "'tailscale'"]]],
+  ['may-chinh: open_viewer trên Windows không chạy lệnh doc-lab', [['app/tools.mjs', "if (process.platform === 'win32') { const f = [", "if (process.platform === 'win32') { return null; const f = ["]]],
+  ['may-chinh: open_viewer từ chối mọi máy Windows không có máy chủ đang chạy', [['app/tools.mjs', "kieuPhu() && !(await viewer())) throw", "!(await viewer())) throw"]]],
+  ['may-chinh: lối tắt không có danh sách ID của Shell', [['app/loi-tat.mjs', "  const ds = dsID(dich);", "  const ds = null;"]]],
+  ['may-chinh: cửa sổ trình duyệt bị ẩn', [['app/khoi-dong.mjs', "'--disable-popup-blocking'], APP_LOG, false);", "'--disable-popup-blocking'], APP_LOG, true);"]]],
+  ['may-chinh: stop giết máy chủ thay vì bảo nó tự tắt', [['app/khoi-dong.mjs', 'const r = await fetch(`${URL_}api/dung`', 'const r = 0 && await fetch(`${URL_}api/dung`']]],
+  ['may-chinh: may-chu không bật lại máy chủ khi nó chết', [['app/khoi-dong.mjs', 'if (ma === 0) { bo(); return 0; }', 'if (true) { bo(); return 0; }']]],
+  ['may-chinh: lối tắt mở cửa sổ thường', [['cai-dat.mjs', 'moTa, thuNho: true });', 'moTa, thuNho: false });']]],
   ['lệnh doc-lab gui để lại một tiến trình chạy ngầm sau khi xong việc', [['bin/doc-lab.mjs', "const TEP_NAY = fileURLToPath(import.meta.url), DIR = path.resolve(path.dirname(TEP_NAY), '..'), lenh = process.argv[2];", "const TEP_NAY = fileURLToPath(import.meta.url), DIR = path.resolve(path.dirname(TEP_NAY), '..'), lenh = process.argv[2];\nif (lenh === 'gui') (await import('node:child_process')).spawn(process.execPath, ['-e', 'setTimeout(() => {}, 150000)'], { detached: true, stdio: 'ignore', windowsHide: true, env: { ...process.env, NODE_OPTIONS: '' } }).unref();"]]],
 ];
 // Giữa hai lượt: tắt thứ còn nghe ở ba cổng của bộ thử, và mọi tiến trình còn chạy từ thư mục thử (một đột biến có thể để lại chúng).

@@ -28,6 +28,8 @@ jobs:
         run: |
           node .github/chay-thu.cjs node22 thu-windows
           node .github/chay-thu.cjs node22 thu-kho
+          node .github/chay-thu.cjs node22 thu-cho-gui
+          node .github/do-hook.cjs || true
       - name: Đo cách kết thúc một file .cmd, việc xoá một tên thứ hai của node.exe, và các chỗ thử lại của kho
         shell: bash
         timeout-minutes: 12
@@ -83,7 +85,7 @@ jobs:
         shell: bash
         timeout-minutes: 50
         continue-on-error: true
-        run: node .github/dot-bien.cjs
+        run: node .github/dot-bien.cjs node22 "^may-chinh:"
       - name: Đưa nhật ký về nhánh ket-qua-windows, kèm kết quả đột biến
         if: always() && hashFiles('.github/khong-dot-bien') == ''
         shell: bash
