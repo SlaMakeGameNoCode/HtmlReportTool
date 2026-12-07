@@ -1,0 +1,64 @@
+// DOC.LAB, Windows: dựng file lối tắt (.lnk) mà không cần chương trình nào khác. Bộ cài (cai-dat.mjs) ghi hai lối tắt trên một máy
+// chính chạy Windows: mục DOC.LAB trong menu Start, và lối tắt trong thư mục Startup giữ máy chủ chạy từ lúc đăng nhập.
+// Cách quen thuộc để tạo lối tắt là gọi WScript.Shell qua PowerShell hay một file .vbs; app không bao giờ chạy shell hay file lệnh
+// (PHAT-TRIEN.md, "Không shell nào"), nên file được viết thẳng theo định dạng Shell Link của Microsoft ([MS-SHLLINK]):
+//   phần đầu 76 byte · LinkInfo (đường dẫn của chương trình, cả bản ANSI lẫn bản Unicode) · các chuỗi (mô tả, thư mục làm việc,
+//   tham số, biểu tượng), viết bằng UTF-16 · một khối EnvironmentVariableDataBlock mang lại đường dẫn chương trình · bốn byte 0.
+// Không có danh sách ID của Shell (LinkTargetIDList): Windows tìm chương trình theo LinkInfo, và tự dựng lại danh sách đó khi cần.
+// Cùng một đầu vào thì ra đúng cùng các byte (không có giờ, không có số ổ đĩa), nên bộ cài so file đang có với file nó sẽ ghi.
+
+const CLSID = Buffer.from('0114020000000000c000000000000046', 'hex');   // 00021401-0000-0000-C000-000000000046
+const CO = { HasLinkInfo: 0x2, HasName: 0x4, HasWorkingDir: 0x10, HasArguments: 0x20, HasIconLocation: 0x40, IsUnicode: 0x80, HasExpString: 0x200 };
+const u16 = s => Buffer.from(s, 'utf16le');
+// Chữ ANSI chỉ được dùng khi đường dẫn là ASCII thuần; Windows đọc bản Unicode đi kèm, nên ký tự khác viết thành "?" ở bản ANSI.
+const ansi = s => Buffer.from(String(s).replace(/[^\x20-\x7e]/g, '?'), 'latin1');
+const so32 = n => { const b = Buffer.alloc(4); b.writeUInt32LE(n >>> 0); return b; };
+const chuoi = s => { const b = u16(s), d = Buffer.alloc(2); d.writeUInt16LE(s.length); return Buffer.concat([d, b]); };   // CountCharacters, rồi các ký tự (không có ký tự kết thúc)
+
+/** Một file .lnk trỏ tới chương trình `dich` (đường dẫn đầy đủ). `thamSo`: chuỗi tham số, viết sẵn dấu nháy. `thuMuc`: thư mục làm
+ *  việc. `bieuTuong`: file .ico. `moTa`: chữ hiện khi trỏ chuột vào. `thuNho`: mở cửa sổ thu nhỏ, không lấy tiêu điểm (một chương trình
+ *  dòng lệnh chạy rồi thoát ngay thì không có cửa sổ nào hiện ra trước mặt người dùng). */
+export function lnk({ dich, thamSo = '', thuMuc = '', bieuTuong = '', moTa = '', thuNho = false }) {
+  if (!/^[A-Za-z]:\\/.test(dich) && !/^\\\\/.test(dich) && !dich.startsWith('/')) throw new Error(`lối tắt cần đường dẫn đầy đủ của chương trình, không phải "${dich}"`);
+  for (const s of [dich, thamSo, thuMuc, bieuTuong, moTa]) if (s.length > 1024 || /[\0\r\n]/.test(s)) throw new Error('một chuỗi của lối tắt quá dài hoặc có ký tự điều khiển');
+  let co = CO.HasLinkInfo | CO.IsUnicode | CO.HasExpString;
+  if (moTa) co |= CO.HasName;
+  if (thuMuc) co |= CO.HasWorkingDir;
+  if (thamSo) co |= CO.HasArguments;
+  if (bieuTuong) co |= CO.HasIconLocation;
+  // Phần đầu: kích thước, CLSID, cờ, thuộc tính file (ARCHIVE), ba mốc giờ để 0, cỡ file 0, chỉ số biểu tượng 0, cách mở cửa sổ,
+  // phím tắt 0, ba trường để dành.
+  const dau = Buffer.alloc(76);
+  dau.writeUInt32LE(76, 0); CLSID.copy(dau, 4); dau.writeUInt32LE(co, 20); dau.writeUInt32LE(0x20, 24);
+  dau.writeUInt32LE(thuNho ? 7 : 1, 60);   // SW_SHOWMINNOACTIVE, hoặc SW_SHOWNORMAL
+  // LinkInfo: phần đầu dài 0x24 (có hai vị trí của bản Unicode), một VolumeID tối giản (ổ cố định, số ổ 0, nhãn rỗng), rồi đường dẫn.
+  const vol = Buffer.concat([so32(17), so32(3), so32(0), so32(16), Buffer.from([0])]);
+  const goc = Buffer.concat([ansi(dich), Buffer.from([0])]), duoi = Buffer.from([0]), gocU = Buffer.concat([u16(dich), Buffer.alloc(2)]), duoiU = Buffer.alloc(2);
+  const viTri = [0x24, 0x24 + vol.length]; viTri.push(viTri[1] + goc.length); viTri.push(viTri[2] + duoi.length); viTri.push(viTri[3] + gocU.length);
+  const thanInfo = Buffer.concat([vol, goc, duoi, gocU, duoiU]);
+  // Kích thước · cỡ phần đầu · cờ VolumeIDAndLocalBasePath · VolumeID · LocalBasePath · (không có đường mạng) · CommonPathSuffix ·
+  // LocalBasePathUnicode · CommonPathSuffixUnicode
+  const info = Buffer.concat([so32(0x24 + thanInfo.length), so32(0x24), so32(1), so32(viTri[0]), so32(viTri[1]), so32(0), so32(viTri[2]), so32(viTri[3]), so32(viTri[4]), thanInfo]);
+  const chu = Buffer.concat([moTa ? chuoi(moTa) : Buffer.alloc(0), thuMuc ? chuoi(thuMuc) : Buffer.alloc(0), thamSo ? chuoi(thamSo) : Buffer.alloc(0), bieuTuong ? chuoi(bieuTuong) : Buffer.alloc(0)]);
+  // EnvironmentVariableDataBlock: 0x314 byte, chữ ký 0xA0000001, 260 byte ANSI, 520 byte Unicode.
+  const env = Buffer.alloc(0x314); env.writeUInt32LE(0x314, 0); env.writeUInt32LE(0xA0000001, 4); ansi(dich).copy(env, 8, 0, 259); u16(dich).copy(env, 268, 0, 518);
+  return Buffer.concat([dau, info, chu, env, Buffer.alloc(4)]);
+}
+
+/** Đọc lại một file .lnk do hàm trên viết (cho bộ cài và phép thử): { dich, thamSo, thuMuc, bieuTuong, moTa, thuNho }, hoặc null. */
+export function docLnk(b) {
+  try {
+    if (b.length < 80 || b.readUInt32LE(0) !== 76 || !b.subarray(4, 20).equals(CLSID)) return null;
+    const co = b.readUInt32LE(20), o = { thuNho: b.readUInt32LE(60) === 7, dich: '', thamSo: '', thuMuc: '', bieuTuong: '', moTa: '' };
+    let k = 76;
+    if (co & 0x1) k += 2 + b.readUInt16LE(k);
+    if (co & CO.HasLinkInfo) { const n = b.readUInt32LE(k), h = b.readUInt32LE(k + 4); if (h >= 0x24) { const s = k + b.readUInt32LE(k + 28); let e = s; while (b.readUInt16LE(e)) e += 2; o.dich = b.toString('utf16le', s, e); } k += n; }
+    const doc1 = () => { const n = b.readUInt16LE(k), s = b.toString('utf16le', k + 2, k + 2 + n * 2); k += 2 + n * 2; return s; };
+    if (co & CO.HasName) o.moTa = doc1();
+    if (co & 0x8) doc1();
+    if (co & CO.HasWorkingDir) o.thuMuc = doc1();
+    if (co & CO.HasArguments) o.thamSo = doc1();
+    if (co & CO.HasIconLocation) o.bieuTuong = doc1();
+    return o;
+  } catch { return null; }
+}
