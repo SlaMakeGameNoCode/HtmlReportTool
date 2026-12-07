@@ -303,6 +303,22 @@ try {
     const b4 = await cr.moTrang('file://' + tepBV); await b4.co("document.querySelectorAll('.to').length === 1");
     kiem('bản lưu .html không mang video, chỉ có dòng báo mở trong DOC.LAB', await b4.js("!document.querySelector('video') && !!document.querySelector('.video-thieu')"));
   }
+
+  /* 16) Ô Cài đặt của cửa sổ app: tiếng Anh và giao diện tối, đổi ngay ở cửa sổ app và ở trang đang mở trong ô, không nạp lại */
+  const app = await cr.moTrang(`${mt.url}?duAn=${encodeURIComponent(mt.duAn)}&viec=${viec}&vong=1`);
+  const KH = '.o-trang[data-o="0"] iframe';
+  await app.co(`document.querySelector('${KH}') && document.querySelector('${KH}').contentDocument?.querySelectorAll('.to').length > 0`);
+  const chon = (id, gt) => app.js(`(() => { const s = document.getElementById('${id}'); s.value = '${gt}'; s.dispatchEvent(new Event('change', { bubbles: true })); return true; })()`);
+  kiem('mặc định: trình duyệt báo tiếng Việt thì giao diện tiếng Việt, nền sáng', await app.js("document.querySelector('[data-xem=\"du-an\"]').textContent") === 'Theo dự án' && await app.js("document.documentElement.dataset.giaoDien") === 'sang');
+  await app.js(`(document.querySelector('${KH}').contentWindow.__chuaNapLai = true, 1)`);
+  await chon('chon-nn', 'en');
+  kiem('chọn English: chữ của cửa sổ app đổi ngay', await app.co("document.querySelector('[data-xem=\"du-an\"]').textContent === 'By project' && document.getElementById('chia').textContent === 'Split' && document.documentElement.lang === 'en'").then(() => true, () => false));
+  kiem('chọn English: trang trong ô đổi theo mà không nạp lại; nhãn phương án và mục cũng tiếng Anh, nội dung AI viết giữ nguyên', await app.co("document.getElementById('gui').textContent.startsWith('Sen') && window.__chuaNapLai === true", KH).then(() => true, () => false) &&
+    await app.js("(() => { const pa = document.querySelector('[data-to=\"mau-nen\"] [data-pa=\"0\"]'); return pa.querySelector('.muc-ten').textContent === 'Option A' && [...pa.querySelectorAll('.nhan')].some(n => n.textContent === 'Consequences') && document.getElementById('tt').textContent.includes('of 3 questions chosen') && document.getElementById('tt').textContent.includes(', 1 question, 1 comment.'); })()", KH), await app.js("document.getElementById('tt').textContent", KH));
+  await chon('chon-gd', 'toi');
+  kiem('chọn Tối: cửa sổ app và trang trong ô cùng sang nền tối', await app.co("document.documentElement.dataset.giaoDien === 'toi'").then(() => true, () => false) && await app.co("document.documentElement.dataset.giaoDien === 'toi' && getComputedStyle(document.body).backgroundColor === 'rgb(16, 20, 27)'", KH).then(() => true, () => false));
+  await chon('chon-nn', 'tu-dong'); await chon('chon-gd', 'sang');
+  kiem('trở về Tự động và Sáng: tiếng Việt, nền sáng, ở cả hai nơi', await app.co("document.querySelector('[data-xem=\"du-an\"]').textContent === 'Theo dự án' && document.documentElement.dataset.giaoDien === 'sang'").then(() => true, () => false) && await app.co("document.documentElement.dataset.giaoDien === 'sang' && document.getElementById('gui').textContent.includes('AI') && !document.getElementById('gui').textContent.startsWith('Sen')", KH).then(() => true, () => false));
   kiem('không trang nào ném lỗi JavaScript', cr.loiTrang.length === 0, cr.loiTrang);
   ok = 1;
 } catch (e) { console.log('  DỪNG GIỮA CHỪNG: ' + (e.stack || e)); }
