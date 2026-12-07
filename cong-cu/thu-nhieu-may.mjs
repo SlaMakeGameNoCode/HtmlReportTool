@@ -17,7 +17,7 @@ import { GOC, MAU, PNG, THU, api, batMayChu, chay, cho, docJSON, goi, mayGia, mo
 const { kiem, ket } = soThu('nhiều máy');
 const goc = path.join(THU, 'nhieu-may'), CONG = 8171, CUA = 8172, IP = '127.0.0.2', IP_A = '127.0.0.3', IP_B = '127.0.0.4', IP_LA = '127.0.0.9';
 const MAY_A = { id: 'nMayA11CNTRL', ten: 'may-a', os: 'windows', taiKhoan: 'chu@thu.example' }, MAY_B = { id: 'nMayB22CNTRL', ten: 'may-b', os: 'linux', taiKhoan: 'nguoi-khac@thu.example' };
-const CHINH = { id: 'nChinh00CNTRL', ten: 'may-chinh', os: 'linux', ip: IP }, CAI = path.join(GOC, 'cai-dat.mjs'), BAN = '0.6.2';
+const CHINH = { id: 'nChinh00CNTRL', ten: 'may-chinh', os: 'linux', ip: IP }, CAI = path.join(GOC, 'cai-dat.mjs'), BAN = '0.6.3';
 const LENH_GIA = ['tailscale', 'claude', 'systemctl', 'loginctl', 'kwriteconfig6', 'qdbus-qt6', 'kbuildsycoca6', 'update-desktop-database', 'flatpak', 'xdg-open', 'sudo', 'firewall-cmd'];
 fs.rmSync(goc, { recursive: true, force: true });
 const byte = f => { try { return fs.readFileSync(f); } catch { return Buffer.alloc(0); } }, doc = f => byte(f).toString('utf8'), jp = chu => { try { return JSON.parse(chu) ?? {}; } catch { return {}; } };
@@ -983,6 +983,30 @@ x = await traLoiMC(banA, VT3, 2, { chon: { 'mau-nen': 1 }, ghi: [], gui: Date.no
 r = await A.goi('get_answers', { project: A.duAn, job: VT3 }, ENV_T3);
 await nghi(2000);
 kiem('AI đã tự đọc câu trả lời (get_answers) trước khi tiến trình chờ kịp báo: không lời nhắn nào đi cho lần gửi đó, và tiến trình chờ thoát', r.ma === 0 && r.kq.round === 2 && !!r.kq.sentAt && t3Goi().length === 1 && await cho(() => !choSong(), 8000, 'thoát').then(() => true, () => false), [t3Goi(), r.kq?.round]);
+
+// Lệnh t3 như T3 Code viết trên Windows: một file .cmd đặt vài biến rồi chạy chương trình của app kèm script CLI nằm trong kho .asar.
+// DOC.LAB không chạy file .cmd: nó đọc file đó và tự chạy chương trình ấy, với các biến ấy. Chương trình giả ghi lại tham số và biến.
+const APP_T3 = path.join(A.goc, 'Programs', 't3code'), EXE_T3 = path.join(APP_T3, 'T3 Code (Beta).exe'), CLI_T3 = path.join(APP_T3, 'resources', 'server.asar', 'apps', 'server', 'dist', 'bin.mjs');
+const NHA_T3 = path.join(A.goc, '.t3'), CMD_T3 = path.join(NHA_T3, 'bin', 't3.cmd'), EXE_NK = path.join(A.goc, 'exe-gia.jsonl'), GHI_EXE = path.join(A.goc, 'exe-gia.mjs');
+fs.mkdirSync(path.dirname(EXE_T3), { recursive: true }); fs.mkdirSync(path.dirname(CMD_T3), { recursive: true });
+fs.writeFileSync(GHI_EXE, `import fs from 'node:fs'; fs.appendFileSync(${JSON.stringify(EXE_NK)}, JSON.stringify({ ts: process.argv.slice(2), e: process.env.ELECTRON_RUN_AS_NODE, h: process.env.T3CODE_HOME, l: process.env.T3CODE_DESKTOP_CLI_LAUNCHER }) + '\\n');\n`);
+fs.writeFileSync(EXE_T3, `#!/bin/sh\nexec node ${JSON.stringify(GHI_EXE)} "$@"\n`, { mode: 0o755 });
+fs.writeFileSync(CMD_T3, ['@echo off', 'rem Written by T3 Code: runs the desktop app\'s bundled t3 CLI.', 'setlocal EnableExtensions DisableDelayedExpansion', `set "T3CODE_CLI_PATH=${CMD_T3}"`, `if not defined T3CODE_HOME set "T3CODE_HOME=${NHA_T3}"`, 'set "ELECTRON_RUN_AS_NODE=1"', 'set "T3CODE_DESKTOP_CLI_LAUNCHER=1"',
+  `if exist "${EXE_T3}" goto run`, 'echo T3 Code has moved or been removed. Open the app once to update this command. 1>&2', 'exit /b 127', ':run', `"${EXE_T3}" "${CLI_T3}" %*`, 'set "t3_exit=%ERRORLEVEL%"', 'exit /b %t3_exit%', ''].join('\r\n'));
+const TID2 = 'bbbbbbbb-cccc-4ddd-8eee-ffffffffffff', exeGoi = () => doc(EXE_NK).trim().split('\n').filter(Boolean).map(jp);
+r = await A.goi('create_round', { project: A.duAn, job_title: 'Hỏi qua T3 trên Windows', content: MAU() }, { T3CODE_THREAD_ID: TID2, T3CODE_CLI_PATH: CMD_T3, DOCLAB_CHO_NHIP_MS: '400' });
+const VW = String(r.kq?.job);
+await cho(choSong, 5000, 'tiến trình chờ').catch(() => {});
+x = await traLoiMC(banA, VW, 1, { chon: { 'mau-nen': 0 }, ghi: [], gui: Date.now() }, 0);
+const daGoiExe = await cho(() => exeGoi().length > 0, 10000, 'chương trình của T3 Code được gọi').then(() => true, () => false), gExe = exeGoi();
+kiem('lệnh t3 là file .cmd như T3 Code viết trên Windows: DOC.LAB không chạy file đó mà chạy thẳng chương trình nó gọi (đường dẫn có dấu cách và ngoặc), kèm script CLI trong kho .asar, các tham số thread send, và các biến file đó đặt', r.ma === 0 && x.ma === 200 && daGoiExe && gExe.length === 1
+  && JSON.stringify(gExe[0].ts.slice(0, 4)) === JSON.stringify([CLI_T3, 'thread', 'send', TID2]) && /^Tôi trả lời xong trên DOC\.LAB: việc “Hỏi qua T3 trên Windows”, vòng 1\./.test(gExe[0].ts[4] || '') && gExe[0].e === '1' && gExe[0].h === NHA_T3 && gExe[0].l === '1' && t3Goi().length === 1, [gExe, r.loi || r.kq?.mainMachine]);
+await cho(() => !choSong(), 8000, 'tiến trình chờ thoát').catch(() => {});
+// File .cmd nói gì khác dạng đó thì không lấy gì từ nó: dòng chạy có biến, có lệnh ghép, chương trình không có trên máy, đường dẫn tương đối
+const { lenhTuCmd } = await import(path.join(GOC, 'app', 'trang.mjs'));
+const cmdThu = (ten, dong) => { const f = path.join(A.goc, `${ten}.cmd`); fs.writeFileSync(f, ['@echo off', 'set "ELECTRON_RUN_AS_NODE=1"', 'set "PATH=C:\\khac"', ...dong, ''].join('\r\n')); return lenhTuCmd(f, {}); };
+x = [cmdThu('bien', [`"${EXE_T3}" "%APPDATA%\\x.mjs" %*`]), cmdThu('ghep', [`"${EXE_T3}" "${CLI_T3}" %* & calc`]), cmdThu('khong-co', [`"${path.join(A.goc, 'khong-co.exe')}" "${CLI_T3}" %*`]), cmdThu('tuong-doi', [`"${EXE_T3}" "bin.mjs" %*`]), cmdThu('dung', [`"${EXE_T3}" "${CLI_T3}" %*`])];
+kiem('đọc file .cmd: dòng chạy có biến %…%, có lệnh ghép sau %*, chương trình không có trên máy, hay tham số là đường dẫn tương đối thì không lấy gì; dạng đúng thì lấy chương trình, tham số, và chỉ các biến của T3 Code và Electron (không lấy PATH)', x.slice(0, 4).every(k => k === null) && JSON.stringify(x[4]) === JSON.stringify({ lenh: [EXE_T3, CLI_T3], env: { ELECTRON_RUN_AS_NODE: '1' } }), x);
 
 /* 15) Không khoá nào của máy nào nằm ngoài file nối của chính máy đó */
 tatCaNK.push(mc.nhatKy());

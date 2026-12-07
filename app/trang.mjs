@@ -70,19 +70,49 @@ const threadT3 = () => (T3_ID.test(process.env.T3CODE_THREAD_ID || '') ? process
 const phienCC = () => (T3_ID.test(process.env.CLAUDE_CODE_SESSION_ID || '') ? process.env.CLAUDE_CODE_SESSION_ID.toLowerCase() : null);
 export const laThreadT3 = id => typeof id === 'string' && T3_ID.test(id);
 // The `t3` command of T3 Code on this machine: the one T3 Code named for this process (T3CODE_CLI_PATH), else `t3` on PATH, else
-// ~/.t3/bin/t3. Returns [program, ...its first arguments], or null. Never a .cmd or .bat file (running one is running cmd.exe on a
-// command line it reads as a language of its own); a JavaScript file is run with the Node running this.
+// ~/.t3/bin/t3. Returns { lenh: [program, ...its first arguments], env: { variables to set } }, or null.
+// A .cmd or .bat file is never run: running one is running cmd.exe on a command line it reads as a language of its own (a "&" or
+// "%" in a path or in the message becomes a command there). On Windows T3 Code writes its `t3` command as such a file
+// (%USERPROFILE%\.t3\bin\t3.cmd), which only sets a few variables and starts the app's own program with the CLI's script. So the
+// file is read instead (lenhTuCmd), and that program is started directly, with those variables. Nothing of any one machine is
+// written here: the paths come from the file T3 Code wrote on the machine this runs on.
+const laTep = f => { try { return fs.statSync(f).isFile(); } catch { return false; } };
+/** What a .cmd file of the shape T3 Code writes runs: { lenh, env }, or null when the file says anything else. Taken from it: the
+ *  `set "NAME=value"` lines of the T3 Code and Electron variables (`if not defined NAME set …` only when the variable is not set
+ *  yet), and the last line made only of quoted absolute paths followed by %*: an existing .exe, then its arguments. A line with a
+ *  variable (%…%) or any other text is not taken. */
+export function lenhTuCmd(f, envDang = process.env) {
+  let chu; try { chu = fs.readFileSync(f, 'utf8'); } catch { return null; }
+  if (chu.length > 65536) return null;
+  const env = {};
+  for (const m of chu.matchAll(/^[ \t]*(?:if not defined (\w+) +)?set +"(\w+)=([^"\r\n%]*)"[ \t]*\r?$/gim)) {
+    const [, dk, k, v] = m;
+    if (!/^(T3CODE_\w+|ELECTRON_RUN_AS_NODE)$/.test(k) || (dk && dk !== k) || (dk && envDang[k])) continue;
+    env[k] = v;
+  }
+  const dong = chu.split(/\r?\n/).map(d => d.trim()).filter(d => /^"[^"%\r\n]+"(?:[ \t]+"[^"%\r\n]+")*[ \t]+%\*$/.test(d)).at(-1);
+  if (!dong) return null;
+  const ts = [...dong.matchAll(/"([^"]+)"/g)].map(m => m[1]);
+  // The arguments need only be absolute paths: the CLI's script lies inside the app's archive (…\resources\server.asar\…), which only
+  // the app's own program reads as a folder.
+  if (!/\.exe$/i.test(ts[0]) || !path.isAbsolute(ts[0]) || !laTep(ts[0]) || ts.slice(1).some(t => !path.isAbsolute(t))) return null;
+  return { lenh: ts, env };
+}
 export function lenhT3() {
-  const ten = process.platform === 'win32' ? ['t3.exe', 't3.js', 't3'] : ['t3'];
-  const f = [process.env.T3CODE_CLI_PATH, ...(process.env.PATH || '').split(path.delimiter).filter(Boolean).flatMap(d => ten.map(t => path.join(d, t))), ...ten.map(t => path.join(os.homedir(), '.t3', 'bin', t))]
-    .find(x => x && path.isAbsolute(x) && !/\.(cmd|bat)$/i.test(x) && (() => { try { return fs.statSync(x).isFile(); } catch { return false; } })());
-  return !f ? null : /\.[cm]?js$/i.test(f) ? [process.execPath, f] : [f];
+  const win = process.platform === 'win32', ten = win ? ['t3.exe', 't3.cmd', 't3.js', 't3'] : ['t3'];
+  for (const f of [process.env.T3CODE_CLI_PATH, ...(process.env.PATH || '').split(path.delimiter).filter(Boolean).flatMap(d => ten.map(t => path.join(d, t))), ...ten.map(t => path.join(os.homedir(), '.t3', 'bin', t))]) {
+    if (!f || !path.isAbsolute(f) || !laTep(f)) continue;
+    if (/\.(cmd|bat)$/i.test(f)) { const l = lenhTuCmd(f); if (l) return l; continue; }
+    if (win && !/\.(exe|[cm]?js)$/i.test(f)) continue;   // a file Windows cannot start by itself (the sh script for Git Bash)
+    return { lenh: /\.[cm]?js$/i.test(f) ? [process.execPath, f] : [f], env: {} };
+  }
+  return null;
 }
 /** Posts `chu` into the T3 Code thread `thread` with the `t3` command (no shell). Resolves, or rejects with T3 Code's own words. */
 export function guiT3(thread, chu) {
   const l = lenhT3();
   if (!l) return Promise.reject(new DocError('the t3 command of T3 Code is not on this machine', 'NOT_FOUND'));
-  return new Promise((xong, hong) => execFile(l[0], [...l.slice(1), 'thread', 'send', thread, chu], { timeout: 20000, windowsHide: true }, (e, _out, err) => {
+  return new Promise((xong, hong) => execFile(l.lenh[0], [...l.lenh.slice(1), 'thread', 'send', thread, chu], { timeout: 20000, windowsHide: true, env: { ...process.env, ...l.env } }, (e, _out, err) => {
     if (!e) return xong();
     hong(new DocError(`T3 Code did not take the message (${String(err || e.message).trim().split('\n').pop().slice(0, 200)})`, 'BAD'));
   }));
