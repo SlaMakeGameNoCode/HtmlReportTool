@@ -354,10 +354,49 @@ function chepThuMuc(a, b) {
   }
 }
 
+/* ───────── Claude Code: hook Stop đánh thức phiên khi chủ dự án bấm "Gửi cho AI" ───────── */
+// Claude Code chạy lệnh của hook qua shell: Linux là bash, Windows là Git Bash hoặc cmd. Đường dẫn Windows được viết bằng dấu "/" trong
+// dấu nháy kép (qw), cách viết cả hai đọc như nhau; Linux trong dấu nháy đơn. Lệnh chỉ có hai đường dẫn do bộ cài biết: Node và file.
+const HOOK_LENH = WIN ? `${qw(TL.node)} ${qw(path.join(APP, 'app', 'cho-gui.mjs'))}` : `${q(TL.node)} ${q(path.join(APP, 'app', 'cho-gui.mjs'))}`;
+const tepCaiDat = h => path.join(h, 'settings.json');
+/** settings.json của một hồ sơ: { j, thut, cuoi } (j là {} khi file chưa có), hoặc { loi } khi file có mà không đọc ra một đối tượng
+ *  JSON: file đó không bao giờ bị ghi đè. `thut` và `cuoi`: cách thụt dòng và dòng trống cuối file đang có, để ghi lại theo đúng kiểu đó. */
+function docCaiDat(h) {
+  const f = tepCaiDat(h), chu = doc(f);
+  if (chu === null) return coDo(f) ? { loi: 'có mà không đọc được' } : { j: {}, thut: 2, cuoi: '\n' };
+  let j; try { j = JSON.parse(chu.replace(/^\uFEFF/, '')); } catch (e) { return { loi: `không phải JSON hợp lệ (${e.message})` }; }
+  if (!j || typeof j !== 'object' || Array.isArray(j)) return { loi: 'không phải một đối tượng JSON' };
+  if (j.hooks !== undefined && (!j.hooks || typeof j.hooks !== 'object' || Array.isArray(j.hooks))) return { loi: 'có khoá "hooks" không phải một đối tượng' };
+  if (j.hooks?.Stop !== undefined && !Array.isArray(j.hooks.Stop)) return { loi: 'có "hooks.Stop" không phải một danh sách' };
+  const m = /\n([ \t]+)"/.exec(chu);
+  return { j, thut: m ? (m[1][0] === '\t' ? '\t' : m[1].length) : 2, cuoi: chu.endsWith('\n') ? '\n' : '' };
+}
+const laHookNay = (x, lenh) => !!x && typeof x === 'object' && x.type === 'command' && x.command === lenh;
+const coHook = (j, lenh) => (j.hooks?.Stop || []).some(e => Array.isArray(e?.hooks) && e.hooks.some(x => laHookNay(x, lenh) && x.asyncRewake === true));
+/** Ghi hook của DOC.LAB vào settings.json của hồ sơ `h`: bỏ mọi hook mang một lệnh trong `bo` (bản cũ của chính nó), rồi thêm `lenh`
+ *  (null: chỉ bỏ). Hook khác của người dùng, và mọi khoá khác của file, được giữ nguyên. File được ghi ra file tạm rồi đổi tên. */
+function datHook(h, lenh, bo) {
+  const d = docCaiDat(h);
+  if (d.loi) throw new Error(`${tepCaiDat(h)} ${d.loi}; bộ cài không ghi đè file đó. Sửa nó cho đúng JSON (Claude Code đọc nó lúc mở phiên), rồi chạy lại`);
+  const j = d.j, bo1 = [...bo, ...(lenh ? [lenh] : [])], stop = [];
+  for (const e of j.hooks?.Stop || []) {
+    if (!Array.isArray(e?.hooks) || !e.hooks.some(x => bo1.some(l => laHookNay(x, l)))) { stop.push(e); continue; }
+    const con = e.hooks.filter(x => !bo1.some(l => laHookNay(x, l)));
+    if (con.length) stop.push({ ...e, hooks: con });
+  }
+  if (lenh) stop.push({ hooks: [{ type: 'command', command: lenh, asyncRewake: true }] });
+  if (stop.length) j.hooks = { ...(j.hooks || {}), Stop: stop };
+  else if (j.hooks) { delete j.hooks.Stop; if (!Object.keys(j.hooks).length) delete j.hooks; }
+  const f = tepCaiDat(h), mode = (() => { try { return fs.statSync(f).mode & 0o777; } catch { return 0o600; } })();
+  // Gỡ xong mà file chỉ còn {}: nó do chính bộ cài tạo (hoặc rỗng như vậy từ trước), bỏ đi cũng như còn.
+  if (!lenh && !Object.keys(j).length) { fs.rmSync(f, { force: true }); return; }
+  ghi(f, JSON.stringify(j, null, d.thut) + d.cuoi, mode);
+}
+
 /* ───────── cài, cập nhật, và kiểm (lệnh kiem đi cùng các bước này nhưng không làm gì) ───────── */
 // `phu`: máy phụ. Chỉ có lệnh doc-lab, skill và đăng ký MCP; không có mục menu, biểu tượng, luật cửa sổ hay dịch vụ.
 async function cai(phu = PHU) {
-  const co1 = { tep: [], mcp: [], kwin: false };   // những gì đang ở đúng chỗ, để ghi vào bản kê
+  const co1 = { tep: [], mcp: [], hook: {}, kwin: false };   // những gì đang ở đúng chỗ, để ghi vào bản kê
   // Lệnh doc-lab
   await viec(`lệnh doc-lab (${WIN ? `${gon(BIN)}: doc-lab.cmd cho cmd và PowerShell, doc-lab cho Git Bash, doc-lab.mjs` : gon(LENH)})`, () => {
     for (const [f, noiDung] of TEP_LENH) {
@@ -409,9 +448,19 @@ async function cai(phu = PHU) {
     const r = claude(h, 'add', '--scope', 'user', 'doc-lab', '--', ...MCP_DONG);
     if (r.ma !== 0) throw new Error(`${(r.loi || r.ra).trim() || 'lệnh claude không chạy được'}. Tự đăng ký bằng: ${lenhTay(h)}`);
   }, () => co1.mcp.push(h));
+  // Hook Stop đánh thức phiên Claude Code khi chủ dự án bấm "Gửi cho AI" (app/cho-gui.mjs), trong settings.json của từng hồ sơ.
+  for (const h of hoSoMCP) await viec(`hook đánh thức phiên khi chủ dự án bấm "Gửi cho AI", hồ sơ ${gon(h)} (${gon(tepCaiDat(h))})`, () => {
+    const d = docCaiDat(h);
+    if (d.loi) return `${gon(tepCaiDat(h))} ${d.loi}`;
+    const cu = ke.hook?.[h];
+    return !coHook(d.j, HOOK_LENH) ? 'chưa có' : cu && cu !== HOOK_LENH && coHook(d.j, cu) ? 'còn hook trỏ tới chỗ cũ của app' : '';
+  }, () => datHook(h, HOOK_LENH, [ke.hook?.[h]].filter(Boolean)), () => { co1.hook[h] = HOOK_LENH; });
+  // Lần này không đặt được hook ở một hồ sơ (settings.json hỏng): bản kê vẫn nhớ hook cũ ở đó, để go còn gỡ được nó.
+  // Giữ thứ tự hồ sơ như lần đầu, để bản kê không đổi chỉ vì thứ tự.
+  co1.hook = Object.fromEntries(hoSoMCP.map(h => [h, co1.hook[h] ?? ke.hook?.[h]]).filter(([, l]) => l));
   // Bản kê: thứ lệnh kiem và lệnh go dựa vào. Không có khoá, không có link trong đó. Máy phụ: ghi kiểu cài và tên máy chính.
-  const moi = phu ? { app: APP, version: VERSION, kieu: 'phu', mayChinh: mayChinh || ke.mayChinh, thietLap: TL, tep: co1.tep, mcp: co1.mcp }
-    : { app: APP, version: VERSION, thietLap: TL, tep: gop(co1.tep, (ke.tep || []).filter(f => f === DICH_VU && coDo(f))), mcp: co1.mcp, kwin: co1.kwin, xa: !!ke.xa, ...(ke.nhieuMay ? { nhieuMay: true } : {}) };
+  const moi = phu ? { app: APP, version: VERSION, kieu: 'phu', mayChinh: mayChinh || ke.mayChinh, thietLap: TL, tep: co1.tep, mcp: co1.mcp, hook: co1.hook }
+    : { app: APP, version: VERSION, thietLap: TL, tep: gop(co1.tep, (ke.tep || []).filter(f => f === DICH_VU && coDo(f))), mcp: co1.mcp, hook: co1.hook, kwin: co1.kwin, xa: !!ke.xa, ...(ke.nhieuMay ? { nhieuMay: true } : {}) };
   await viec(`bản kê cài đặt (${gon(KE)})`, () => (!ke.app ? 'chưa có' : ke.app !== APP ? `đang ghi app nằm ở ${ke.app}` : ke.version !== VERSION ? `đang ghi bản ${ke.version}, còn file của app là bản ${VERSION}` : lenh === 'kiem' || JSON.stringify(ke) === JSON.stringify(moi) ? '' : 'cần ghi lại'), () => ghi(KE, JSON.stringify(moi, null, 1) + '\n'));
   if (lenh === 'noi') return;   // phần còn lại của lệnh noi (xin vào DOC.LAB của máy chính) nằm ở hàm noi
   // Máy chủ đang chạy: bộ cài không tự khởi động lại nó. Máy phụ không có máy chủ.
@@ -771,6 +820,11 @@ async function go() {
   // Windows: máy chủ thoát với mã 0 khi được bảo tắt, nên lệnh đang giữ nó chạy (doc-lab may-chu) cũng thôi theo.
   const tatMayChu = () => (WIN ? chay(TL.node, [chayDuoc(LENH_MJS) ? LENH_MJS : path.join(APP, 'bin', 'doc-lab.mjs'), 'stop'], { han: 30000 }) : chay(chayDuoc(LENH) ? LENH : path.join(APP, 'bin', 'doc-lab'), ['stop']));
   if (!(WIN && PHU) && await trangThai()) await bo('máy chủ DOC.LAB đang chạy (tắt nó)', async () => { tatMayChu(); if (await cho(async () => !(await trangThai()) && !(WIN && giuPid()), 8000) !== true) throw new Error(`máy chủ chưa tắt; tắt bằng: ${DL_GOI} stop`); });
+  for (const [h, lenh] of Object.entries(ke.hook || {})) {   // chỉ hook của DOC.LAB: hook khác của người dùng được giữ
+    const d = docCaiDat(h);
+    if (d.loi) { if (coDo(tepCaiDat(h))) { hong++; in1('lỗi', `gỡ hook của DOC.LAB, hồ sơ ${gon(h)}: ${tepCaiDat(h)} ${d.loi}; bộ cài không ghi đè file đó. Sửa nó cho đúng JSON rồi chạy lại, hoặc tự bỏ khỏi "hooks" > "Stop" mục có lệnh: ${lenh}`); } continue; }
+    if (Array.isArray(d.j.hooks?.Stop) && d.j.hooks.Stop.some(e => Array.isArray(e?.hooks) && e.hooks.some(x => laHookNay(x, lenh)))) await bo(`hook đánh thức phiên của DOC.LAB, hồ sơ ${gon(h)} (${gon(tepCaiDat(h))})`, () => datHook(h, null, [lenh]));
+  }
   for (const h of ke.mcp || []) {   // trước khi xoá lệnh doc-lab: lệnh claude còn hỏi tới nó
     if (!CLAUDE_LENH) boQua(`đăng ký máy chủ MCP ở hồ sơ ${gon(h)}`, `${CLAUDE ? `bộ cài không chạy được lệnh claude của máy (${CLAUDE})` : 'không thấy lệnh claude'}. Tự gỡ bằng: ${lenhTay(h, 'go')}`);
     else if (mcpDung(mcpDang(h))) await bo(`đăng ký máy chủ MCP doc-lab, hồ sơ ${gon(h)}`, () => { const r = claude(h, 'remove', 'doc-lab', '-s', 'user'); if (r.ma !== 0) throw new Error(`${(r.loi || r.ra).trim()}. Tự gỡ bằng: ${lenhTay(h, 'go')}`); });
