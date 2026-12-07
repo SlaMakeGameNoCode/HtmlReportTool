@@ -3,6 +3,7 @@
 //   node cong-cu/thu-trang.mjs
 import fs from 'node:fs';
 import path from 'node:path';
+import { spawnSync } from 'node:child_process';
 import { MAU, api, batMayChu, cho, docJSON, goi, moChrome, moiTruong, nghi, soThu } from './chung.mjs';
 
 const { kiem, ket } = soThu('trang làm việc');
@@ -48,6 +49,25 @@ try {
   await t.go('xem ảnh này'); await t.bam('[data-luu]');
   kiem('câu hỏi kèm ảnh nằm trong file; ảnh là một file trong thư mục anh của việc', await choFile(d => d.ghi.length === 2 && d.ghi[1].loai === 'hoi' && d.ghi[1].khoi === 'mo-dau/chung' && d.ghi[1].anh.length === 1 && fs.existsSync(path.join(thuMuc, d.ghi[1].anh[0])), 'câu hỏi kèm ảnh'));
   kiem('ảnh hiện trong ghi chú đã lưu', await t.co("(() => { const i = document.querySelector('.ghi.hoi .anh img'); return i && i.naturalWidth === 40; })()").then(() => true, () => false));
+
+  /* 3b) Bấm vào ảnh: ảnh mở thành lớp phủ riêng; cuộn chuột để phóng, kéo để dời, Esc hay bấm ra ngoài để đóng */
+  const XEM = "document.getElementById('xem-anh')", TF = `${XEM}.querySelector('img').style.transform`;
+  const chuot = (type, x, y, them = {}) => cr.lenh('Input.dispatchMouseEvent', { type, x, y, button: 'left', clickCount: 1, ...them }, t.s);
+  const cuonTruoc = await t.js('window.scrollY');
+  await t.bam('.ghi.hoi .anh img');
+  kiem('bấm vào ảnh: lớp phủ hiện, ảnh vừa màn ở cỡ thật (ảnh nhỏ không bị phóng mờ)', await t.co(`!${XEM}.hidden && ${XEM}.querySelector('.xa-ti').textContent === '100 %'`).then(() => true, () => false));
+  await chuot('mouseWheel', 750, 450, { deltaX: 0, deltaY: -400 }); await nghi(80);
+  const ti = await t.js(`${XEM}.querySelector('.xa-ti').textContent`);
+  kiem('cuộn chuột lên là phóng to, trang bên dưới không cuộn', parseInt(ti) > 150 && await t.js('window.scrollY') === cuonTruoc, { ti });
+  const tf1 = await t.js(TF);
+  await chuot('mousePressed', 750, 450); for (let i = 1; i <= 4; i++) await chuot('mouseMoved', 750 + 20 * i, 450 + 10 * i, { buttons: 1 }); await chuot('mouseReleased', 830, 490); await nghi(60);
+  kiem('kéo để dời ảnh, nhả ra sau khi kéo thì lớp phủ vẫn mở', await t.js(TF) !== tf1 && !(await t.js(`${XEM}.hidden`)), { tf1, tf2: await t.js(TF) });
+  await t.bam('#xem-anh [data-xa="vua"]');
+  kiem('nút Vừa màn đưa ảnh về cỡ vừa màn', await t.js(`${XEM}.querySelector('.xa-ti').textContent`) === '100 %');
+  await t.phimTat('Escape', 'Escape');
+  kiem('Esc đóng lớp phủ', await t.js(`${XEM}.hidden && !document.documentElement.classList.contains('dang-xem-anh')`));
+  await t.bam('.ghi.hoi .anh img'); await chuot('mousePressed', 20, 20); await chuot('mouseReleased', 20, 20); await nghi(60);
+  kiem('bấm ra ngoài ảnh thì đóng, và không có ghi chú nào bị đụng tới', await t.js(`${XEM}.hidden && document.querySelectorAll('.ghi').length === 2`));
 
   /* 4) Chọn phương án; mất con trỏ rồi gõ tiếp; ý thêm cho câu hỏi */
   await t.bam('[data-tab="1"]');
@@ -249,6 +269,40 @@ try {
   const tran2 = [];
   for (const w of [1500, 700, 400]) { await b2.rong(w); for (let i = 1; i < 4; i++) { await b2.js(`document.querySelector('[data-tab="${i}"]').click()`); await nghi(40); if (await b2.js('document.documentElement.scrollWidth > document.documentElement.clientWidth')) tran2.push(`${w}px tab ${i}`); } }
   kiem('bản lưu có phương án thêm và phương án của chủ dự án: không có thanh kéo ngang ở 1500, 700, 400', tran2.length === 0, tran2);
+
+  /* 14) Ảnh AI đưa vào trang (ảnh chụp lỗi, ảnh so sánh): bấm vào là mở lớp xem ảnh to, cả trên trang lẫn trong bản lưu .html */
+  const hinh = path.join(mt.duAn, 'hinh-loi.png');
+  fs.writeFileSync(hinh, Buffer.from((await cr.lenh('Page.captureScreenshot', { format: 'png' }, b2.s)).data, 'base64'));
+  await goi(mt, 'create_round', { project: mt.duAn, job_title: 'Báo cáo có ảnh', content: { tab: [{ id: 'bc', nhan: 'Báo cáo', ten: 'Ảnh chụp lỗi', khoi: [{ k: 'p', c: 'Ảnh chụp lúc lỗi:' }, { k: 'anh', tep: 'hinh-loi.png', chu: 'Màn hình lúc lỗi' }] }] } });
+  const pa = await cr.moTrang(`${mt.url}trang.html?duAn=${encodeURIComponent(mt.duAn)}&viec=bao-cao-co-anh&vong=1`);
+  await pa.co("document.querySelector('.hinh-anh img')?.complete");
+  await pa.bam('.hinh-anh img');
+  kiem('ảnh trong nội dung của AI: bấm vào thì lớp xem ảnh to mở, ảnh thu vừa màn (dưới 100 %)', await pa.co("!document.getElementById('xem-anh').hidden && parseInt(document.querySelector('#xem-anh .xa-ti').textContent) < 100").then(() => true, () => false));
+  await cr.lenh('Input.dispatchMouseEvent', { type: 'mouseWheel', x: 700, y: 400, deltaX: 0, deltaY: -500 }, pa.s); await nghi(80);
+  kiem('cuộn chuột trên ảnh của AI là phóng to', parseInt(await pa.js("document.querySelector('#xem-anh .xa-ti').textContent")) >= 100);
+  await pa.phimTat('Escape', 'Escape');
+  const tepBC = path.join(mt.duAn, 'docs/trang/bao-cao-co-anh/vong-1.html');
+  await cho(() => fs.existsSync(tepBC), 6000, 'bản lưu của báo cáo có ảnh');
+  const b3 = await cr.moTrang('file://' + tepBC); await b3.co("document.querySelector('.hinh-anh img')?.complete");
+  await b3.bam('.hinh-anh img');
+  kiem('bản lưu .html: bấm vào ảnh cũng mở lớp xem ảnh to', await b3.co("!document.getElementById('xem-anh').hidden && document.querySelector('#xem-anh img').naturalWidth > 0").then(() => true, () => false));
+
+  /* 15) Video trong trang: trình phát hiện, đọc được độ dài, tua được (máy chủ trả từng đoạn); bản lưu .html chỉ có dòng báo */
+  const vdTep = path.join(mt.duAn, 'thu.webm');
+  const ff = spawnSync('ffmpeg', ['-v', 'error', '-f', 'lavfi', '-i', 'testsrc2=s=320x180:d=3:r=15', '-c:v', 'libvpx-vp9', '-b:v', '200k', '-y', vdTep]);
+  if (ff.status !== 0) console.log('  (bỏ qua phần video: máy không có ffmpeg)');
+  else {
+    await goi(mt, 'create_round', { project: mt.duAn, job_title: 'Báo cáo có video', content: { tab: [{ id: 'bc', nhan: 'Báo cáo', ten: 'Video lỗi', khoi: [{ k: 'p', c: 'Video lúc lỗi:' }, { k: 'video', tep: 'thu.webm', chu: 'Quay lại lỗi' }] }] } });
+    const pv = await cr.moTrang(`${mt.url}trang.html?duAn=${encodeURIComponent(mt.duAn)}&viec=bao-cao-co-video&vong=1`);
+    kiem('trang có video: trình phát hiện và đọc được độ dài video (3 giây)', await pv.co("(() => { const v = document.querySelector('.hinh-anh video'); return v && v.readyState >= 1 && Math.round(v.duration) === 3; })()").then(() => true, () => false));
+    const vdSrc = await pv.js("document.querySelector('.hinh-anh video').getAttribute('src')");
+    const rr = await fetch(mt.url + vdSrc.replace(/^\//, ''), { headers: { Range: 'bytes=10-19' } });
+    kiem('máy chủ trả đúng một đoạn của video khi được hỏi từng đoạn (để tua được)', rr.status === 206 && (await rr.arrayBuffer()).byteLength === 10 && rr.headers.get('content-type') === 'video/webm', rr.status);
+    const tepBV = path.join(mt.duAn, 'docs/trang/bao-cao-co-video/vong-1.html');
+    await cho(() => fs.existsSync(tepBV), 6000, 'bản lưu của báo cáo có video');
+    const b4 = await cr.moTrang('file://' + tepBV); await b4.co("document.querySelectorAll('.to').length === 1");
+    kiem('bản lưu .html không mang video, chỉ có dòng báo mở trong DOC.LAB', await b4.js("!document.querySelector('video') && !!document.querySelector('.video-thieu')"));
+  }
   kiem('không trang nào ném lỗi JavaScript', cr.loiTrang.length === 0, cr.loiTrang);
   ok = 1;
 } catch (e) { console.log('  DỪNG GIỮA CHỪNG: ' + (e.stack || e)); }
