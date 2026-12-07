@@ -1,0 +1,97 @@
+# Chạy phép thử máy phụ Windows của DOC.LAB trên một máy Windows của GitHub, rồi đưa nhật ký về nhánh ket-qua-windows.
+# Chỉ chạy khi có người đẩy lên một nhánh thu-windows/..., hoặc bấm chạy tay. Không chạy cho pull request.
+# File này chỉ nằm trên các nhánh thu-windows/...: nhánh giao việc không có thư mục .github.
+# Nhật ký chỉ chứa dữ liệu giả của bộ thử và đường dẫn trên máy của GitHub.
+name: Thử trên Windows
+on:
+  push:
+    branches: ['thu-windows/**']
+  workflow_dispatch:
+permissions:
+  contents: write   # chỉ để đẩy nhật ký lên nhánh ket-qua-windows
+concurrency:
+  group: thu-windows
+  cancel-in-progress: true
+jobs:
+  thu:
+    runs-on: windows-latest
+    timeout-minutes: 110
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Node 22, bộ máy phụ Windows và bộ ghi file
+        shell: bash
+        timeout-minutes: 20
+        continue-on-error: true
+        run: |
+          node .github/chay-thu.cjs node22 thu-windows
+          node .github/chay-thu.cjs node22 thu-kho
+      - name: Đo cách kết thúc một file .cmd, việc xoá một tên thứ hai của node.exe, và các chỗ thử lại của kho
+        shell: bash
+        timeout-minutes: 12
+        continue-on-error: true
+        run: |
+          node .github/do-cmd.cjs || true
+          node .github/do-lien.cjs node22 || true
+          node .github/do-khoa.cjs node22 || true
+      - name: Node 22, Claude Code thật (không đăng nhập)
+        shell: bash
+        timeout-minutes: 10
+        continue-on-error: true
+        run: |
+          npm install -g @anthropic-ai/claude-code > "$RUNNER_TEMP/npm-claude.log" 2>&1 || true
+          tail -5 "$RUNNER_TEMP/npm-claude.log"
+          p="$(npm prefix -g)"
+          ls -la "$p" | grep -i claude || true
+          c=""
+          for f in "$p/claude.exe" "$p/claude.cmd"; do if [ -f "$f" ]; then c="$f"; break; fi; done
+          if [ -z "$c" ]; then mkdir -p "$RUNNER_TEMP/kq"; echo "claude-that · không cài được Claude Code thật bằng npm (xem npm-claude.log)" >> "$RUNNER_TEMP/kq/tom-tat.txt"; cp "$RUNNER_TEMP/npm-claude.log" "$RUNNER_TEMP/kq/"; exit 0; fi
+          node .github/chay-thu.cjs claude-that thu-windows --claude "$c"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Node 20, bộ máy phụ Windows và bộ ghi file, hai phép đo, và các đột biến của kho
+        shell: bash
+        timeout-minutes: 40
+        continue-on-error: true
+        run: |
+          node .github/chay-thu.cjs node20 thu-windows || true
+          node .github/chay-thu.cjs node20 thu-kho || true
+          node .github/do-lien.cjs node20 || true
+          node .github/do-khoa.cjs node20 || true
+          [ -f .github/khong-dot-bien ] || node .github/dot-bien.cjs node20 "^kho:" || true
+      - name: Đưa nhật ký về nhánh ket-qua-windows
+        if: always()
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cd "$RUNNER_TEMP/kq" || exit 0
+          git init -q -b ket-qua-windows .
+          git add -A
+          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -q -m "Nhật ký thử trên Windows cho ${GITHUB_SHA}" || true
+          git push -q -f "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" ket-qua-windows
+      # Lượt đột biến được bỏ khi commit có file .github/khong-dot-bien (lần đẩy chỉ để chạy lại hai bộ trên commit cuối).
+      - uses: actions/setup-node@v4
+        if: hashFiles('.github/khong-dot-bien') == ''
+        with:
+          node-version: 22
+      - name: Node 22, đột biến
+        if: hashFiles('.github/khong-dot-bien') == ''
+        shell: bash
+        timeout-minutes: 50
+        continue-on-error: true
+        run: node .github/dot-bien.cjs
+      - name: Đưa nhật ký về nhánh ket-qua-windows, kèm kết quả đột biến
+        if: always() && hashFiles('.github/khong-dot-bien') == ''
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cd "$RUNNER_TEMP/kq" || exit 0
+          git init -q -b ket-qua-windows .
+          git add -A
+          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -q -m "Nhật ký thử trên Windows cho ${GITHUB_SHA} (kèm đột biến)" || true
+          git push -q -f "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" ket-qua-windows
