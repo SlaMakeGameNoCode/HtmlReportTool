@@ -88,12 +88,12 @@ function mayThu(ten, { kieu = 'win', nhaTen = 'nha', claude = 'cmd', ts = 'path'
     fs.mkdirSync(binHe);
     for (const t of ['sh', 'bash', 'dirname', 'env']) { const f = thatTim(t); if (f) fs.symlinkSync(f, path.join(binHe, t)); }
   }
-  if (!win) { if (THAT) { datLenh(bin, 'tailscale'); fs.writeFileSync(path.join(bin, 'tailscale'), ''); } else datLenh(bin, 'tailscale', 'tailscale'); }   // máy chính tìm một file tên đúng là "tailscale"; trên Windows thứ chạy là tailscale.exe nằm cạnh
+  if (!win) datLenh(bin, 'tailscale', THAT ? 'tailscale.exe' : 'tailscale');   // máy chính: trên Windows thật, cửa của nó tìm tailscale.exe
   else if (ts === 'path') datLenh(bin, 'tailscale');
   else if (ts === 'pf') datLenh(path.join(pf, 'Tailscale'), 'tailscale');
   const claudeThat = win && !['cmd', 'exe', 'exe-nha', 'cmd-la', 'khong'].includes(claude) ? claude : '', shellGia = win && !claudeThat;   // Claude Code thật được dùng shell của máy: không đặt shell giả trước mặt nó
   if (shellGia) for (const t of ['cmd', 'powershell', 'pwsh']) datLenh(binShell, t);   // các shell: bộ cài và app không bao giờ được chạy chúng
-  if (win && !THAT) for (const t of ['icacls', 'whoami']) datLenh(sys32, t);
+  if (win && !THAT) for (const t of ['icacls', 'whoami', 'netsh']) datLenh(sys32, t);
   if (!win) { /* máy chính không cần Claude Code */ }
   else if (claude === 'cmd') datClaudeNpm(npm);
   else if (claude === 'exe') datLenh(bin, 'claude');
@@ -295,13 +295,12 @@ if (THAT) {
   kiem('máy thử có Git Bash, cmd.exe và Windows PowerShell: ba nơi lệnh doc-lab phải gọi được', !!BASH && fs.existsSync(CMD) && fs.existsSync(PS), [BASH, CMD, PS]);
 }
 
-/* 1) Windows chỉ có kiểu máy phụ: mọi lệnh khác của bộ cài dừng trước khi làm gì */
+/* 1) Máy Windows chưa cài: các lệnh cần một bản cài dừng trước khi làm gì */
 moc(1);
 const M0 = mayPhu('may-moi', '127.0.0.12');
 anh = chup(M0.nha); x = [];
-for (const ts of [[], ['kiem'], ['go'], ['tailscale'], ['nhieu-may'], ['--xem'], ['go', '--ca-du-lieu']]) x.push(await M0.cai(ts));
-const LOI_WIN = /^dừng: Trên Windows, DOC\.LAB mới chạy kiểu máy phụ: máy chỉ có công cụ cho AI, và trang AI viết đi lên DOC\.LAB của một máy chính chạy Linux\. Lệnh vừa gọi chưa chạy trên Windows\. Ở đây chạy được: node cai-dat\.mjs noi <tên máy chính> \(cài hoặc cập nhật máy phụ(; máy này đang là máy phụ của máy "may-chinh")?\), và trên máy đã cài kiểu đó: node cai-dat\.mjs kiem , node cai-dat\.mjs go \. Chưa có gì trên máy bị đổi\.$/;
-kiem('Windows, máy chưa cài: cài bản đầy đủ, kiem, go, tailscale, nhieu-may, --xem đều dừng với mã 3 và một câu nói ở Windows chạy được lệnh nào; không ghi gì, không chạy lệnh nào', x.every(k => k.ma === 3 && dong(k).length === 1 && LOI_WIN.test(dong(k)[0])) && giongAnh(chup(M0.nha), anh) && M0.nhatKy().length === 0 && M0.soSpawn().length === 0, x.map(k => `${k.ma} ${k.ra.trim().slice(0, 120)} ${k.loi.trim().slice(0, 200)}`));
+for (const ts of [['go'], ['tailscale'], ['nhieu-may'], ['go', '--ca-du-lieu']]) x.push(await M0.cai(ts));
+kiem('Windows, máy chưa cài: go, tailscale, nhieu-may dừng với mã 5 và một câu nói cài trước bằng lệnh nào; không ghi gì, không chạy lệnh nào', x.every(k => k.ma === 5 && dong(k).length === 1 && /^dừng: (Máy chưa có lệnh doc-lab|Máy chưa cài DOC\.LAB bằng bộ cài|Không thấy bản kê cài đặt)/.test(dong(k)[0])) && giongAnh(chup(M0.nha), anh) && M0.nhatKy().length === 0 && M0.soSpawn().length === 0, x.map(k => `${k.ma} ${k.ra.trim().slice(0, 120)} ${k.loi.trim().slice(0, 200)}`));
 x = [await M0.cai(['noi']), await M0.cai(['noi', 'tên sai']), await M0.cai(['noi', 'may&mkdir BI-CHEN-TEN&x']), await M0.cai(['noi', 'may-chinh" & mkdir BI-CHEN-TEN-2 & "'])];
 kiem('noi thiếu tên, hoặc tên có ký tự của shell ("&", dấu nháy, dấu cách): mã 2, chưa có gì được ghi và chưa lệnh nào được chạy', x.every(k => k.ma === 2) && /không phải tên một máy trong mạng Tailscale/.test(x[2].ra) && giongAnh(chup(M0.nha), anh) && M0.nhatKy().length === 0 && M0.soSpawn().length === 0, x.map(k => `${k.ma} ${k.ra.trim().slice(0, 100)}`));
 
@@ -358,7 +357,7 @@ kiem('noi chạy lại trên máy đã nối xong (không nhắc lại --ho-so):
 r = await W.cai(['kiem']);
 kiem('kiem trên máy phụ Windows đã được nhận: mã 0; lệnh doc-lab chạy được, công cụ báo đúng bản, máy chính trả lời và đã nhận máy này; không ghi gì', r.ma === 0 && !coDong(r, /^(thiếu|lỗi|dừng):/) && coDong(r, 'đã có: lệnh doc-lab chạy được') && coDong(r, `đã có: công cụ trả lời, và báo đúng bản ${BAN}`) && coDong(r, `đã có: file nối với máy chính (${W.gon(W.tepNoi)})`) && coDong(r, 'lưu ý: máy chính "may-chinh" trả lời và đã nhận máy này') && dong(r).at(-1) === `Bản cài máy phụ DOC.LAB ${BAN} đủ và chạy được.` && giongAnh(chup(W.nha), anh), [r.ra + r.loi, khacAnh(chup(W.nha), anh)]);
 x = [await W.cai([]), await W.cai(['tailscale']), await W.cai(['nhieu-may'])];
-kiem('máy phụ Windows: lệnh cài bản đầy đủ, tailscale, nhieu-may vẫn dừng với mã 3, và câu báo nêu máy này đang là máy phụ của máy nào', x.every(k => k.ma === 3 && LOI_WIN.test(dong(k)[0]) && dong(k)[0].includes('máy này đang là máy phụ của máy "may-chinh"')) && giongAnh(chup(W.nha), anh), x.map(k => `${k.ma} ${k.ra.trim().slice(0, 160)}`));
+kiem('máy phụ Windows: lệnh cài bản đầy đủ, tailscale, nhieu-may dừng với mã 6 (hai kiểu cài không ở chung một máy), và câu báo nêu máy này đang là máy phụ của máy nào; không ghi gì', x.every(k => k.ma === 6 && dong(k).length === 1 && dong(k)[0].startsWith('dừng: Máy này đang là máy phụ của DOC.LAB trên máy "may-chinh"')) && giongAnh(chup(W.nha), anh), x.map(k => `${k.ma} ${k.ra.trim().slice(0, 160)}`));
 
 /* 5) Công cụ, qua lệnh đã cài: trang lên máy chính với tên máy và đường dẫn của dự án trên máy Windows; câu trả lời và ảnh về đúng từng byte */
 moc(5);
@@ -580,7 +579,7 @@ r = await K.goi('create_round', { project: DA_K, job_title: 'Viết trước khi
 kiem('máy đã có công cụ nhưng chưa nối: công cụ vẫn ghi trang vào thư mục dự án (nằm trong thư mục thêm bằng --thu-muc), không nhắc gì tới máy chính; lệnh doc-lab status và gui nói máy chưa nối và cách nối (mã 1)', r.ma === 0 && r.kq.round === 1 && !('mainMachine' in r.kq) && x.ma === 1 && x.ra.startsWith('Máy này chưa nối với máy chính nào (chưa có ') && x.ra.trim().endsWith('Nối bằng: doc-lab cai-dat noi <tên máy chính>') && x2.ma === 1 && x2.ra === x.ra, [r.loi || r.kq, x.ra, x2.ra]);
 if (THAT) {
   K.xoaNK(); r = await K.goi('open_viewer', { project: DA_K });
-  kiem('Windows thật, máy chưa nối: open_viewer không bật máy chủ nào và không mở trình duyệt; nó nói cửa sổ DOC.LAB chưa chạy trên Windows và máy cần nối với máy chính', r.ma === 1 && /^The DOC\.LAB window does not run on Windows yet, and this machine has not joined the DOC\.LAB of a main machine/.test(r.loi) && K.soSpawn().length === 0 && !(await congBan(8179)), [r.ma, r.loi, K.soSpawn()]);
+  kiem('Windows thật, máy cài kiểu máy phụ mà chưa nối: open_viewer không bật máy chủ nào và không mở trình duyệt; nó nói máy là máy phụ và cần nối với máy chính', r.ma === 1 && /^This machine is set up as a secondary DOC\.LAB machine and has not joined the DOC\.LAB of a main machine yet/.test(r.loi) && K.soSpawn().length === 0 && !(await congBan(8179)), [r.ma, r.loi, K.soSpawn()]);
 }
 r = await K.cai(['noi', 'may-chinh']); x = await quan({ cho: 'may-kho' }); x2 = await K.cai(['noi', 'may-chinh']); K.khoa();
 kiem('máy đó nối với máy chính: xin (mã 24), được nhận, chạy lại (mã 0), và trang viết trước khi nối được gửi lên luôn', r.ma === 24 && x.ma === 200 && x2.ma === 0 && coDong(x2, 'xong: gửi lên máy chính các trang đã viết ở máy này (1 việc)') && coDong(x2, new RegExp(`^Đã cài máy phụ DOC\\.LAB ${rx(BAN)}\\. `)), r.ra + x2.ra + x2.loi);
@@ -709,7 +708,7 @@ kiem(`go, gọi qua lệnh doc-lab đã cài (${THAT ? 'file doc-lab.cmd trong c
   r.ma === 0 && r.loi.trim() === '' && !coDong(r, /^lỗi:/) && dong(r).filter(d => d.startsWith('xong: gỡ ')).length === 10 && dong(r).at(-1).startsWith('Đã gỡ DOC.LAB khỏi máy.') && [W.lenhMjs, W.lenhCmd, W.lenhSh, SKILL1, SKILL2, W.tepNoi, W.tepCho, W.ke].every(f => !co(f)) && [path.join(W.nha, '.claude.json'), path.join(P2, '.claude.json')].every(f => !dangKy(f))
   && co(path.join(W.duLieu, 'state.json')) && co(tepW(V1, 'vong-1.tra-loi.json')) && matW.length === 0 && JSON.stringify(themW.sort()) === JSON.stringify(['.claude việc & chơi/.claude.json', 'tham số & co.json']) && !W.soSpawn().some(quaShell), [r.ma, r.ra + r.loi, themW, matW]);
 r = await W.cai(['kiem']); x = await W.cai(['go']);
-kiem('máy đã gỡ trở lại là một máy Windows chưa cài: kiem và go dừng với mã 3', r.ma === 3 && x.ma === 3 && LOI_WIN.test(dong(r)[0]) && !dong(r)[0].includes('đang là máy phụ'), [r.ra, x.ra]);
+kiem('máy đã gỡ trở lại là một máy Windows chưa cài: kiem báo thiếu (mã 1), go dừng với mã 5', r.ma === 1 && coDong(r, /^thiếu: lệnh doc-lab/) && x.ma === 5 && !r.ra.includes('đang là máy phụ'), [r.ra, x.ra]);
 
 /* 17) Mở một địa chỉ bằng trình duyệt mặc định: chương trình và tham số, không shell nào đọc địa chỉ */
 moc(17);
@@ -738,6 +737,108 @@ if (THAT) {
   await cho(() => daGoi.length, 25000, 'trình duyệt gọi').catch(() => {});
   ghiChu(`trình duyệt mặc định của máy thử, mở qua rundll32: ${daGoi.length ? (daGoi[0] === duongThu ? 'đã gọi đúng địa chỉ, nguyên vẹn' : `đã gọi, nhưng địa chỉ nhận được là ${daGoi[0]}`) : 'không gọi tới trong 25 giây (máy thử không có màn hình để trình duyệt mở)'}`);
 }
+
+/* 18) Máy chính chạy Windows: bộ cài bản đầy đủ, lệnh doc-lab (cửa sổ app, máy chủ, mở từ xa, giữ máy chủ chạy), cửa cho máy khác, gỡ */
+// Máy chủ của máy này ở cổng 8179, cửa của nó ở 127.0.0.14:8175 (cùng cổng với cửa của máy chính kia, ở một địa chỉ khác). Trình duyệt
+// là một chrome.exe giả trong Program Files của máy: lời gọi tới nó được ghi vào sổ mà không chạy (cong-cu/gia-win.cjs).
+moc(18);
+const { docLnk } = await import(pathToFileURL(path.join(GOC, 'app', 'loi-tat.mjs')).href);
+const IP_C = '127.0.0.14', DIA_P = '127.0.0.15', URL_C = 'http://127.0.0.1:8179/', HG_C = 'may-chinh-win.mang-thu.ts.net', ICO = path.join(GOC, 'bin', 'doc-lab.ico');
+const MAY_P = { id: 'nPhuWin15CNTRL', ten: 'may-phu-cua-win', os: 'windows', taiKhoan: 'chu@thu.example' };
+const CW = mayPhu('may-chinh-win', IP_C, { kb: { may: [{ id: 'nKhac99CNTRL', ten: 'may-khac', os: 'windows', ip: '127.0.0.8' }], whois: { [DIA_P]: MAY_P }, netsh: 'khong' } });
+if (!THAT) datLenh(CW.bin, 'tailscale', 'tailscale');   // giả lập: máy chủ chạy bằng Node của Linux, và cửa của nó tìm một lệnh tên đúng là "tailscale"
+const ttC = () => fetch(`${URL_C}api/status`, { headers: { 'X-DocLab': '1' }, signal: AbortSignal.timeout(1500) }).then(k => k.json(), () => null);
+const giuC = () => { const p = dj(path.join(CW.duLieu, 'may-chu.json')).pid; try { return p && process.kill(p, 0) ? p : 0; } catch { return 0; } };
+const START_C = path.join(CW.nha, 'AppData', 'Roaming', 'Microsoft', 'Windows', 'Start Menu', 'Programs'), MUC_C = path.join(START_C, 'DOC.LAB.lnk'), DV_C = path.join(START_C, 'Startup', 'DOC.LAB may chu.lnk');
+const CHROME_C = path.join(CW.pf, 'Google', 'Chrome', 'Application'), datChrome = () => datLenh(CHROME_C, 'chrome');
+const cuaC = () => new Promise(xong => { const q = http.get({ host: IP_C, port: CUA, path: '/', agent: false, timeout: 3000 }, k => { let b = ''; k.on('data', d => { b += d; }); k.on('end', () => xong(b.trim())); }); q.on('error', () => xong('')); q.on('timeout', () => { q.destroy(); xong(''); }); });
+const voiTrinhDuyet = (m, ten) => m.soSpawn().filter(e => new RegExp(`[\\\\/]${ten}\\.exe$`, 'i').test(e.tep));
+donDep.push(async () => { for (const p of [giuC(), (await ttC())?.pid]) if (p) { try { process.kill(p, THAT ? undefined : 'SIGKILL'); } catch { /* đã thoát */ } } });
+// Windows thật: đọc một lối tắt bằng chính Windows (đối tượng WScript.Shell, qua PowerShell của bộ thử), không bằng hàm đọc của app.
+const lnkPS = f => { if (!THAT) return null; const k = spawnSync(PS, ['-NoProfile', '-NonInteractive', '-EncodedCommand', Buffer.from('[Console]::OutputEncoding = [System.Text.Encoding]::UTF8; $s = (New-Object -ComObject WScript.Shell).CreateShortcut($env:DL_LNK); @{ t = $s.TargetPath; a = $s.Arguments; i = $s.IconLocation; w = $s.WorkingDirectory; s = $s.WindowStyle; d = $s.Description } | ConvertTo-Json -Compress', 'utf16le').toString('base64')], { env: { ...process.env, DL_LNK: f }, encoding: 'utf8', timeout: 60000, windowsHide: true }); return jp((k.stdout || '').trim()) || { loi: k.stderr }; };
+const ANH_C = /^AppData\/(?!Roaming\/Microsoft\/Windows\/Start Menu\/)/;   // PowerShell và Git Bash của bộ thử ghi file riêng của chúng dưới AppData
+
+anh = chup(CW.nha, ANH_C);
+r = await CW.cai(['--xem']);
+kiem('Windows, cài máy chính --xem: mã 0; kể ba file của lệnh doc-lab, mục DOC.LAB trong menu Start, skill, đăng ký MCP, bản kê; không có biểu tượng .svg hay luật KWin; không ghi gì',
+  r.ma === 0 && [`lệnh doc-lab (${CW.gon(CW.userBin)}: doc-lab.cmd cho cmd và PowerShell, doc-lab cho Git Bash, doc-lab.mjs) (chưa có)`, `mục DOC.LAB trong menu Start (${CW.gon(MUC_C)}) (chưa có)`, 'skill doc-lab', 'máy chủ MCP doc-lab cho Claude Code', 'bản kê cài đặt'].every(t => coDong(r, new RegExp(`^sẽ làm: ${rx(t)}`))) && !coDong(r, /KWin|biểu tượng|^(xong|lỗi|dừng):/) && dong(r).at(-1) === 'Chỉ xem: chưa có gì trên máy bị đổi.' && giongAnh(chup(CW.nha, ANH_C), anh), r.ra + r.loi);
+r = await CW.cai([]); x = docLnk(byte(MUC_C)); x2 = dj(CW.ke);
+kiem('Windows, cài máy chính: mã 0; lệnh doc-lab, mục DOC.LAB trong menu Start, skill, đăng ký MCP và bản kê đều xong; bản kê không mang kiểu máy phụ; lối tắt trỏ tới Node kèm file doc-lab.mjs, mở thu nhỏ, biểu tượng là bin/doc-lab.ico của app',
+  r.ma === 0 && !coDong(r, /^(lỗi|dừng):/) && coDong(r, `xong: mục DOC.LAB trong menu Start (${CW.gon(MUC_C)})`) && coDong(r, /^xong: máy chủ MCP doc-lab cho Claude Code, hồ sơ ~/) && coDong(r, new RegExp(`^Đã cài DOC\\.LAB ${rx(BAN)}\\. `)) && !coDong(r, /KWin|biểu tượng/)
+  && [CW.lenhMjs, CW.lenhCmd, CW.lenhSh, MUC_C].every(co) && !x2.kieu && (x2.tep || []).includes(MUC_C) && dangKy(path.join(CW.nha, '.claude.json'))?.command === CW.node
+  && x?.dich === CW.node && x.thamSo === `"${CW.lenhMjs}"` && x.thuMuc === CW.nha && x.bieuTuong === ICO && x.thuNho === true && fs.statSync(ICO).size > 1000, [r.ra + r.loi, x, x2]);
+if (THAT) { x = lnkPS(MUC_C); kiem('Windows thật: chính Windows (WScript.Shell) đọc lối tắt menu Start ra đúng chương trình, tham số, thư mục, biểu tượng, kiểu cửa sổ thu nhỏ và lời mô tả có dấu', x?.t?.toLowerCase() === CW.node.toLowerCase() && x.a === `"${CW.lenhMjs}"` && x.w === CW.nha && x.i === `${ICO},0` && x.s === 7 && /trang làm việc/.test(x.d || ''), x); }
+anh = chup(CW.nha, ANH_C); CW.xoaNK(); r = await CW.cai([]); x = await CW.cai(['kiem']);
+kiem('cài lại trên máy chính đã cài: không việc nào phải làm, không file nào bị ghi lại; kiem: mã 0, đủ và chạy được', r.ma === 0 && !coDong(r, /^(xong|lỗi|dừng|sẽ làm):/) && giongAnh(chup(CW.nha, ANH_C), anh) && x.ma === 0 && dong(x).at(-1) === `Bản cài DOC.LAB ${BAN} đủ và chạy được.`, [r.ra + r.loi, x.ra + x.loi, khacAnh(chup(CW.nha, ANH_C), anh)]);
+
+// Lệnh doc-lab: máy chủ, cửa sổ app
+let k; [k, ms] = await dongHo(() => CW.dl(['--no-open'])); x = await ttC();
+ghiChu(`doc-lab --no-open gọi với đầu ra đọc qua ống (như một phiên AI gọi lệnh): xong sau ${ms} ms`);
+kiem('doc-lab --no-open: bật máy chủ tách khỏi lệnh (lệnh thoát, máy chủ vẫn chạy), in địa chỉ; lệnh không bị giữ lại bởi máy chủ nó vừa bật', k.ma === 0 && k.ra.trim() === `DOC.LAB đang chạy ở ${URL_C}` && x?.app === 'DOC.LAB' && x.pid > 0 && ms < 20000, [k.ma, k.ra + k.loi, x, ms]);
+datChrome(); CW.xoaNK(); k = await CW.dl([]); x = voiTrinhDuyet(CW, 'chrome');
+kiem('doc-lab: mở cửa sổ app bằng Chrome ở chế độ app, ở địa chỉ kết thúc bằng DOC.LAB, với hồ sơ riêng trong thư mục dữ liệu; cửa sổ không bị ẩn; không qua shell',
+  k.ma === 0 && x.length === 1 && x[0].ham === 'spawn' && x[0].ts[0] === `--app=${URL_C}DOC.LAB` && x[0].ts.includes(`--user-data-dir=${path.join(CW.duLieu, 'trinh-duyet')}`) && x[0].ts.includes('--no-first-run') && x[0].an === false && !CW.soSpawn().some(quaShell), [k.ra + k.loi, CW.soSpawn()]);
+r = await CW.goi('create_round', { project: CW.duAn, job_title: 'Trang của máy chính Windows', content: MAU() }); CW.xoaNK(); k = await CW.dl([CW.duAn]); x = voiTrinhDuyet(CW, 'chrome');
+kiem('doc-lab <thư mục dự án>: công cụ ghi trang tại máy (không có máy chính nào khác), lệnh báo dự án cho máy chủ rồi mở cửa sổ ở đúng dự án đó (đường dẫn có dấu cách, chữ có dấu, đã mã hoá)', r.ma === 0 && r.kq.round === 1 && !('mainMachine' in r.kq) && k.ma === 0 && x.length === 1 && x[0].ts[0] === `--app=${URL_C}DOC.LAB?duAn=${enc(chuan(CW.duAn))}` && dj(path.join(CW.duLieu, 'state.json')).recent?.[0] === chuan(CW.duAn), [r.loi || r.kq, k.ra + k.loi, x]);
+fs.rmSync(path.join(CW.pf, 'Google'), { recursive: true, force: true }); CW.xoaNK(); k = await CW.dl([]); x = CW.soSpawn().filter(e => /[\\/]rundll32\.exe$/i.test(e.tep));
+kiem('máy không có trình duyệt họ Chromium: doc-lab mở địa chỉ của app bằng trình duyệt mặc định (rundll32 với hai tham số), không qua shell', k.ma === 0 && x.length === 1 && JSON.stringify(x[0].ts) === JSON.stringify(['url.dll,FileProtocolHandler', URL_C]) && x[0].an === false && !CW.soSpawn().some(quaShell), [k.ra + k.loi, CW.soSpawn()]);
+datChrome(); CW.xoaNK(); [r, ms] = await dongHo(() => CW.goi('open_viewer', { project: CW.duAn, job: 'trang-cua-may-chinh-windows' })); x = voiTrinhDuyet(CW, 'chrome');
+kiem('open_viewer trên máy chính Windows: chạy lệnh doc-lab (Node kèm doc-lab.mjs), lệnh đó mở cửa sổ app bằng Chrome; không qua shell; khi không cửa sổ nào nối tới, công cụ nói chủ dự án mở bằng lệnh nào', r.ma === 0 && x.length >= 1 && x[0].ts[0].startsWith(`--app=${URL_C}DOC.LAB`) && (!THAT || CW.soSpawn().some(e => e.tep === CW.node && e.ts[0] === CW.lenhMjs)) && /no window connected yet/.test(r.kq?.note || '') && !CW.soSpawn().some(quaShell), [r.loi || r.kq, CW.soSpawn().map(e => `${e.tep} ${e.ts.join(' ')}`), ms]);
+k = await CW.dl(['status']);
+kiem('doc-lab status: trạng thái của máy chủ (JSON một dòng) rồi một dòng về mở từ xa', k.ma === 0 && jp(dong(k)[0]).app === 'DOC.LAB' && jp(dong(k)[0]).url === URL_C && dong(k)[1] === 'Mở từ xa: tắt.', k.ra + k.loi);
+// Mở từ xa ở địa chỉ cố định (không có đường hầm thật: thứ giữ đường hầm là việc của Tailscale)
+x = [await CW.dl(['xa', 'co-dinh', HG_C]), await CW.dl(['xa']), await CW.dl(['xa', 'khoa-moi']), await CW.dl(['xa', 'tat']), await CW.dl(['status'])];
+const linkC = x.slice(0, 3).map(y => dong(y)[0]);
+kiem('doc-lab xa co-dinh, xa, xa khoa-moi, xa tat: link có khoá ở đúng tên; xa in lại đúng link đó; khoa-moi đổi khoá; xa tat tắt mà vẫn nhớ địa chỉ', x.every(y => y.ma === 0) && linkC.every(l => new RegExp(`^https://${rx(HG_C)}/\\?k=[A-Za-z0-9_-]{20,}$`).test(l)) && linkC[0] === linkC[1] && linkC[2] !== linkC[0] && dong(x[0])[1].startsWith('Địa chỉ cố định: link giữ nguyên') && x[3].ra.trim() === 'Đã tắt mở từ xa: link hết dùng được. Địa chỉ cố định vẫn được nhớ: doc-lab xa bật lại đúng link cũ.' && dong(x[4])[1] === 'Mở từ xa: tắt.', x.map(y => `${y.ma} ${y.ra.replace(/k=[\w-]+/g, 'k=…').trim()} ${y.loi.trim()}`));
+x = await ttC(); k = await CW.dl(['stop']); await nghi(300);
+kiem('doc-lab stop: máy chủ tự tắt khi được bảo (đường dọn dẹp của nó chạy, không bị giết), tiến trình thoát hẳn, cổng trống', k.ma === 0 && k.ra.trim() === 'Đã tắt máy chủ DOC.LAB.' && !(await ttC()) && !(await congBan(8179)) && /asked to \(POST \/api\/dung\): exiting/.test(doc(path.join(CW.duLieu, 'server.log'))) && (() => { try { process.kill(x.pid, 0); return false; } catch { return true; } })(), [k.ra + k.loi, doc(path.join(CW.duLieu, 'server.log')).split('\n').slice(-4)]);
+
+// Nhiều máy: máy này làm máy chính. Máy chủ được giữ chạy bằng lối tắt trong thư mục Startup và lệnh doc-lab may-chu.
+CW.xoaNK(); r = await CW.cai(['nhieu-may']); x = docLnk(byte(DV_C)); const gC = giuC(), ttC1 = await ttC();
+kiem('cai-dat nhieu-may trên máy chính Windows: mã 0; lối tắt trong thư mục Startup chạy "doc-lab may-chu --nen"; máy chủ chạy dưới lệnh giữ chạy; cửa mở ở địa chỉ Tailscale của máy; dòng cuối nói máy này là máy chính; bản kê ghi lối tắt và nhiều máy; không qua shell',
+  r.ma === 0 && !coDong(r, /^(lỗi|dừng):/) && coDong(r, `xong: lối tắt giữ máy chủ chạy từ lúc đăng nhập (${CW.gon(DV_C)})`) && coDong(r, 'xong: máy chủ được giữ chạy (doc-lab may-chu): chết thì tự bật lại') && coDong(r, /^bỏ qua: chạy từ lúc máy khởi động, chưa cần ai đăng nhập: trên Windows máy chủ được bật khi người dùng này đăng nhập/) && coDong(r, 'xong: cửa cho máy khác trong mạng Tailscale')
+  && coDong(r, /^Máy này \(may-chinh-win\) là máy chính/) && x?.thamSo === `"${CW.lenhMjs}" may-chu --nen` && x.dich === CW.node && x.thuNho === true && gC > 0 && ttC1?.machines?.address === `${IP_C}:${CUA}` && (await cuaC()) === 'DOC.LAB' && dj(CW.ke).nhieuMay === true && (dj(CW.ke).tep || []).includes(DV_C) && !CW.soSpawn().some(quaShell), [r.ra + r.loi, x, gC, ttC1?.machines]);
+kiem('tường lửa của Windows chưa có luật cho cửa: một dòng lưu ý với đúng một lệnh netsh, chỉ mở cổng của cửa cho địa chỉ của mạng Tailscale, chạy trong terminal quản trị; không có chữ sudo', coDong(r, /^lưu ý: tường lửa của Windows chưa có luật cho cửa \(cổng 8175\)/) && r.ra.includes(`  netsh advfirewall firewall add rule name="DOC.LAB cua may" dir=in action=allow protocol=TCP localport=${CUA} remoteip=100.64.0.0/10   (trong một terminal mở bằng "Run as administrator"`) && !r.ra.includes('sudo'), r.ra);
+if (THAT) { x = lnkPS(DV_C); kiem('Windows thật: chính Windows đọc lối tắt trong thư mục Startup ra đúng chương trình và tham số "may-chu --nen"', x?.t?.toLowerCase() === CW.node.toLowerCase() && x.a === `"${CW.lenhMjs}" may-chu --nen` && x.s === 7, x); }
+anh = chup(CW.nha, ANH_C); r = await CW.cai(['nhieu-may']); x = await CW.cai(['kiem']);
+kiem('chạy lại nhieu-may: không đổi gì (máy chủ và lệnh giữ chạy y nguyên, không file nào bị ghi lại); kiem: lối tắt, lệnh giữ chạy và cửa đều "đã có"', r.ma === 0 && !coDong(r, /^(xong|lỗi|dừng):/) && giuC() === gC && (await ttC())?.pid === ttC1?.pid && giongAnh(chup(CW.nha, ANH_C), anh)
+  && x.ma === 0 && coDong(x, `đã có: lối tắt giữ máy chủ chạy từ lúc đăng nhập (${CW.gon(DV_C)})`) && coDong(x, 'đã có: máy chủ đang được giữ chạy (doc-lab may-chu)') && coDong(x, 'đã có: cửa cho máy khác đang mở'), [r.ra, x.ra + x.loi, khacAnh(chup(CW.nha, ANH_C), anh)]);
+// Máy chủ chết (bị giết): lệnh giữ chạy bật lại nó sau chừng 10 giây, và cửa mở lại.
+try { process.kill(ttC1?.pid, THAT ? undefined : 'SIGKILL'); } catch { /* đã thoát */ }
+x = await cho(async () => { const t = await ttC(); return t && t.pid !== ttC1?.pid ? t : null; }, 40000, 'máy chủ được bật lại').catch(() => null);
+x2 = x ? await cho(async () => (await cuaC()) === 'DOC.LAB', 25000, 'cửa mở lại').catch(() => false) : false;
+kiem('máy chủ bị giết: lệnh doc-lab may-chu bật lại nó (tiến trình mới), cửa mở lại, lệnh giữ chạy vẫn là tiến trình cũ, nhật ký ghi lần bật lại', !!x && x2 === true && giuC() === gC && /may-chu: máy chủ thoát với .*; bật lại sau 10 giây/.test(doc(path.join(CW.duLieu, 'server.log'))), [x?.pid, ttC1?.pid, gC, giuC(), doc(path.join(CW.duLieu, 'server.log')).split('\n').slice(-5)]);
+// Một máy phụ Windows xin vào DOC.LAB của máy chính Windows, được nhận, gửi trang lên.
+const PW = mayPhu('may-phu-cua-win', DIA_P, { kb: { may: [{ id: 'nWinChinhCNTRL', ten: 'may-chinh-win', os: 'windows', ip: IP_C }] } });
+r = await PW.cai(['noi', 'may-chinh-win']); x = await CW.dl(['may']); x2 = await CW.dl(['may', 'cho', 'may-phu-cua-win']); const rP = await PW.cai(['noi', 'may-chinh-win']); PW.khoa();
+const rP2 = await PW.goi('create_round', { project: PW.duAn, job_title: 'Trang gửi lên máy chính Windows', content: MAU() });
+const mlC = (await (await api({ url: URL_C }, 'api/muc-luc')).json().catch(() => ({}))).duAn || [];
+kiem('máy phụ xin vào DOC.LAB của máy chính Windows (mã 24), doc-lab may ở máy chính kê nó, doc-lab may cho nhận nó, noi chạy lại xong (mã 0), và trang máy phụ viết hiện ở máy chính dưới tên máy đó',
+  r.ma === 24 && x.ma === 0 && x.ra.includes('Máy đang chờ bạn nhận: 1') && x.ra.includes('  may-phu-cua-win, windows') && x2.ma === 0 && x2.ra.startsWith('Đã nhận máy "may-phu-cua-win"') && rP.ma === 0 && rP2.ma === 0 && rP2.kq.mainMachine?.synced === true && mlC.some(d => d.may === 'may-phu-cua-win' && d.duongMay === chuan(PW.duAn)), [r.ra, x.ra, x2.ra, rP.ra + rP.loi, rP2.loi || rP2.kq, mlC.map(d => `${d.may} ${d.duongMay}`)]);
+// stop tắt cả lệnh giữ chạy (máy chủ thoát với mã 0); lối tắt Startup bật lại cả hai, như lúc đăng nhập.
+k = await CW.dl(['stop']); x = await cho(async () => !giuC() && !(await ttC()), 10000, 'lệnh giữ chạy thoát').catch(() => false);
+kiem('doc-lab stop trên máy chính đang được giữ chạy: máy chủ tắt, và lệnh giữ chạy cũng thôi (không bật lại máy chủ vừa được bảo tắt)', k.ma === 0 && x === true && !co(path.join(CW.duLieu, 'may-chu.json')), [k.ra + k.loi, giuC()]);
+if (THAT) {
+  // Chạy lối tắt Startup như Explorer chạy nó lúc đăng nhập (ShellExecute), với môi trường của máy giả.
+  x = spawnSync(PS, ['-NoProfile', '-NonInteractive', '-EncodedCommand', Buffer.from('Start-Process -FilePath $env:DL_LNK', 'utf16le').toString('base64')], { env: { ...CW.env, PATH: [...CW.duong.filter(d => d !== CW.binShell), SYS32].join(path.delimiter), COMSPEC: CMD, DL_LNK: DV_C }, encoding: 'utf8', timeout: 60000, windowsHide: true });
+  x2 = await cho(async () => giuC() && (await ttC()), 30000, 'máy chủ bật từ lối tắt Startup').catch(() => null);
+  kiem('Windows thật: mở lối tắt trong thư mục Startup (ShellExecute, như lúc đăng nhập) thì máy chủ chạy dưới lệnh giữ chạy, và cửa mở', x.status === 0 && !!x2 && (await cho(async () => (await cuaC()) === 'DOC.LAB', 25000, 'cửa').catch(() => false)) === true, [x.status, x.stderr, x2]);
+} else { k = await CW.dl(['may-chu', '--nen']); kiem('doc-lab may-chu --nen: trả lời ngay, máy chủ chạy ngầm dưới lệnh giữ chạy', k.ma === 0 && /được giữ chạy ngầm/.test(k.ra) && giuC() > 0 && !!(await ttC()), k.ra + k.loi); }
+// Đọc từ xa qua Tailscale trên máy chính Windows (Funnel giả; DNS công khai giả không biết tên máy, nên chưa kiểm được từ ngoài)
+const dns = http.createServer((q, s) => { s.setHeader('Content-Type', 'application/dns-json'); s.end(JSON.stringify({ Status: 0, Answer: [] })); });
+await new Promise(xong => dns.listen(0, '127.0.0.1', xong)); donDep.push(() => { dns.close(); dns.closeAllConnections(); });
+const DOH = { DOCLAB_THU_DOH: `http://127.0.0.1:${dns.address().port}/dns` };
+CW.kichBan({ ...CW.kb, funnel: 'can-quyen' }); r = await CW.cai(['tailscale'], DOH);
+kiem('cai-dat tailscale trên Windows, Funnel cần quyền quản trị: mã 14, in đúng một lệnh tailscale để chạy trong terminal "Run as administrator", không có chữ sudo', r.ma === 14 && r.ra.includes('\n  tailscale funnel --bg 8179   (trong một terminal mở bằng "Run as administrator"') && !r.ra.includes('sudo'), r.ra + r.loi);
+CW.kichBan(CW.kb); r = await CW.cai(['tailscale'], DOH); x = dong(r);
+kiem('cai-dat tailscale trên máy chính Windows: mã 0; Funnel nối tới cổng của app, lệnh giữ máy chủ chạy "đã có", địa chỉ cố định được đặt; chưa kiểm được từ ngoài (DNS giả); hai dòng cuối là link có khoá và lời dặn; bản kê ghi đọc từ xa',
+  r.ma === 0 && coDong(r, `xong: Funnel nối https://${HG_C} tới cổng 8179 của app`) && coDong(r, 'đã có: máy chủ được giữ chạy (doc-lab may-chu): chết thì tự bật lại') && coDong(r, `xong: địa chỉ cố định ${HG_C}`) && coDong(r, /^lưu ý: chưa kiểm được từ ngoài: DNS công khai chưa có địa chỉ/) && new RegExp(`^https://${rx(HG_C)}/\\?k=[\\w-]{20,}$`).test(x.at(-2)) && x.at(-1).startsWith('Địa chỉ cố định') && dj(CW.ke).xa === true, r.ra.replace(/k=[\w-]+/g, 'k=…') + r.loi);
+// Gỡ máy chính Windows
+CW.xoaNK(); r = await goiVo(THAT ? 'cmd' : 'mjs', CW, ['cai-dat', 'go']); await nghi(500);
+kiem(`go trên máy chính Windows, gọi qua lệnh doc-lab đã cài (${THAT ? 'doc-lab.cmd trong cmd.exe' : 'node và doc-lab.mjs'}): mã 0; lối tắt Startup, máy chủ cùng lệnh giữ chạy, đăng ký MCP, ba file của lệnh, lối tắt menu Start, skill và bản kê đều được gỡ; nhắc gỡ Funnel bằng lệnh cho terminal quản trị`,
+  r.ma === 0 && !coDong(r, /^lỗi:/) && coDong(r, `xong: gỡ lối tắt giữ máy chủ chạy từ lúc đăng nhập (${CW.gon(DV_C)})`) && coDong(r, 'xong: gỡ máy chủ DOC.LAB đang chạy (tắt nó)') && coDong(r, `xong: gỡ ${CW.gon(MUC_C)}`) && coDong(r, new RegExp(`^lưu ý: Tailscale vẫn nối https://${rx(HG_C)} tới cổng 8179 của máy này\\. Gỡ nó cần quyền quản trị; chạy: tailscale funnel --https=443 off   \\(trong một terminal`))
+  && [DV_C, MUC_C, CW.lenhMjs, CW.lenhCmd, CW.lenhSh, CW.ke].every(f => !co(f)) && !dangKy(path.join(CW.nha, '.claude.json')) && !giuC() && !(await ttC()) && !(await congBan(8179)) && !CW.soSpawn().some(quaShell), [r.ma, r.ra + r.loi]);
+r = await PW.cai(['go']); kiem('gỡ máy phụ của máy chính Windows: mã 0', r.ma === 0, r.ra + r.loi);
 
 /* ═════ kết: tắt máy chính, rồi những điều phải đúng với cả bộ ═════ */
 moc('kết');
