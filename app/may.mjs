@@ -199,7 +199,7 @@ function trang(b) {
     (t.khoi || []).forEach((kh, j) => {
       if (kh.k !== 'anh') return;
       if (!/^anh\/(?!\.)[A-Za-z0-9._-]{1,200}$/.test(kh.tep)) S.fail(`tab[${i}].khoi[${j}].tep "${kh.tep}": a picture inside the job's anh folder`);
-      const goc = raw.tab[i].khoi[j].goc; if (typeof goc === 'string' && goc.length <= 1000) kh.goc = goc;
+      const goc = raw.tab[i].khoi[j].goc; if (typeof goc === 'string' && goc.length <= 1000 && !S.LA.test(goc)) kh.goc = goc;   // the picture's name where it was taken from: one line of plain text, or it is left out
     });
   });
   return nd;
@@ -288,6 +288,7 @@ async function duaTep(m, q, _req, res) {
   if (!RA.test(String(q.ten))) S.fail(`ten "${q.ten}": only an answers file (vong-<n>.tra-loi.json) or a picture the owner pasted is given out`, 'FORBIDDEN');
   const dir = S.viecDir(gocDuAn(m, q.duAn), q.viec);
   let b; try { b = await fsp.readFile(path.join(dir, q.ten)); } catch { S.fail(`${q.ten}: no such file here`, 'NOT_FOUND'); }
+  if (!conNhan(m)) return null;   // the owner removed this machine while the file was being read: nothing of it leaves (the usual empty 403)
   res.writeHead(200, { 'Content-Type': 'application/octet-stream', 'Content-Length': b.length, 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' }); res.end(b);
 }
 async function danhSach(m) {
@@ -318,8 +319,9 @@ async function xuLy(req, res) {
   if (dangCo >= MAX.cungLuc) return tra(res, 423, { error: `at most ${MAX.cungLuc} requests at a time from one machine: ask again in a moment`, code: 'BUSY' });
   if (d[1]) dangLam.set(ai.id, dangCo + 1);
   try {
-    const kq = d[1] ? await d[0]({ id: ai.id, ten: nhan.ten, bam: nhan.bam }, Object.fromEntries(url.searchParams), req, res) : d[0](ai, h);
-    if (!kq) { if (!res.headersSent) tra(res, 403, ''); return; }   // a file was sent, or the request is refused
+    const ma = d[1] ? { id: ai.id, ten: nhan.ten, bam: nhan.bam } : null, kq = ma ? await d[0](ma, Object.fromEntries(url.searchParams), req, res) : d[0](ai, h);
+    // a file was sent, or the request is refused; and a machine the owner removed while its request was being served gets nothing
+    if (!kq || (ma && !conNhan(ma))) { if (!res.headersSent) tra(res, 403, ''); return; }
     tra(res, 200, kq);
   } catch (e) {
     if (res.headersSent) return res.end();

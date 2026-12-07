@@ -302,7 +302,7 @@ function danhSachLuat(coTen) {
 }
 const trongDanhSach = () => { const g = nhomKDE('General'); return [g.Order, g.rules].some(v => (v || '').split(',').includes(NHOM)); };
 const napLaiKWin = () => { const l = ['qdbus-qt6', 'qdbus6', 'qdbus'].find(t => tim(t)); if (l) chay(l, ['org.kde.KWin', '/KWin', 'reconfigure']); };
-const lamMoiMenu = () => { if (tim('update-desktop-database')) chay('update-desktop-database', [path.dirname(MUC)]); if (tim('kbuildsycoca6')) chay('kbuildsycoca6', []); };
+const lamMoiMenu = () => { if (WIN) return; if (tim('update-desktop-database')) chay('update-desktop-database', [path.dirname(MUC)]); if (tim('kbuildsycoca6')) chay('kbuildsycoca6', []); };
 
 /* ───────── Claude Code ───────── */
 // Hồ sơ mặc định (~/.claude) giữ cấu hình ở ~/.claude.json và chỉ được gọi tới khi KHÔNG đặt CLAUDE_CONFIG_DIR: đặt biến đó

@@ -95,7 +95,8 @@ export function cacBanSao() {
 // used with emoji): it cannot break out of its line, show as something else than it is, or carry words a person does not see
 // and a program reads. The two joiners scripts and emoji need (U+200C, U+200D) stay. LA finds such a character; motDong takes
 // them out of a title written on this machine.
-export const LA = /[\p{Cc}\p{Zl}\p{Zp}\p{Co}\p{Cs}\p{Cn}\uFE00-\uFE0D\u{E0100}-\u{E01EF}]|[^\P{Cf}\u200C\u200D]/u;
+// The Hangul fillers and the blank Braille pattern are letters and symbols to Unicode, and show as nothing.
+export const LA = /[\p{Cc}\p{Zl}\p{Zp}\p{Co}\p{Cs}\p{Cn}\uFE00-\uFE0D\u{E0100}-\u{E01EF}\u115F\u1160\u2800\u3164\uFFA0]|[^\P{Cf}\u200C\u200D]/u;
 export const motDong = s => String(s).replace(new RegExp(`(?:${LA.source})+`, 'gu'), ' ').trim();
 export const trangDir = project => path.join(project, 'docs', 'trang');
 const checkId = (id, what) => { const s = typeof id === 'number' ? String(id) : id; if (typeof s !== 'string' || !ID.test(s)) fail(`${what} ${typeof s === 'string' ? `"${s}"` : '(missing, or not text)'}: use lower-case letters, digits and "-"`); return s; };
@@ -188,7 +189,9 @@ export async function rememberProject(project) {
 // Text of a page carries no character that does not show and that a program still reads (tag characters, variation selectors
 // other than the two used with emoji, direction overrides), and no control character other than a line break or a tab: the
 // owner reads the page and may copy from it, and what they copy holds exactly what they saw.
-const AN = /[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F-\u009F‪-‮⁦-⁩︀-︍\u{E0000}-\u{E01EF}]/u;
+// The set is LA's (above), less the line break, the carriage return and the tab: zero-width spaces, direction marks, invisible
+// operators, a soft hyphen, private-use and unassigned characters are out of a page's text as well.
+const AN = new RegExp(LA.source.replace('\\p{Cc}', '\\0-\\x08\\x0B\\x0C\\x0E-\\x1F\\x7F-\\x9F'), 'u');
 const str = (v, where, max = DAI.chu, need = true) => {
   if (v === undefined || v === null || v === '') { if (need) fail(`${where}: missing`); return undefined; }
   if (typeof v !== 'string') fail(`${where}: must be text`);

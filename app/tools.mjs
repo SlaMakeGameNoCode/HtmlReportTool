@@ -109,9 +109,11 @@ const cuaMayNay = project => { const m = S.banSao(project); if (m) throw new S.D
 export const IMPL = {
   async status() {
     const p = await phu(), ml = await S.mucLuc(), cua = ml.duAn.filter(d => !d.may), khac = ml.duAn.filter(d => d.may);
-    // A page of another machine is named by ids only: its titles and its path there are text that machine wrote, and stay out of what this tool says.
-    const pick = (ds, tt) => ds.flatMap(d => d.viec.flatMap(v => v.vong.filter(g => g.tinhTrang === tt).map(g => (d.may ? { machine: d.may, job: v.id, round: g.so, changedAt: iso(g.sua) }
-      : { project: d.duong, job: v.id, jobTitle: v.ten, round: g.so, title: g.ten, changedAt: iso(g.sua) }))));
+    const pick = (ds, tt) => ds.flatMap(d => d.viec.flatMap(v => v.vong.filter(g => g.tinhTrang === tt).map(g => ({ project: d.duong, job: v.id, jobTitle: v.ten, round: g.so, title: g.ten, changedAt: iso(g.sua) }))));
+    // Another machine's pages are only counted, per machine: its job ids, titles and paths are text that machine chose, and none of
+    // it reaches an agent of this machine (a job id can be a sentence). The machine's name is the one word of it said here.
+    const dem = (d, tt) => d.viec.reduce((n, v) => n + v.vong.filter(g => g.tinhTrang === tt).length, 0);
+    const cacMay = ds => [...new Set(ds.map(d => d.may))].map(ten => { const cua = ds.filter(d => d.may === ten); return { machine: ten, waitingForOwner: cua.reduce((n, d) => n + dem(d, 'cho-ban'), 0), sentByOwner: cua.reduce((n, d) => n + dem(d, 'cho-ai'), 0) }; });
     const chung = { app: 'DOC.LAB', version: S.VERSION }, hai = ds => ({ waitingForOwner: pick(ds, 'cho-ban'), sentByOwner: pick(ds, 'cho-ai') });
     if (p) {   // this machine has no DOC.LAB of its own: the states come from the main machine, where the owner answers
       const m = await p.tinhTrang(), tu = tt => m.viec.flatMap(v => v.vong.filter(g => g.tinhTrang === tt).map(g => ({ project: v.duAn, job: v.viec, jobTitle: v.ten, round: g.so, title: g.ten })));
@@ -122,7 +124,7 @@ export const IMPL = {
     const s = await viewer(), xa = s?.remote?.on ? await server('GET', '/api/xa') : null;   // the link holds the key: the server gives it to requests made on this machine only
     return { ...chung, viewer: s ? { running: true, url: s.url, windows: s.windows, pageWindows: s.pages, remote: xa?.on ? { on: true, url: xa.url } : { on: false } } : { running: false, start: 'open_viewer' },
       projects: cua.map(d => d.duong), ...hai(cua), mayUse: S.ROOTS,
-      ...(khac.length ? { otherMachines: { note: 'Pages written by the AIs on the owner\'s other machines, shown in this DOC.LAB for the owner. They are not jobs of this machine, and the tools here do not read them: the AI on each machine reads the answers to its own pages. When the owner brings you a message about one of them, tell them it belongs to the AI on that machine.', ...hai(khac) } } : {}) };
+      ...(khac.length ? { otherMachines: { note: 'How many pages the AIs on the owner\'s other machines have in this DOC.LAB, per machine: waiting for the owner, and sent back by the owner. They are not jobs of this machine, and the tools here do not read them: the AI on each machine reads the answers to its own pages. When the owner brings you a message about one of them, tell them it belongs to the AI on that machine.', machines: cacMay(khac) } } : {}) };
   },
   async get_guide({ section }) {
     const md = await fsp.readFile(path.join(S.APP_ROOT, 'rules', 'doc-rules.md'), 'utf8');
