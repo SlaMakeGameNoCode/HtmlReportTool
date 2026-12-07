@@ -67,8 +67,8 @@ for (let a = process.argv.slice(2), i = 0; i < a.length; i++) {
   else if (['kiem', 'tailscale', 'nhieu-may', 'go'].includes(a[i]) && lenh === 'cai') lenh = a[i];
   else dung(2, `không hiểu tham số "${a[i]}" (xem: node cai-dat.mjs --help)`);
 }
-// Linux: everything. Windows: the máy phụ only (noi, and kiem and go on a machine installed that way); which of those this run is
-// can be told once the record of the last install has been read, further down. Any other system: nothing.
+// Linux: mọi lệnh. Windows: riêng kiểu máy phụ (noi, cùng kiem và go trên máy đã cài kiểu đó); lần chạy này thuộc trường hợp nào thì
+// phải đọc bản kê của lần cài trước mới biết, ở đoạn dưới. Hệ điều hành khác: không lệnh nào.
 const HE = process.env.DOCLAB_THU_HE || process.platform, WIN = HE === 'win32';
 if (HE !== 'linux' && !WIN) dung(3, 'Bộ cài DOC.LAB chạy trên Linux, và trên Windows cho riêng kiểu máy phụ (node cai-dat.mjs noi <tên máy chính>). Hệ điều hành này chưa được hỗ trợ. Chưa có gì được ghi lên máy.');
 if (+process.versions.node.split('.')[0] < 20) dung(4, `DOC.LAB cần Node 20 trở lên, còn Node đang chạy là bản ${process.versions.node}. Cài Node mới hơn rồi chạy lại. Chưa có gì được ghi lên máy.`);
@@ -77,8 +77,8 @@ const { DATA, PORT, VERSION } = await import('./app/store.mjs');   // nạp sau 
 /* ───────── đường dẫn và công cụ nhỏ ───────── */
 const DL = process.env.XDG_DATA_HOME || path.join(HOME, '.local', 'share'), CH = process.env.XDG_CONFIG_HOME || path.join(HOME, '.config');
 const BIN = path.join(HOME, '.local', 'bin'), LENH = path.join(BIN, 'doc-lab'), MUC = path.join(DL, 'applications', 'doc-lab.desktop'), HINH = path.join(DL, 'icons', 'hicolor', 'scalable', 'apps', 'doc-lab.svg');
-// Windows: the command is three files in that folder. doc-lab.mjs carries this machine's settings and is what the MCP server is
-// registered with; doc-lab.cmd (cmd, PowerShell) and doc-lab (Git Bash) only start it.
+// Windows: lệnh là ba file trong thư mục đó. doc-lab.mjs mang thiết lập của máy và là file máy chủ MCP được đăng ký tới;
+// doc-lab.cmd (cmd, PowerShell) và doc-lab (Git Bash) chỉ để gọi nó.
 const LENH_MJS = path.join(BIN, 'doc-lab.mjs'), LENH_CMD = path.join(BIN, 'doc-lab.cmd');
 const DICH_VU = path.join(CH, 'systemd', 'user', 'doc-lab.service'), KWIN = path.join(CH, 'kwinrulesrc'), KE = path.join(DATA, 'cai-dat.json');
 const DAU = 'doc-lab-cai-dat';   // lệnh ở ~/.local/bin có dấu này là do bộ cài sinh ra
@@ -88,21 +88,22 @@ const coDo = f => !!fs.lstatSync(f, { throwIfNoEntry: false });
 const laThuMuc = d => { try { return fs.statSync(d).isDirectory(); } catch { return false; } };
 const chayDuoc = f => { try { fs.accessSync(f, fs.constants.X_OK); return fs.statSync(f).isFile(); } catch { return false; } };
 const thuc = f => { try { return fs.realpathSync(f); } catch { return path.resolve(f); } };
-const cung = (a, b) => (WIN ? thuc(a).toLowerCase() === thuc(b).toLowerCase() : thuc(a) === thuc(b));   // the same file or folder; Windows does not tell letter case apart
+const cung = (a, b) => (WIN ? thuc(a).toLowerCase() === thuc(b).toLowerCase() : thuc(a) === thuc(b));   // cùng một file hoặc thư mục; Windows không phân biệt chữ hoa chữ thường
 const tuyet = d => path.resolve(d === '~' || d.startsWith('~/') || (WIN && d.startsWith('~\\')) ? HOME + d.slice(1) : d);
 const gop = (...ds) => [...new Set(ds.flat().filter(Boolean))];
 const q = s => `'${String(s).replace(/'/g, `'\\''`)}'`;   // một chuỗi viết cho shell
-// A path as a printed command names it on Windows: with "/", which Git Bash, PowerShell and cmd all take in an argument, and in
-// double quotes when it holds anything but plain characters: the one quoting all three read alike. A path with "$" or a backtick,
-// which Git Bash and PowerShell fill in inside double quotes, goes in single quotes (those two read them; cmd does not).
+// Một đường dẫn viết trong lệnh in ra trên Windows: dùng dấu "/", thứ Git Bash, PowerShell và cmd đều nhận trong một tham số, và
+// nằm trong dấu nháy kép khi có ký tự nào ngoài các ký tự thường gặp: cách đặt dấu nháy duy nhất cả ba đọc như nhau. Đường dẫn có
+// "$" hoặc dấu nháy ngược, thứ Git Bash và PowerShell điền vào cả bên trong dấu nháy kép, thì nằm trong dấu nháy đơn (hai shell đó
+// đọc được; cmd thì không).
 const qw = f => { const d = String(f).replace(/\\/g, '/'); return /^[\w.:/~@+=,-]+$/.test(d) ? d : /[$`"]/.test(d) ? q(d) : `"${d}"`; };
-// How a printed line names the doc-lab command. Windows, with its folder not in PATH: Node and the file, which every shell there runs.
+// Cách một dòng in ra gọi lệnh doc-lab. Windows, khi thư mục của lệnh không nằm trong PATH: Node kèm file, thứ shell nào ở đó cũng chạy được.
 const TRONG_PATH = (process.env.PATH || '').split(path.delimiter).some(d => d && cung(d, BIN)), DL_GOI = WIN && !TRONG_PATH ? `node ${qw(LENH_MJS)}` : 'doc-lab';
 // Mọi chữ lấy từ lệnh khác đều đi qua đây trước khi in: khoá của link mở từ xa không bao giờ ra màn hình theo đường này.
 const che = s => String(s).replace(/([?&]k=|dl_k=)[A-Za-z0-9_-]+/g, '$1…');
 const cho = async (dk, ms) => { for (const het = Date.now() + ms; ;) { const v = await dk(); if (v || Date.now() > het) return v; await new Promise(r => setTimeout(r, 200)); } };
-// Windows: another program may hold the target open for a moment (a virus scanner reading what was just written), and replacing it
-// is then refused; tried again for about two seconds.
+// Windows: một chương trình khác có thể đang mở file đích trong chốc lát (trình diệt virus đọc thứ vừa được ghi), và khi đó việc
+// thay file bị từ chối; thử lại trong chừng hai giây.
 function doiTen(tu, den) {
   for (let i = 0; ; i++) {
     try { return fs.renameSync(tu, den); }
@@ -114,9 +115,9 @@ function ghi(f, noiDung, mode = 0o644) {   // ghi ra file tạm rồi đổi tê
   const tam = `${f}.${process.pid}.tmp`;
   fs.writeFileSync(tam, noiDung, { mode }); fs.chmodSync(tam, mode); doiTen(tam, f);
 }
-// A command of the machine, found by its name in PATH. Windows: the program file of that name (.exe), or, where `duoi` allows it,
-// the .cmd or .bat file a package manager wrote for it (how such a file is started: lenhThat); when PATH has none, the place the
-// program's own installer puts it (`macDinh`).
+// Một lệnh của máy, tìm theo tên trong PATH. Windows: file chương trình mang tên đó (.exe), hoặc, khi `duoi` cho phép, file .cmd
+// hay .bat mà một trình quản lý gói ghi ra cho nó (file như vậy được chạy thế nào: lenhThat); PATH không có thì nhìn vào chỗ bộ cài
+// riêng của chương trình đó đặt nó (`macDinh`).
 const tim = (ten, duoi = WIN ? ['.exe'] : [''], macDinh = []) => {
   for (const d of (process.env.PATH || '').split(path.delimiter).filter(Boolean)) for (const e of duoi) if (chayDuoc(path.join(d, ten + e))) return path.join(d, ten + e);
   return (WIN ? macDinh : []).filter(Boolean).find(chayDuoc) || null;
@@ -126,20 +127,20 @@ function chay(lenhChay, thamSo, { env = process.env, han = 30000 } = {}) {
   const r = spawnSync(lenhChay, thamSo, { encoding: 'utf8', timeout: han, env, cwd: HOME, stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true });
   return { ma: r.error ? null : r.status, ra: r.stdout || '', loi: (r.stderr || '') + (r.error ? r.error.message : '') };
 }
-// Windows: a .cmd or .bat file is never run. Running one takes cmd.exe, and cmd.exe reads its whole command line as a language of
-// its own: an "&" or a "%" in a path (the home folder, the app folder, the folder of the file itself) is a command or a variable
-// there, and no quoting holds for every file such a line is handed on to. So for a file that npm, pnpm or yarn wrote to start a
-// package's command, the installer reads which program that file starts (its last line: "%dp0%\node_modules\…\cli.js" %*) and
-// starts that program itself: [program, …its first arguments]. null when the file does not say so in that form; the command then
-// counts as one the installer cannot run, and the line it prints gives the command for a person to type.
+// Windows: một file .cmd hay .bat không bao giờ được chạy. Chạy nó là chạy cmd.exe, và cmd.exe đọc cả dòng lệnh như một ngôn ngữ
+// riêng: dấu "&" hay "%" trong một đường dẫn (thư mục nhà, thư mục app, thư mục của chính file đó) thành lệnh hoặc biến ở đó, và
+// không cách đặt dấu nháy nào đúng cho mọi file mà dòng lệnh ấy được chuyển tiếp tới. Vì vậy, với một file npm, pnpm hay yarn ghi
+// ra để gọi lệnh của một gói, bộ cài đọc xem file đó gọi chương trình nào (dòng cuối của nó: "%dp0%\node_modules\…\cli.js" %*) rồi
+// tự chạy chương trình ấy: [chương trình, …các tham số đầu của nó]. null khi file không ghi điều đó theo dạng trên; lệnh khi ấy
+// được coi là lệnh bộ cài không chạy được, và dòng bộ cài in ra nêu lệnh để người dùng tự gõ.
 function lenhThat(f) {
   if (!f || !WIN || !/\.(cmd|bat)$/i.test(f)) return f ? [f] : null;
   const m = [...(doc(f) || '').matchAll(/"%(?:~dp0|dp0%)[\\/]?([^"%]+)"\s+%\*/g)].at(-1), dich = m && path.join(path.dirname(f), ...m[1].split(/[\\/]+/));
   if (!dich || !chayDuoc(dich)) return null;
   if (/\.exe$/i.test(dich)) return [dich];
-  let dau = ''; try { const h = fs.openSync(dich, 'r'), b = Buffer.alloc(120); dau = b.toString('utf8', 0, fs.readSync(h, b, 0, 120, 0)); fs.closeSync(h); } catch { /* unreadable: not a script this starts */ }
+  let dau = ''; try { const h = fs.openSync(dich, 'r'), b = Buffer.alloc(120); dau = b.toString('utf8', 0, fs.readSync(h, b, 0, 120, 0)); fs.closeSync(h); } catch { /* không đọc được: coi như không phải một file lệnh của Node */ }
   if (!/\.[cm]?js$/i.test(dich) && !/^#!.*\bnode\b/.test(dau.split('\n')[0])) return null;
-  const canh = path.join(path.dirname(f), 'node.exe');   // as the file itself does: the node next to it, else the node of PATH
+  const canh = path.join(path.dirname(f), 'node.exe');   // như chính file đó làm: node.exe nằm cạnh nó, không có thì node của PATH
   return [chayDuoc(canh) ? canh : TL.node, dich];
 }
 // Lệnh doc-lab của máy. Biến DOCLAB_ROOTS và DOCLAB_NODE của lần gọi này bị bỏ đi, để thiết lập bộ cài vừa ghi là thứ được dùng.
@@ -148,12 +149,12 @@ const trangThai = () => fetch(`http://127.0.0.1:${PORT}/api/status`, { headers: 
 
 /* ───────── thiết lập: lựa chọn của lần chạy này cộng với lựa chọn đã nhớ ───────── */
 const ke = (() => { try { return JSON.parse(doc(KE)) || {}; } catch { return {}; } })();   // bản kê của lần cài trước
-// Windows: claude.exe (its own installer puts it into ~\.local\bin, also when PATH does not name that folder), or the claude.cmd
-// that `npm install -g` writes.
+// Windows: claude.exe (bộ cài riêng của nó đặt file vào ~\.local\bin, cả khi PATH chưa có thư mục đó), hoặc file claude.cmd mà
+// `npm install -g` ghi ra.
 const CLAUDE = tim('claude', WIN ? ['.exe', '.cmd', '.bat'] : [''], [path.join(BIN, 'claude.exe')]), NHA_CLAUDE = path.join(HOME, '.claude'), cu = ke.thietLap || {};
 // Hai kiểu cài không ở chung một máy: bản đầy đủ (máy chủ, cửa sổ app) và máy phụ (chỉ công cụ cho AI, trang đi lên DOC.LAB của máy chính).
 const PHU = ke.kieu === 'phu', CONG_MAY = +process.env.DOCLAB_MAY_PORT || 8162;
-// Windows: only the máy phụ runs there. Every other command stops here, before anything is looked at or written.
+// Windows: ở đó mới chạy kiểu máy phụ. Mọi lệnh khác dừng tại đây, trước khi nhìn hay ghi bất cứ gì.
 if (WIN && !(lenh === 'noi' || (PHU && (lenh === 'kiem' || lenh === 'go')))) dung(3, `Trên Windows, DOC.LAB mới chạy kiểu máy phụ: máy chỉ có công cụ cho AI, và trang AI viết đi lên DOC.LAB của một máy chính chạy Linux. Lệnh vừa gọi chưa chạy trên Windows. Ở đây chạy được: node cai-dat.mjs noi <tên máy chính> (cài hoặc cập nhật máy phụ${PHU ? `; máy này đang là máy phụ của máy "${ke.mayChinh}"` : ''}), và trên máy đã cài kiểu đó: node cai-dat.mjs kiem , node cai-dat.mjs go . Chưa có gì trên máy bị đổi.`);
 if (lenh === 'noi' && !/^[A-Za-z0-9]([A-Za-z0-9.-]{0,252})$/.test(mayChinh)) dung(2, `"${mayChinh}" không phải tên một máy trong mạng Tailscale (chữ, số, dấu gạch ngang, dấu chấm). Ví dụ: node cai-dat.mjs noi <máy-chính>`);
 if (lenh === 'noi' && ke.app && !PHU) dung(6, `Máy này đang cài DOC.LAB bản đầy đủ, có máy chủ và cửa sổ app của riêng nó, nên không làm máy phụ được. Muốn đổi thì gỡ trước bằng  ${DL_GOI} cai-dat go , rồi chạy lại lệnh này. Chưa có gì trên máy bị đổi.`);
@@ -185,9 +186,9 @@ THU_MUC="$HOME"${TL.thuMuc.length ? q(path.delimiter + TL.thuMuc.join(path.delim
 export DOCLAB_NODE="\${DOCLAB_NODE:-$NODE_SAN}" DOCLAB_ROOTS="\${DOCLAB_ROOTS:-$THU_MUC}"
 exec "$APP/bin/doc-lab" "$@"
 `;
-// Windows. The settings live in a Node file: a path there is a quoted string, whatever characters it holds (a home folder with
-// spaces, Vietnamese letters, "&" or "%"). The MCP server is registered as  <node> <this file> mcp : a program and its arguments,
-// started without any shell.
+// Windows. Thiết lập nằm trong một file Node: ở đó một đường dẫn là một chuỗi trong dấu nháy, dù nó có ký tự gì (thư mục nhà có
+// dấu cách, chữ có dấu, "&" hay "%"). Máy chủ MCP được đăng ký là  <node> <file này> mcp : một chương trình kèm tham số của nó,
+// được bật không qua shell nào.
 const lenhMjs = () => `#!/usr/bin/env node
 // DOC.LAB: lệnh doc-lab của máy này. File do bộ cài sinh ra (${DAU}): đừng sửa tay, lần cài sau sẽ ghi lại.
 // Nó đặt thiết lập của máy rồi chạy lệnh thật nằm trong thư mục app. Đổi thiết lập, cập nhật, gỡ: doc-lab cai-dat --help
@@ -203,14 +204,14 @@ if (!fs.existsSync(that)) { console.error(\`DOC.LAB: không thấy app ở \${AP
 process.env.DOCLAB_ROOTS ||= THU_MUC.join(path.delimiter);   // biến người gọi đã đặt sẵn thì được giữ
 await import(pathToFileURL(that).href);
 `;
-// cmd.exe reads a .cmd file in the console's own code page, so this one holds plain ASCII only, and no path of this machine
-// but the Node noted at install time, and that only when it is plain ASCII too. "%~dp0" is the folder of the file itself, which
-// cmd.exe fills in whole, whatever characters it holds. Node is looked for in PATH and nowhere else: a bare "node" would run a
-// node.exe lying in the folder the user stands in. The last line first leaves the file, then starts Node: "(goto) 2>nul" ends the
-// file's run the way "exit /b" does, and what follows it on the line still runs. So Node is the last thing cmd.exe does for this
-// command: Node's exit code is the command's, and cmd.exe never comes back to read a file that `doc-lab cai-dat go` has deleted
-// in the meantime (it reads a .cmd file one line at a time, and says "The batch file cannot be found" when it is gone). Lines end
-// in CR LF.
+// cmd.exe đọc file .cmd theo bảng mã của cửa sổ lệnh, nên file này chỉ có chữ ASCII, và không mang đường dẫn nào của máy ngoài
+// Node đã ghi lúc cài, mà cũng chỉ khi đường dẫn đó là ASCII thuần. "%~dp0" là thư mục của chính file, cmd.exe tự điền nguyên vẹn
+// dù nó có ký tự gì. Node được tìm theo tên chỉ trong PATH (PATH không có thì dùng Node đã ghi lúc cài): gọi trần "node" thì một
+// file node.exe nằm ở thư mục người dùng đang đứng sẽ được chạy thay. Dòng cuối rời khỏi file trước rồi mới chạy Node:
+// "(goto) 2>nul" kết thúc việc chạy file như "exit /b", mà phần còn lại của dòng vẫn chạy. Node vì vậy là việc cuối cùng cmd.exe
+// làm cho lệnh này: mã thoát của Node là mã thoát của lệnh, và cmd.exe không quay lại đọc một file mà `doc-lab cai-dat go` đã xoá
+// trong lúc đó (nó đọc file .cmd từng dòng một, và báo "The batch file cannot be found" khi file không còn). Dòng kết thúc bằng
+// CR LF.
 const lenhCmd = () => ['@echo off', `rem DOC.LAB: lenh doc-lab cho cmd va PowerShell. File do bo cai sinh ra (${DAU}): dung sua tay, lan cai sau se ghi lai.`,
   'rem No goi doc-lab.mjs nam canh no bang Node: node trong PATH; PATH khong co thi Node da ghi luc cai.', 'setlocal', 'set "DL_NODE="', 'for %%I in (node.exe) do set "DL_NODE=%%~$PATH:I"',
   ...(/^[\x20-\x7e]+$/.test(TL.node) && !/["!^]/.test(TL.node) ? [`if not defined DL_NODE set "DL_NODE=${TL.node.replace(/%/g, '%%')}"`] : []),
@@ -223,7 +224,7 @@ d=$(dirname "$0")
 if command -v node >/dev/null 2>&1; then exec node "$d/doc-lab.mjs" "$@"; fi
 exec ${q(TL.node.replace(/\\/g, '/'))} "$d/doc-lab.mjs" "$@"
 `;
-// The files that make up the doc-lab command of this machine, each with what it holds.
+// Các file làm nên lệnh doc-lab của máy này, mỗi file kèm nội dung của nó.
 const TEP_LENH = WIN ? [[LENH_MJS, lenhMjs], [LENH_CMD, lenhCmd], [LENH, lenhSh]] : [[LENH, lenhBoc]];
 const mucMenu = () => `[Desktop Entry]
 Type=Application
@@ -307,13 +308,13 @@ const lamMoiMenu = () => { if (tim('update-desktop-database')) chay('update-desk
 // thành ~/.claude là trỏ sang một file cấu hình khác (~/.claude/.claude.json). Hồ sơ khác thì đặt biến đó thành thư mục của nó.
 const macDinh = h => cung(h, NHA_CLAUDE) && !cung(process.env.CLAUDE_CONFIG_DIR || path.sep, h);
 const envClaude = h => { const env = { ...process.env }; if (macDinh(h)) delete env.CLAUDE_CONFIG_DIR; else env.CLAUDE_CONFIG_DIR = h; return env; };
-// How the claude command is started: the file itself, or on Windows the program a claude.cmd starts (lenhThat). null: the machine
-// has no claude command, or has one the installer cannot run.
+// Lệnh claude được chạy thế nào: chính file đó, hoặc trên Windows là chương trình mà file claude.cmd gọi (lenhThat). null: máy
+// không có lệnh claude, hoặc có một lệnh mà bộ cài không chạy được.
 const CLAUDE_LENH = lenhThat(CLAUDE);
 const claude = (h, ...thamSo) => chay(CLAUDE_LENH[0], [...CLAUDE_LENH.slice(1), 'mcp', ...thamSo], { env: envClaude(h), han: 60000 });   // `mcp get` nối thử tới máy chủ MCP rồi mới trả lời
-// The command line the MCP server is registered with. Windows: a program and two arguments, each by its full path. Claude Code
-// starts an MCP server without a shell, and Node starts no .cmd file that way: so it is node.exe and the file with this machine's
-// settings, never doc-lab.cmd.
+// Dòng lệnh máy chủ MCP được đăng ký. Windows: một chương trình và hai tham số; chương trình và file đều viết bằng đường dẫn đầy
+// đủ. Claude Code bật máy chủ MCP không qua shell, và Node không bật được một file .cmd theo cách đó: nên dòng lệnh là node.exe
+// kèm file mang thiết lập của máy, không bao giờ là doc-lab.cmd.
 const MCP_DONG = WIN ? [TL.node, LENH_MJS, 'mcp'] : [LENH, 'mcp'], MCP_CHU = WIN ? MCP_DONG.map(qw).join(' ') : MCP_DONG.join(' ');
 const lenhTay = (h, viecGi) => `${macDinh(h) ? '' : `CLAUDE_CONFIG_DIR=${WIN ? qw(h) : q(h)} `}claude mcp ${viecGi === 'go' ? 'remove doc-lab -s user' : `add --scope user doc-lab -- ${MCP_CHU}`}${WIN ? `  (gõ trong Git Bash${macDinh(h) ? ' hoặc PowerShell' : ''})` : ''}`;
 // Dòng lệnh hồ sơ này đang đăng ký cho doc-lab, rỗng khi chưa đăng ký. Hồ sơ chưa có file cấu hình thì không hỏi: lệnh
@@ -323,8 +324,8 @@ function mcpDang(h) {
   const r = claude(h, 'get', 'doc-lab'), l = r.ra.match(/^\s*Command:\s*(.+?)\s*$/m), t = r.ra.match(/^\s*Args:[ \t]*(.*?)\s*$/m);
   return r.ma === 0 && l ? `${l[1]} ${t ? t[1] : ''}`.trim() : '';
 }
-// Windows: paths there hold spaces ("C:\Program Files\nodejs\node.exe"), so the line is compared whole, letter case and the
-// direction of the slashes set aside.
+// Windows: đường dẫn ở đó có dấu cách ("C:\Program Files\nodejs\node.exe"), nên dòng lệnh được so cả dòng, bỏ qua chữ hoa chữ
+// thường và chiều của dấu gạch.
 const chuanW = d => d.replace(/\//g, '\\').toLowerCase();
 const mcpDung = d => { if (WIN) return !!d && chuanW(d) === chuanW(MCP_DONG.join(' ')); const [l, ...t] = d.split(' '); return !!d && thuc(l) === thuc(LENH) && t.join(' ') === 'mcp'; };
 const giong = (a, b) => { try { return fs.readdirSync(a, { recursive: true }).every(t => fs.statSync(path.join(a, t)).isDirectory() || fs.readFileSync(path.join(a, t)).equals(fs.readFileSync(path.join(b, t)))); } catch { return false; } };
@@ -430,8 +431,8 @@ const sd = (...thamSo) => chay('systemctl', ['--user', ...thamSo]);
 const coSystemd = () => !!tim('systemctl') && sd('show-environment').ma === 0;
 const thieuDichVu = () => (sd('is-active', 'doc-lab').ra.trim() !== 'active' ? 'dịch vụ chưa chạy' : sd('is-enabled', 'doc-lab').ra.trim() !== 'enabled' ? 'dịch vụ chưa được đặt tự bật' : '');
 // Dừng với mã `ma` khi máy chưa có lệnh tailscale, mã `ma + 1` khi Tailscale chưa chạy hoặc chưa đăng nhập.
-// Windows: tailscale.exe, which its installer puts into "Program Files\Tailscale" and into PATH (a terminal opened before that
-// does not have the new PATH yet, so that folder is looked into as well).
+// Windows: tailscale.exe, được bộ cài của nó đặt vào "Program Files\Tailscale" và thêm vào PATH (một terminal mở từ trước lúc đó
+// chưa có PATH mới, nên thư mục ấy cũng được nhìn vào).
 const timTS = () => tim('tailscale', undefined, ['ProgramFiles', 'ProgramW6432'].map(b => process.env[b] && path.join(process.env[b], 'Tailscale', 'tailscale.exe')));
 function tsChay(ma, lai) {
   const ts = timTS();
@@ -443,18 +444,18 @@ function tsChay(ma, lai) {
   return { ts, st };
 }
 
-/* ───────── Windows: who may read the file that holds this machine's key ───────── */
-// A file mode means nothing there. What decides is the file's list of permissions, which a new file takes from its folder. In the
-// user's own profile folder that list names the user, SYSTEM and the Administrators group, and nobody else; a data folder put
-// somewhere else (DOCLAB_DATA on another drive) may let every user of the machine read. The installer does not assume: it reads
-// the list (icacls writes it out in a form that does not depend on the language of Windows), and when anyone else is on it, the
-// file gets a list of its own with those three and no other. Administrators and SYSTEM read any file of the machine anyway, as
-// root does on Linux. Both programs are named by their full path in the Windows folder.
+/* ───────── Windows: ai đọc được file giữ khoá của máy này ───────── */
+// Quyền kiểu 600 không có nghĩa ở đó. Thứ quyết định là danh sách quyền của file, mà một file mới nhận từ thư mục chứa nó. Trong
+// thư mục nhà của người dùng, danh sách đó chỉ có người dùng, SYSTEM và nhóm Administrators; một thư mục dữ liệu đặt ở chỗ khác
+// (DOCLAB_DATA trên một ổ khác) có thể cho mọi người dùng của máy đọc. Bộ cài không đoán: nó đọc danh sách (icacls ghi danh sách ra
+// một dạng không phụ thuộc ngôn ngữ của Windows), và khi có ai khác trong đó thì file được cho một danh sách riêng, chỉ gồm ba bên
+// kia. Administrators và SYSTEM vốn đọc được mọi file của máy, như root trên Linux. Cả hai chương trình (icacls, whoami) được gọi
+// bằng đường dẫn đầy đủ trong thư mục của Windows.
 const SYS32 = path.join(process.env.SystemRoot || process.env.windir || 'C:\\Windows', 'System32'), ICACLS = path.join(SYS32, 'icacls.exe');
 const sidNay = () => { const r = chay(path.join(SYS32, 'whoami.exe'), ['/user', '/fo', 'csv', '/nh'], { han: 15000 }); return (r.ma === 0 && r.ra.match(/"(S-1-[0-9-]+)"\s*$/m)?.[1]) || null; };
-/** Who else is allowed on `f`: a list of SIDs (empty: nobody), or null when that cannot be found out. The list is read as icacls
- *  saves it: one SDDL string, "D:" + flags + one "(type;flags;rights;;;who)" per entry. Whatever is not read whole counts as not
- *  found out, never as "nobody". */
+/** Những ai khác được phép trên `f`: một danh sách SID (rỗng: không ai), hoặc null khi không tìm ra được. Danh sách được đọc ở
+ *  dạng icacls lưu: một chuỗi SDDL, "D:" + cờ + mỗi mục một "(kiểu;cờ;quyền;;;ai)". Thứ gì không đọc ra trọn vẹn thì coi là không
+ *  tìm ra được, không bao giờ là "không ai". */
 function nguoiKhac(f, sid) {
   if (!sid) return null;
   const tam = `${f}.${process.pid}.quyen.tmp`;
@@ -464,22 +465,22 @@ function nguoiKhac(f, sid) {
     let k = chu.search(/(?<![A-Za-z])D:/);
     if (k < 0) return null;
     const co = /^[A-Z_]*/.exec(chu.slice(k += 2))[0];
-    if (co.includes('NO_ACCESS_CONTROL')) return ['S-1-1-0'];   // no list at all: everyone
-    // SYSTEM, Administrators, the owner, this user. A user who is the machine's built-in Administrator is written "LA" there.
+    if (co.includes('NO_ACCESS_CONTROL')) return ['S-1-1-0'];   // không có danh sách nào: ai cũng vào được
+    // SYSTEM, Administrators, chủ file, người dùng này. Người dùng là tài khoản Administrator có sẵn của máy thì được viết là "LA" ở đó.
     const QUEN = new Set(['SY', 'BA', 'OW', 'S-1-5-18', 'S-1-5-32-544', 'S-1-3-4', sid, ...(/-500$/.test(sid) ? ['LA'] : [])]), khac = [];
     for (k += co.length; chu[k] === '('; ) {
       let sau = 0, j = k;
-      do { sau += chu[j] === '(' ? 1 : chu[j] === ')' ? -1 : 0; j++; } while (sau > 0 && j < chu.length);   // an entry with a condition holds brackets of its own
+      do { sau += chu[j] === '(' ? 1 : chu[j] === ')' ? -1 : 0; j++; } while (sau > 0 && j < chu.length);   // một mục có điều kiện mang dấu ngoặc của riêng nó
       const o = chu.slice(k + 1, j - 1).split(';');
       if (sau || o.length < 6) return null;
-      if (!/^(D|OD|XD)$/.test(o[0]) && !QUEN.has(o[5])) khac.push(o[5]);   // every entry that is not a denial
+      if (!/^(D|OD|XD)$/.test(o[0]) && !QUEN.has(o[5])) khac.push(o[5]);   // mọi mục không phải mục cấm
       k = j;
     }
     return khac;
   } catch { return null; } finally { fs.rmSync(tam, { force: true }); }
 }
-// The key goes into a file that is closed already: the file is made empty, its list is looked at and narrowed, and only then
-// the content is written and the file moved into place. Returns what to add to the line that reports it.
+// Khoá chỉ đi vào một file đã được chốt: file được tạo rỗng, danh sách quyền của nó được xem và thu hẹp, rồi nội dung mới được
+// ghi và file được đổi tên vào chỗ. Trả về phần chữ cần thêm vào dòng báo kết quả.
 function ghiKin(f, noiDung) {
   fs.mkdirSync(path.dirname(f), { recursive: true });
   const tam = `${f}.${process.pid}.tmp`, sid = sidNay();
@@ -694,7 +695,7 @@ async function noi() {
   if (cungMay && cu.id !== idMay) dung(27, `Tên "${mayChinh}" giờ là của một máy khác với máy chính mà máy này đã nối. Chưa có gì được gửi tới máy đó, và file nối còn nguyên. Hỏi người dùng: máy chính có vừa được cài lại Tailscale hoặc đổi tên không? Đúng vậy thì gỡ bằng  ${DL_GOI} cai-dat go , rồi nối lại: node cai-dat.mjs noi ${mayChinh} (máy này xin vào lại bằng một khoá mới). Không phải vậy thì đừng nối: một máy khác trong mạng đang mang tên của máy chính.`);
   const moi = !cungMay || (xinLai && (await P.toi({ ...cu, ip, tu, cong }, 5000)).tinhTrang === 'go');
   const c = { ten: mayChinh, id: idMay, ip, tu, cong, khoa: moi ? crypto.randomBytes(32).toString('base64url') : cu.khoa };
-  // Who else may read the file: its mode on Linux, its list of permissions on Windows.
+  // Người khác có đọc được file không: xét quyền của file trên Linux, danh sách quyền của nó trên Windows.
   const hoDuoc = () => (WIN ? !!nguoiKhac(P.TEP, sidNay())?.length : (fs.statSync(P.TEP).mode & 0o777) !== 0o600);
   await viec(`file nối với máy chính, kèm khoá riêng của máy này (${gon(P.TEP)})`, () => (moi ? (cungMay ? 'máy này đã bị gỡ: xin lại bằng một khoá mới' : 'chưa có') : JSON.stringify(cu) !== JSON.stringify(c) ? 'địa chỉ của máy chính hoặc của máy này đã đổi' : hoDuoc() ? 'người khác trên máy còn đọc được file' : ''), () => (WIN ? ghiKin(P.TEP, JSON.stringify(c, null, 1) + '\n') : ghi(P.TEP, JSON.stringify(c, null, 1) + '\n', 0o600)));
   if (hong) return;
@@ -727,7 +728,7 @@ async function go() {
   }
   for (const f of tep.filter(f => f !== DICH_VU && coDo(f))) {
     if (!cuaBoCai(f) || (LENH_HET.includes(f) && !(doc(f) || '').includes(DAU))) boQua(gon(f), 'thứ đang ở đó không phải thứ bộ cài ghi, nên được để nguyên');
-    else await bo(gon(f), () => fs.rmSync(f, { recursive: true, force: true, ...(WIN ? { maxRetries: 10, retryDelay: 100 } : {}) }));   // Windows: a file another program holds open for a moment is tried again
+    else await bo(gon(f), () => fs.rmSync(f, { recursive: true, force: true, ...(WIN ? { maxRetries: 10, retryDelay: 100 } : {}) }));   // Windows: file đang bị chương trình khác mở trong chốc lát thì được thử lại
   }
   if (ke.kwin && tim('kwriteconfig6') && (Object.keys(nhomKDE(NHOM)).length || trongDanhSach())) await bo('luật cửa sổ KWin', () => { for (const k of Object.keys(nhomKDE(NHOM))) kwrite(NHOM, k, null); danhSachLuat(false); napLaiKWin(); });
   if (!xem) lamMoiMenu();
@@ -740,7 +741,7 @@ async function go() {
   if (caDuLieu) await bo(`thư mục dữ liệu ${gon(DATA)}, cùng hồ sơ trình duyệt của cửa sổ app`, () => { fs.rmSync(DATA, { recursive: true, force: true }); fs.rmSync(path.join(HOME, '.var', 'app', 'com.google.Chrome', 'data', 'doc-lab-app'), { recursive: true, force: true }); });
   else boQua(`thư mục dữ liệu ${gon(DATA)}`, 'được giữ lại; muốn xoá cả nó thì thêm --ca-du-lieu');
   // Funnel do tailscaled giữ và gỡ nó cần quyền quản trị: bộ cài chỉ in ra lệnh.
-  const ts = WIN ? null : tim('tailscale'); let st = null;   // a máy phụ on Windows has no Funnel to speak of
+  const ts = WIN ? null : tim('tailscale'); let st = null;   // máy phụ trên Windows không có Funnel nào để nhắc
   if (ts) { try { st = JSON.parse(chay(ts, ['status', '--json'], { han: 15000 }).ra); } catch { /* Tailscale không chạy: không có gì để nhắc */ } }
   const ten = String(st?.Self?.DNSName || '').replace(/\.$/, '').toLowerCase();
   if (ten && cong443(ts, ten).ta) in1('lưu ý', `Tailscale vẫn nối https://${ten} tới cổng ${PORT} của máy này. Gỡ nó cần quyền quản trị; chạy: sudo tailscale funnel --https=443 off`);
