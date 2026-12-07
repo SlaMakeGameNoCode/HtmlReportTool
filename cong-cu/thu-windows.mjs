@@ -577,7 +577,10 @@ kiem('máy đó nối với máy chính: xin (mã 24), được nhận, chạy l
 r = await K.cai(['kiem']); x = await K.goi('status'); x2 = await mcp(K, DA_K, HOI_MCP.slice(0, 3)); ml = await mucLuc();
 kiem('máy đó dùng được: kiem đạt; trang của dự án ở thư mục ngoài thư mục nhà nằm ở máy chính dưới đúng đường dẫn; dòng lệnh MCP đã đăng ký (đường dẫn có "&" và "%OS%") chạy được không qua shell', r.ma === 0 && dong(r).at(-1) === `Bản cài máy phụ DOC.LAB ${BAN} đủ và chạy được.` && JSON.stringify(x.kq.mayUse) === JSON.stringify([K.nha, TM_K]) && x.kq.viewer?.mainMachine?.admitted === true
   && ml.some(d => d.may === 'may-kho' && d.duongMay === chuan(DA_K)) && x2.ma === 0 && x2.tra[1]?.result?.tools?.length === 9 && chuMCP(x2.tra[2]).viewer?.mainMachine?.thisMachine === 'may-kho', [r.ra + r.loi, x.loi || x.kq, x2.loi]);
-if (THAT) { x = await goiVo('cmd', K, ['status']); ghiChu(`máy có "%OS%" trong tên thư mục nhà, lệnh doc-lab.cmd gọi từ cmd.exe bằng "%USERPROFILE%\\…": mã ${x.ma}, ${x.ra.trim().slice(0, 90) || x.loi.trim().slice(0, 160)}`); }
+if (THAT) {
+  x = await goiVo('cmd', K, ['status']); ghiChu(`máy có "%OS%" trong tên thư mục nhà, lệnh doc-lab.cmd gọi từ cmd.exe bằng "%USERPROFILE%\\…": mã ${x.ma}, ${x.ra.trim().slice(0, 90) || x.loi.trim().slice(0, 160)}`);
+  x = await goiVo('ps', K, ['status']); ghiChu(`cùng máy đó, lệnh doc-lab.cmd gọi từ Windows PowerShell bằng "$env:USERPROFILE\\…": mã ${x.ma}, ${(x.ra.trim() || x.loi.trim()).split(/\r?\n/)[0].slice(0, 160)}`);
+}
 r = await goiVo('bash', K, ['cai-dat', 'go']);
 const sauK = Object.keys(chup(K.nha, /^(\.doc-lab|AppData)\//)), themK = sauK.filter(t => !truocK.includes(t)), matK = truocK.filter(t => !sauK.includes(t));
 kiem(`go trên máy đó, gọi qua lệnh doc-lab đã cài (${THAT ? 'Git Bash' : 'file lệnh sh'}): mã 0; ba file của lệnh, hai thư mục skill, hai đăng ký MCP, file nối và bản kê đều được gỡ; file của người dùng nằm cạnh (claude.exe, một file .cmd khác) và trang trong dự án còn nguyên; ngoài thư mục dữ liệu, thứ duy nhất còn lại là file cấu hình của hồ sơ Claude Code thứ hai`,
@@ -634,6 +637,17 @@ kiem('lệnh claude là claude.exe trong PATH: được chạy thẳng, đăng k
 const TM_E = path.join(E.goc, 'thư mục thêm sau'); fs.mkdirSync(TM_E);
 r = await E.cai(['noi', 'may-chinh', '--thu-muc', TM_E]); x = await E.goi('status');
 kiem('máy phụ đã cài, chạy lại noi kèm --thu-muc: chỉ lệnh doc-lab và bản kê được ghi lại, và công cụ nhận thêm thư mục đó làm nơi dự án được nằm', r.ma === 24 && dong(r).filter(d => d.startsWith('xong: ')).map(d => d.slice(6, 20)).join('|') === 'lệnh doc-lab (|bản kê cài đặt' && JSON.stringify(x.kq?.mayUse) === JSON.stringify([E.nha, TM_E]) && JSON.stringify(dj(E.ke).thietLap?.thuMuc) === JSON.stringify([TM_E]), [r.ra + r.loi, x.loi || x.kq?.mayUse]);
+if (THAT) {
+  // Bộ cài cũng thử lại khi một chương trình khác đang mở file nó cần thay hay cần xoá (giuTep, như ở mục 10). File bị giữ là file
+  // đầu tiên bộ cài đụng tới, để lúc nó tới file đó thì file còn đang bị giữ.
+  const TM_E2 = path.join(E.goc, 'thư mục thêm sau nữa'); fs.mkdirSync(TM_E2);
+  const g3 = giuTep(E.lenhMjs, 1200); await g3.sanSang();
+  r = await E.cai(['noi', 'may-chinh', '--thu-muc', TM_E2]); await g3.xong(); x = await E.goi('status');
+  kiem('Windows thật, một chương trình khác đang mở file doc-lab.mjs lúc bộ cài cần thay nó: bộ cài thử lại và ghi xong, không dòng lỗi nào, không file tạm nào nằm lại', r.ma === 24 && !coDong(r, /^lỗi:/) && coDong(r, /^xong: lệnh doc-lab \(/) && JSON.stringify(x.kq?.mayUse) === JSON.stringify([E.nha, TM_E, TM_E2]) && !fs.readdirSync(E.userBin).some(t => /\.tmp$/.test(t)), [r.ra + r.loi, x.loi || x.kq?.mayUse, fs.readdirSync(E.userBin)]);
+  const g4 = giuTep(E.lenhMjs, 3000); await g4.sanSang();
+  r = await E.cai(['go']); await g4.xong();
+  kiem('Windows thật, một chương trình khác đang mở file doc-lab.mjs lúc lệnh go cần xoá nó: bộ cài thử lại và gỡ xong, không dòng lỗi nào', r.ma === 0 && !coDong(r, /^lỗi:/) && [E.lenhMjs, E.lenhCmd, E.lenhSh, E.tepNoi, E.ke].every(f => !co(f)) && dong(r).at(-1).startsWith('Đã gỡ DOC.LAB khỏi máy.'), r.ra + r.loi);
+}
 E.xoaNK();
 const C = mayPhu(TEN.C, DIA.C, { claude: 'cmd-la', nhaTen: 'nhà của C' });
 r = await C.cai(['noi', 'may-chinh']); C.khoa();
