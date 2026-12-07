@@ -29,7 +29,7 @@ import { GOC, MAU, PNG, THU, api, batMayChu, chay, cho, nghi, soThu } from './ch
 
 const THAT = process.platform === 'win32', CLAUDE_THAT = process.argv[2] === '--claude' ? process.argv[3] : '';
 const { kiem, ket } = soThu(CLAUDE_THAT ? 'máy phụ Windows với Claude Code thật' : THAT ? 'máy phụ Windows (Windows thật)' : 'máy phụ Windows (giả lập trên Linux)');
-const goc = path.join(THU, CLAUDE_THAT ? 'windows-claude' : 'windows'), CONG = 8169, CUA = 8175, IP = '127.0.0.2', BAN = '0.5.0';
+const goc = path.join(THU, CLAUDE_THAT ? 'windows-claude' : 'windows'), CONG = 8169, CUA = 8175, IP = '127.0.0.2', BAN = '0.6.0';
 const CAI = path.join(GOC, 'cai-dat.mjs'), LENH_GIA = path.join(GOC, 'cong-cu', 'lenh-gia.mjs'), NAP = path.join(GOC, 'cong-cu', 'gia-win.cjs');
 const CHINH = { id: 'nChinh00CNTRL', ten: 'may-chinh', os: 'linux', ip: IP }, HG = 'may-chinh.mang-thu.ts.net';
 const byte = f => { try { return fs.readFileSync(f); } catch { return Buffer.alloc(0); } }, doc = f => byte(f).toString('utf8'), jp = chu => { try { return JSON.parse(chu) ?? {}; } catch { return {}; } }, dj = f => jp(doc(f));

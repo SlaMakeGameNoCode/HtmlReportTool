@@ -1,16 +1,34 @@
 # DOC.LAB
 
-Nơi chủ dự án đọc và trả lời. AI (Claude Code, Codex, opencode...) viết một trang gồm các tab chữ và các câu hỏi có phương án; chủ dự án mở cửa sổ app để đọc, chọn phương án, bôi đen một đoạn để hỏi hoặc góp ý ngay cạnh đoạn đó, dán ảnh; AI đọc lại câu trả lời bằng công cụ rồi làm tiếp hoặc viết vòng sau.
+Nơi chủ dự án đọc và trả lời những gì AI viết cho mình. AI (Claude Code, Codex, opencode...) viết một trang gồm các tab chữ và các câu hỏi có phương án. Chủ dự án mở cửa sổ DOC.LAB để đọc, chọn phương án, bôi đen một đoạn để hỏi hoặc góp ý ngay cạnh đoạn đó, dán ảnh, rồi bấm "Gửi cho AI". AI đọc câu trả lời bằng công cụ rồi làm tiếp, hoặc viết vòng sau.
 
-Trang và câu trả lời là file trong thư mục dự án. App không có AI riêng và không cần khoá API nào.
+Trang và câu trả lời là file nằm trong thư mục dự án. App không có AI riêng, không cần khoá API và không gửi gì ra ngoài máy, trừ khi bạn bật đọc từ xa.
+
+## Có gì
+
+- **Trang làm việc:** tab chữ, câu hỏi với 2 đến 4 phương án (mỗi phương án kèm hệ quả), ảnh và video trong trang. Bấm vào ảnh là mở lớp xem ảnh to: cuộn chuột để phóng, kéo để dời.
+- **Trả lời:** chọn phương án, tự thêm phương án của mình, hỏi hoặc góp ý vào đúng đoạn chữ, dán ảnh. Mọi thứ tự lưu vào thư mục dự án.
+- **Gửi cho AI:**
+  - AI viết trang trong T3 Code (Claude Code hay Codex): lời nhắn tự vào đúng thread chat.
+  - AI là Claude Code chạy trong terminal, app Desktop hay IDE: phiên đã viết trang tự thức dậy, nhờ một hook do bộ cài đặt.
+  - Ở chỗ khác: chép một lời nhắn rồi dán vào chat.
+- **Đã xong:** đánh dấu một trang (kể cả trang HTML lưu sẵn) là đã xong, để nó ra khỏi danh sách đang chờ.
+- **Cài đặt của giao diện:** tiếng Việt hoặc tiếng Anh, giao diện sáng hoặc tối. Nội dung trang giữ nguyên tiếng AI viết.
+- **Đọc từ xa:** mở app trên điện thoại hoặc máy khác qua một link có khoá.
+- **Nhiều máy, một DOC.LAB:** AI ở vài máy cùng gửi trang về một chỗ để bạn đọc.
 
 ## Cài đặt
 
-Bản đầy đủ (máy chủ, cửa sổ app) cần một máy Linux, Node 20 trở lên và `git`. Máy Windows cài được kiểu máy phụ: máy chỉ có công cụ cho AI, và trang AI viết ở đó hiện trong DOC.LAB của một máy Linux của bạn (mục "Nhiều máy, một DOC.LAB"). macOS chưa được hỗ trợ: bộ cài từ chối chạy ở đó.
+Cần Node 20 trở lên và `git`. Linux và Windows đều cài được, cả hai kiểu. macOS chưa: bộ cài từ chối chạy ở đó (mã thoát 3).
 
-Cách ít việc nhất là nhờ AI của bạn (Claude Code, Codex...), bằng một câu: "cài DOC.LAB từ https://github.com/SlaMakeGameNoCode/HtmlReportTool". AI đọc file `skill/cai-dat-doc-lab/SKILL.md` của repo này (đọc thẳng trên GitHub, hoặc tải mã về rồi đọc) và làm theo từng bước trong đó: tải mã về, hỏi dự án của bạn nằm ở đâu nếu nó chưa biết, chạy bộ cài, kiểm lại, rồi hỏi bạn một câu về việc đọc từ xa.
+Mỗi máy cài theo một trong hai kiểu:
 
-Tự cài:
+- **Máy chính:** có máy chủ của app và cửa sổ DOC.LAB, nơi bạn đọc và trả lời. Máy chỉ có một mình thì đây là kiểu của nó.
+- **Máy phụ:** chỉ có công cụ cho AI; trang AI viết ở đó đi lên DOC.LAB của một máy chính của bạn, qua mạng Tailscale (mục "Nhiều máy, một DOC.LAB").
+
+Cách ít việc nhất là nhờ AI của bạn, bằng một câu: "cài DOC.LAB từ https://github.com/SlaMakeGameNoCode/HtmlReportTool". AI đọc file `skill/cai-dat-doc-lab/SKILL.md` của repo này và làm theo từng bước trong đó: hỏi bạn máy này là máy chính hay máy phụ, tải mã về, hỏi dự án của bạn nằm ở đâu nếu nó chưa biết, chạy bộ cài, kiểm lại, rồi hỏi bạn về việc đọc từ xa.
+
+Tự cài máy chính:
 
 ```
 git clone https://github.com/SlaMakeGameNoCode/HtmlReportTool ~/.local/share/doc-lab
@@ -19,17 +37,19 @@ node cai-dat.mjs           cài; chạy lại bao nhiêu lần cũng được
 node cai-dat.mjs kiem      kiểm: mã thoát 0 khi đủ, thiếu gì thì nêu tên từng thứ
 ```
 
-Bộ cài in mỗi việc một dòng: `xong`, `đã có`, `bỏ qua` kèm lý do, hoặc `lỗi` kèm cách chữa. Nó làm bốn việc:
+Trên Windows thì cùng các lệnh đó, chạy trong thư mục `C:\Users\<bạn>\.local\share\doc-lab`. Cài máy phụ: `node cai-dat.mjs noi <tên máy chính>` (mục "Nhiều máy, một DOC.LAB").
 
-- đặt lệnh `doc-lab` vào `~/.local/bin`;
-- thêm mục DOC.LAB vào menu ứng dụng (máy KDE dùng Chrome bản Flatpak: kèm một luật cửa sổ, để app có biểu tượng riêng trên thanh tác vụ);
-- với Claude Code: chép skill `doc-lab` và đăng ký máy chủ MCP `doc-lab` cho từng hồ sơ (AI khác: xem "Chưa có");
+Bộ cài in mỗi việc một dòng: `xong`, `đã có`, `bỏ qua` kèm lý do, hoặc `lỗi` kèm cách chữa. Trên một máy chính nó:
+
+- đặt lệnh `doc-lab` vào `~/.local/bin` (Windows: `C:\Users\<bạn>\.local\bin`, ba file `doc-lab.cmd`, `doc-lab`, `doc-lab.mjs`; bộ cài không tự sửa PATH mà in cách gọi đầy đủ);
+- thêm mục DOC.LAB vào menu ứng dụng. Linux: file `.desktop`, và trên máy KDE dùng Chrome bản Flatpak thì kèm một luật cửa sổ để app có biểu tượng riêng trên thanh tác vụ. Windows: một lối tắt trong menu Start, có biểu tượng của app;
+- với Claude Code, ở từng hồ sơ: chép skill `doc-lab`, đăng ký máy chủ MCP `doc-lab`, và đặt hook đánh thức phiên khi bạn bấm "Gửi cho AI" (mục "Gửi cho AI"). Hook chỉ là một mục của DOC.LAB trong `settings.json`; các hook khác của bạn không bị đụng tới, và `settings.json` không đọc được thì bộ cài dừng ở việc đó và nói cách chữa, không ghi đè;
 - ghi những gì đã cài vào `cai-dat.json` trong thư mục dữ liệu, để về sau kiểm và gỡ.
 
-Dự án của bạn nằm ngoài thư mục nhà (ổ khác, `/mnt/...`) thì khai thêm: `node cai-dat.mjs --thu-muc <thư mục>`. Thêm `--xem` vào lệnh nào của bộ cài cũng được: nó chỉ in ra việc sẽ làm, không đổi gì. Mọi tham số: `node cai-dat.mjs --help`. Công cụ và skill có mặt ở các phiên AI mở sau khi cài. Máy đã cài thì gọi bộ cài bằng `doc-lab cai-dat`.
+Dự án của bạn nằm ngoài thư mục nhà (ổ khác, `/mnt/...`, `D:\...`) thì khai thêm: `node cai-dat.mjs --thu-muc <thư mục>`. Thêm `--xem` vào lệnh nào của bộ cài cũng được: nó chỉ in ra việc sẽ làm. Mọi tham số: `node cai-dat.mjs --help`. Công cụ, skill và hook có mặt ở các phiên AI mở sau khi cài. Máy đã cài thì gọi bộ cài bằng `doc-lab cai-dat`.
 
-- **Đọc từ xa** (không bắt buộc): `doc-lab cai-dat tailscale` đặt một link cố định để đọc và trả lời trang từ điện thoại hoặc máy khác. Việc này dùng Tailscale (miễn phí, cần một tài khoản) và tạo một link công khai trên Internet: ai cầm link kèm khoá thì mở được. Lệnh dừng lại ở mỗi việc chỉ bạn làm được (đăng nhập Tailscale, bấm bật hai tính năng trên trang tài khoản, chạy một lệnh `sudo`) và nói rõ việc đó; làm xong thì chạy lại nó, tới khi nó in ra link. Xem "Địa chỉ cố định".
-- **Nhiều máy, một DOC.LAB** (không bắt buộc): bạn làm việc trên vài máy và muốn đọc trang của mọi máy ở một chỗ, qua một link. Xem mục "Nhiều máy, một DOC.LAB".
+- **Đọc từ xa** (không bắt buộc): `doc-lab cai-dat tailscale` đặt một link cố định để đọc và trả lời từ điện thoại hoặc máy khác. Xem "Dùng từ xa".
+- **Máy chủ luôn chạy:** Linux dùng một dịch vụ systemd của người dùng; Windows dùng một lối tắt trong thư mục Startup, chạy máy chủ khi bạn đăng nhập và bật lại nó khi nó chết. Bộ cài đặt cái này khi bạn bật đọc từ xa hoặc nhiều máy.
 - **Cập nhật:** `git pull` trong thư mục app, rồi `doc-lab cai-dat`. Nó nhắc khi máy chủ đang chạy cần khởi động lại.
 - **Gỡ:** `doc-lab cai-dat go`. Trang và câu trả lời trong các dự án không bị đụng tới; thư mục dữ liệu của app được giữ, trừ khi thêm `--ca-du-lieu`.
 
@@ -37,7 +57,7 @@ Dự án của bạn nằm ngoài thư mục nhà (ổ khác, `/mnt/...`) thì k
 
 Nói với AI bằng lời, ví dụ: "đưa các phương án lên DOC.LAB cho tôi chọn", "tôi trả lời xong rồi, đọc đi". AI gọi các công cụ của MCP `doc-lab`, hoặc cùng các công cụ đó qua lệnh `doc-lab goi`. Công cụ làm việc thẳng trên file và không bật thứ gì; chỉ `open_viewer` mở cửa sổ.
 
-Máy đã cài có lệnh `doc-lab`:
+Máy chính có lệnh `doc-lab`:
 
 ```
 doc-lab                      mở cửa sổ app
@@ -45,39 +65,49 @@ doc-lab <thư mục dự án>      mở app ở trang mới nhất của dự á
 doc-lab --no-open            chỉ bật máy chủ
 doc-lab status               xem trạng thái
 doc-lab stop                 tắt máy chủ
-doc-lab xa                   mở từ xa: in ra link có khoá để mở app trên điện thoại hoặc máy khác (xem "Dùng từ xa")
+doc-lab xa                   mở từ xa: in ra link có khoá (xem "Dùng từ xa")
 doc-lab xa tat               tắt mở từ xa
-doc-lab xa co-dinh <tên>     đặt một địa chỉ cố định cho mở từ xa: link dùng mãi (xem "Địa chỉ cố định")
+doc-lab xa co-dinh <tên>     đặt một địa chỉ cố định cho mở từ xa (xem "Địa chỉ cố định")
 doc-lab xa khoa-moi          đổi khoá của địa chỉ cố định
-doc-lab may                  nhiều máy, ở máy chính: xem, nhận (may cho <tên>), gỡ (may bo <tên>) các máy khác; xem "Nhiều máy, một DOC.LAB"
+doc-lab may                  nhiều máy, ở máy chính: xem, nhận (may cho <tên>), gỡ (may bo <tên>) các máy khác
 doc-lab gui                  nhiều máy, ở máy phụ: gửi lên máy chính các trang chưa lên
 doc-lab mcp                  máy chủ MCP qua stdio (dòng lệnh đăng ký với công cụ AI)
-doc-lab goi <công cụ> ...    gọi một công cụ từ dòng lệnh; doc-lab goi liệt kê công cụ
-doc-lab cai-dat ...          bộ cài: cập nhật, kiểm (kiem), đặt đọc từ xa (tailscale), nhiều máy (nhieu-may, noi <tên>), gỡ (go); xem "Cài đặt"
+doc-lab goi <công cụ> ...    gọi một công cụ từ dòng lệnh; doc-lab goi liệt kê công cụ (PowerShell, cmd: --tep <file.json>)
+doc-lab cai-dat ...          bộ cài: cập nhật, kiểm (kiem), đọc từ xa (tailscale), nhiều máy (nhieu-may, noi <tên>), gỡ (go)
 ```
 
-Không ngồi ở máy đang chạy app thì mở app từ xa bằng `doc-lab xa`: xem mục "Dùng từ xa".
+Ba skill đi kèm nằm trong `skill/`: `doc-lab` (trình tự một phiên dùng app), `spec-truoc-plan-sau` (quy trình: spec trước, plan sau) và `cai-dat-doc-lab` (cho AI cài app giúp người dùng). Bộ cài chép `doc-lab` vào Claude Code; hai skill kia được chép khi thêm `--them-skill <tên>`.
 
-Ba skill đi kèm nằm trong `skill/`: `doc-lab` (trình tự một phiên dùng app), `spec-truoc-plan-sau` (quy trình: spec trước, plan sau, và cách xếp loại một yêu cầu mới) và `cai-dat-doc-lab` (cho AI cài app giúp người dùng). Bộ cài chép `doc-lab` vào Claude Code; hai skill kia được chép khi thêm `--them-skill <tên>`. Công cụ AI khác: chép thư mục của skill vào thư mục skill của công cụ đó.
+Máy chưa cài lệnh đó: `open_viewer` tự bật máy chủ và mở `http://127.0.0.1:8161/` trong trình duyệt mặc định. Mở tay: `node <thư mục app>/app/server.mjs`, rồi mở địa chỉ trên. Máy chủ tự thoát sau 20 phút không còn cửa sổ nào mở và không có yêu cầu nào.
 
-Máy chưa cài lệnh đó: `open_viewer` tự bật máy chủ và mở trang `http://127.0.0.1:8161/` trong trình duyệt mặc định. Mở tay: `node <thư mục app>/app/server.mjs`, rồi mở địa chỉ trên. Máy chủ tự thoát sau 20 phút không còn cửa sổ nào mở và không có yêu cầu nào.
+### Cửa sổ app
 
-Trong cửa sổ app:
+- Cột trái là danh mục. "Theo dự án": dự án, rồi việc, rồi các vòng, vòng mới nhất ở trên. "Mới nhất": một danh sách, trang vừa đổi ở trên, có ô lọc theo dự án khi có từ hai dự án. Trang đang chờ bạn được ghim ở nhóm "Đang chờ bạn". Ô tìm tìm theo tên việc, tên trang và tên dự án, không cần gõ dấu.
+- **Cài đặt** (nút ở đầu cột danh mục): Ngôn ngữ là Tự động (theo trình duyệt), Tiếng Việt hoặc English; Giao diện là Sáng (mặc định), Tối hoặc Theo máy. Lựa chọn được nhớ riêng ở từng thiết bị. Đổi ở đây thì mọi trang đang mở đổi theo ngay, không nạp lại. Chỉ chữ của app đổi theo ngôn ngữ; nội dung trang giữ nguyên tiếng AI viết.
+- Bấm một dòng thì trang mở ở ô bên phải. "Chia đôi" mở hai trang cạnh nhau; trang bấm tiếp theo mở ở ô đang dùng (ô có gạch xanh).
+- Đầu mỗi ô có **"Đánh dấu đã xong"**: trang đó mang nhãn "Đã xong" trong danh mục và ra khỏi nhóm "Đang chờ bạn". Bấm lần nữa để bỏ dấu. Trang đã xong vẫn đọc và trả lời được.
+- "Cửa sổ riêng" tách trang ra một cửa sổ khác. Kéo một dòng của danh mục, hoặc tiêu đề của một ô, rồi thả vào nửa trái hay nửa phải của vùng trang: trang mở ở ô đó; thả ra ngoài cửa sổ app: trang mở ở cửa sổ riêng.
 
-- Cột trái là danh mục. "Theo dự án": dự án, rồi việc, rồi các vòng, vòng mới nhất ở trên. "Mới nhất": một danh sách, trang vừa đổi ở trên, có ô lọc theo dự án khi có từ hai dự án. Trang đang chờ chủ dự án được ghim ở nhóm "Đang chờ bạn". Ô tìm tìm theo tên việc, tên trang và tên dự án, không cần gõ dấu.
-- Bấm một dòng thì trang mở ở ô bên phải. "Chia đôi" mở hai trang cạnh nhau; trang bấm tiếp theo mở ở ô đang dùng (ô có gạch xanh), bấm vào ô nào thì ô đó thành ô đang dùng.
-- "Cửa sổ riêng" tách trang ra một cửa sổ khác. Dòng của nó trong danh mục mang nhãn "Cửa sổ riêng" cho tới khi cửa sổ đó đóng.
-- Kéo bằng chuột cũng làm được hai việc trên. Kéo một dòng của danh mục, hoặc tiêu đề của một ô, rồi thả vào nửa trái hay nửa phải của vùng trang: trang mở ở ô đó; thả vào nửa phải khi chưa chia thì app tự chia đôi; trang đang ở ô kia thì hai ô đổi trang cho nhau. Kéo ra ngoài cửa sổ app rồi thả: trang mở ở cửa sổ riêng.
-
-Trong một trang:
+### Trong một trang
 
 - Bấm "Chọn phương án này" để chọn, bấm lần nữa để bỏ chọn. Ô "Ý của bạn cho câu này" để ghi thêm.
-- Không phương án nào vừa ý thì bấm "Thêm phương án của tôi" ở dưới các phương án của câu đó: viết tên phương án và, nếu muốn, vài dòng mô tả, rồi bấm "Lưu phương án". Nó hiện thành một thẻ mang tên "Phương án của bạn", nằm sau các phương án của AI, và được chọn luôn; chọn sang phương án khác thì thẻ vẫn còn đó. Mỗi câu một phương án của bạn; sửa và xoá bằng hai nút trên thẻ. Phương án bạn thêm không có phần hệ quả: AI nêu hệ quả của nó trong báo cáo hoặc ở vòng sau, và hỏi lại trước khi làm nếu trong đó có điều bạn cần biết.
-- Khi một cách làm mới nảy ra trong chat lúc trang còn chờ bạn, AI thêm nó vào đúng câu đó, có đủ phần "Là gì" và "Hệ quả". Thẻ mới hiện ngay trên trang đang mở, cuối các phương án của AI, mang nhãn "Mới thêm", và chọn được như các phương án khác. Trang không nạp lại: chữ bạn đang gõ và chỗ bạn đang đọc giữ nguyên. Câu đó nằm ở tab khác, hoặc thẻ mới nằm ngoài màn hình, thì nút tab của câu mang dấu "mới" cho tới khi thẻ đó hiện ra trước mắt bạn. Bấm "Gửi cho AI" khi còn phương án mới chưa xem thì lời báo sau khi gửi nhắc câu đó. Bạn đã gửi rồi thì AI không thêm vào trang đó nữa mà viết vòng mới.
+- Không phương án nào vừa ý thì bấm "Thêm phương án của tôi": viết tên và, nếu muốn, vài dòng mô tả. Nó hiện thành thẻ "Phương án của bạn" và được chọn luôn. Mỗi câu một phương án của bạn.
+- Khi một cách làm mới nảy ra trong chat lúc trang còn chờ bạn, AI thêm nó vào đúng câu đó (công cụ `add_option`). Thẻ mới hiện ngay trên trang đang mở, mang nhãn "Mới thêm"; trang không nạp lại, chữ bạn đang gõ giữ nguyên. Nút tab của câu đó mang dấu "mới" cho tới khi thẻ hiện ra trước mắt bạn.
 - Bôi đen một đoạn chữ rồi bấm "Hỏi về đoạn này" hoặc "Góp ý đoạn này": ô gõ mở ở cột bên phải, ngang với đoạn đó. Ctrl+Enter để lưu. Cuối mỗi tab có hai nút để hỏi và góp ý chung cho cả tab.
 - Dán ảnh vào ô gõ bằng Ctrl+V. Ảnh được thu nhỏ còn tối đa 1600 điểm ảnh cạnh dài và lưu thành file.
-- Mọi thay đổi tự lưu. Trả lời xong thì bấm "Gửi cho AI", rồi nhắn AI trong chat; nút "Chép lời nhắn cho AI" chép sẵn một câu có đường dẫn file câu trả lời. Sửa sau khi gửi thì dấu đã gửi tự gỡ, cần bấm gửi lại.
-- Việc có vòng mới thì các vòng cũ chỉ còn để đọc.
+- Bấm vào một ảnh (ảnh AI đưa vào trang hay ảnh bạn dán): ảnh mở thành một lớp riêng, nền tối. Cuộn chuột để phóng to hay thu nhỏ quanh con trỏ, kéo để dời, bấm đúp để chuyển giữa vừa màn và gấp đôi, phím `+` `-` `0` `1`, hai ngón trên điện thoại. Esc, nút Đóng hoặc bấm ra ngoài ảnh để đóng.
+- Video trong trang phát ngay trong trang, tua được và xem toàn màn hình được.
+- Mọi thay đổi tự lưu. Việc có vòng mới thì các vòng cũ chỉ còn để đọc.
+
+### Gửi cho AI
+
+Trả lời xong thì bấm "Gửi cho AI". Câu trả lời đã lưu sẵn; nút này đánh dấu là bạn đã xong và báo cho AI:
+
+- **AI viết trang trong T3 Code** (Claude Code hay Codex): sau khi câu trả lời lưu xong, máy chủ gửi một lời nhắn vào đúng thread chat đã viết trang, bằng lệnh `t3 thread send` của máy. Lời nhắn nêu tên việc, số vòng và đường dẫn file câu trả lời. Dòng báo dưới nút nói đã gửi, hoặc nói lý do không gửi được.
+- **AI là Claude Code chạy ngoài T3 Code** (terminal, app Desktop, IDE): hook bộ cài đặt cho Claude Code chờ ở nền sau mỗi lượt của AI. Bạn bấm gửi thì phiên đã viết trang thức dậy, kể cả khi nó đang nghỉ, và đọc câu trả lời. Đã thử với Claude Code trong terminal trên Linux; chưa thử trên app Desktop.
+- **Ở chỗ khác** (Codex ngoài T3 Code, AI khác, trang của máy phụ): bấm "Chép lời nhắn cho AI" rồi dán vào chat. Lời nhắn có đường dẫn file câu trả lời.
+
+Sửa sau khi gửi thì dấu đã gửi tự gỡ, cần bấm gửi lại.
 
 ## Dùng từ xa
 
@@ -138,7 +168,7 @@ Mỗi máy cần gì:
 
 - Mọi máy: Tailscale đã cài và đăng nhập cùng một mạng. Tài khoản miễn phí là đủ.
 - Máy chính: đã cài DOC.LAB theo mục "Cài đặt", và nên bật gần như suốt. Các máy phụ gọi tới cổng 8162 của nó qua mạng Tailscale; tường lửa của máy đang chặn cổng đó thì bộ cài in ra đúng một lệnh cần chạy.
-- Máy phụ: Linux hoặc Windows, Node 20 trở lên và `git`. Máy Windows cần thêm vài thứ: xem "Máy phụ chạy Windows" bên dưới.
+- Máy phụ: Linux hoặc Windows, Node 20 trở lên và `git`. Máy Windows cần thêm vài thứ: xem "Máy Windows" bên dưới.
 
 Làm bằng lời, mỗi lần một câu:
 
@@ -147,24 +177,26 @@ Làm bằng lời, mỗi lần một câu:
 3. Về máy chính, nói với AI: "cho máy `<tên máy phụ>` vào DOC.LAB". AI cho bạn xem các máy đang chờ (`doc-lab may`), rồi nhận đúng máy bạn nêu (`doc-lab may cho <tên>`). Chỉ nhận máy bạn biết là của mình.
 4. Ở máy phụ, AI chạy lại lệnh của bước 2: lần này nó xong. Từ đó AI ở máy phụ viết trang như thường.
 
-### Máy phụ chạy Windows
+### Máy Windows
 
-Trên Windows, DOC.LAB mới chạy kiểu máy phụ. Máy đó cần có sẵn bốn thứ, mỗi thứ cài theo cách thường của nó:
+Máy Windows làm được cả máy chính lẫn máy phụ. Máy đó cần có sẵn bốn thứ, mỗi thứ cài theo cách thường của nó (máy chính chỉ cần Tailscale khi bạn bật đọc từ xa hoặc nhiều máy):
 
 - Node 20 trở lên (https://nodejs.org);
 - Git for Windows (https://git-scm.com/download/win), bộ có kèm Git Bash;
 - Tailscale (https://tailscale.com/download/windows), đã đăng nhập bằng đúng tài khoản đang dùng ở máy chính;
 - Claude Code, đã đăng nhập.
 
-Rồi làm đúng bốn bước ở trên. Câu nói với AI ở máy Windows giống hệt ở máy Linux: "cài DOC.LAB làm máy phụ của máy `<máy-chính>`, từ https://github.com/SlaMakeGameNoCode/HtmlReportTool". AI tải mã về `C:\Users\<bạn>\.local\share\doc-lab` rồi chạy `node cai-dat.mjs noi <máy-chính>` trong thư mục đó.
+Máy chính: `node cai-dat.mjs` như ở mục "Cài đặt"; máy chủ của app, cửa sổ app (Chrome, Edge hoặc Brave ở chế độ app), lối tắt trong menu Start, đọc từ xa qua Tailscale và cửa cho máy khác đều chạy như trên Linux. Thay cho systemd, một lối tắt trong thư mục Startup chạy `doc-lab may-chu --nen` khi bạn đăng nhập.
 
-Trên Windows bộ cài làm ba việc, và chỉ ba việc đó:
+Máy phụ: làm đúng bốn bước ở trên. Câu nói với AI ở máy Windows giống hệt ở máy Linux: "cài DOC.LAB làm máy phụ của máy `<máy-chính>`, từ https://github.com/SlaMakeGameNoCode/HtmlReportTool". AI tải mã về `C:\Users\<bạn>\.local\share\doc-lab` rồi chạy `node cai-dat.mjs noi <máy-chính>` trong thư mục đó.
+
+Trên máy phụ Windows bộ cài làm ba việc, và chỉ ba việc đó:
 
 - đặt lệnh `doc-lab` vào `C:\Users\<bạn>\.local\bin`, thành ba file: `doc-lab.cmd` cho cmd và PowerShell, `doc-lab` cho Git Bash, và `doc-lab.mjs` mà hai file kia gọi. Thư mục đó chưa nằm trong PATH thì bộ cài không tự sửa PATH: nó in một dòng `lưu ý` kèm lệnh đầy đủ để gọi, và cách tự thêm thư mục vào PATH nếu bạn muốn. Công cụ của AI không cần PATH;
-- chép skill `doc-lab` và đăng ký máy chủ MCP `doc-lab` cho từng hồ sơ Claude Code (thêm hồ sơ bằng `--ho-so <thư mục>`, như trên Linux). Dòng lệnh được đăng ký là `node.exe` kèm đường dẫn file `doc-lab.mjs`;
+- chép skill `doc-lab`, đăng ký máy chủ MCP `doc-lab` và đặt hook đánh thức cho từng hồ sơ Claude Code (thêm hồ sơ bằng `--ho-so <thư mục>`, như trên Linux). Dòng lệnh được đăng ký là `node.exe` kèm đường dẫn file `doc-lab.mjs`;
 - ghi file nối với máy chính (kèm khoá riêng của máy) và bản kê cài đặt vào thư mục dữ liệu, `C:\Users\<bạn>\.doc-lab`.
 
-Nó không thêm gì vào menu Start, không đặt dịch vụ nào, không sửa registry và không sửa PATH. Ở máy đó không có cửa sổ DOC.LAB: bạn đọc và trả lời ở máy chính, hoặc qua link đọc từ xa của máy chính. Lệnh `doc-lab` ở đó có `status`, `gui`, `goi`, `mcp` và `cai-dat` (`noi`, `kiem`, `go`); lệnh khác được trả lời bằng một câu nói rõ điều đó.
+Trên máy phụ nó không thêm gì vào menu Start, không đặt gì chạy lúc đăng nhập, không sửa registry và không sửa PATH. Ở máy phụ không có cửa sổ DOC.LAB: bạn đọc và trả lời ở máy chính, hoặc qua link đọc từ xa của máy chính. Lệnh `doc-lab` ở đó có `status`, `gui`, `goi`, `mcp` và `cai-dat` (`noi`, `kiem`, `go`); lệnh khác được trả lời bằng một câu nói rõ điều đó.
 
 Ba điều riêng của Windows:
 
@@ -172,7 +204,7 @@ Ba điều riêng của Windows:
 - Trong PowerShell và cmd, tham số của `doc-lab goi` đưa bằng một file: `doc-lab goi <công cụ> --tep <file.json>` (hai shell đó không chuyển nguyên một đoạn JSON gõ trên dòng lệnh). Trong Git Bash thì gõ JSON thẳng được.
 - File giữ khoá của máy nằm trong thư mục nhà, nơi Windows chỉ cho bạn, SYSTEM và nhóm Administrators đọc. Thư mục dữ liệu đặt ở chỗ khác (biến `DOCLAB_DATA`) mà cho người dùng khác của máy đọc thì bộ cài chốt riêng file đó, và nói rõ trong dòng kết quả.
 
-Phần này đã được thử trên máy Windows của GitHub (Windows Server 2025) với Node 20 và Node 22: lệnh `tailscale` ở đó là lệnh giả, và Claude Code thật, chưa đăng nhập, được dùng cho riêng việc đăng ký công cụ. Nó chưa được thử trên một máy Windows thật có Tailscale thật (mục "Chưa có").
+Phần Windows đã được thử trên máy Windows của GitHub (Windows Server 2025): lệnh `tailscale` ở đó là lệnh giả, và Claude Code thật, chưa đăng nhập, được dùng cho riêng việc đăng ký công cụ và hook. Nó chưa được thử trên một máy Windows thật có người đăng nhập và Tailscale thật (mục "Chưa có").
 
 Trong cửa sổ app, chỗ nào nêu tên dự án (danh mục, danh sách "Mới nhất", đầu trang) thì dự án của máy khác có thêm tên máy đó và đường dẫn của dự án ở máy đó. Ô tìm tìm được theo tên máy. Bấm "Gửi cho AI" trên một trang như vậy thì lời nhắn để chép nêu tên máy, mã của việc và số vòng: dán nó vào chat với AI ở máy đó, trong đúng dự án đó, và AI đọc câu trả lời bằng `get_answers`. Lời nhắn không nêu tên việc hay đường dẫn dự án: đó là chữ do máy kia tự viết, mà thứ bạn dán vào chat thì AI coi là lời của bạn. AI máy nào đọc trang và câu trả lời của máy đó: công cụ của DOC.LAB ở máy chính không đọc trang của máy khác cho AI ở máy chính, và nếu bạn dán nhầm lời nhắn cho nó thì nó được dặn nói lại là việc đó của AI ở máy kia.
 
@@ -212,8 +244,9 @@ doc-lab status               máy phụ: máy chính có trả lời không, và
   viec.json               tên việc và danh sách vòng
   vong-<n>.json           trang AI viết; viết xong thì chỉ còn nhận thêm phương án (add_option), và chỉ ở vòng mới nhất khi chủ dự án chưa gửi
   vong-<n>.tra-loi.json   câu trả lời của chủ dự án, kể cả phương án họ tự thêm; chỉ cửa sổ app ghi
-  vong-<n>.html           bản lưu để đọc, mở được không cần app
-  anh/                    ảnh của trang và ảnh chủ dự án dán
+  vong-<n>.html           bản lưu để đọc, mở được không cần app (không mang video)
+  vong-<n>.xong.json      dấu "Đã xong" của chủ dự án, khi có
+  anh/                    ảnh và video của trang, ảnh chủ dự án dán
 ```
 
 Một trang HTML có sẵn (báo cáo, trang cũ) cũng đưa vào được bằng công cụ `add_html`: nó được chép thành `vong-<n>.html`, hiện nguyên như cũ và không nhận câu trả lời.
@@ -278,12 +311,14 @@ Máy phụ chạy Windows:
 
 ## Chưa có
 
-- Nghiệm thu (chấm từng kết quả), video trong trang, bản tóm tắt trong chat.
+- Nghiệm thu (chấm từng kết quả), bản tóm tắt trong chat.
+- Video: bản lưu `.html` không mang video; trang có video viết ở máy phụ chưa đưa video lên máy chính. Ngôn ngữ của giao diện chưa có thứ tiếng thứ ba. Lớp xem ảnh to phủ ô trang, không phủ cả cửa sổ khi chia đôi. Trang HTML lưu sẵn mở ở cửa sổ riêng không có nút "Đã xong" (dùng nút ở đầu ô của cửa sổ app).
+- Gửi cho AI: Codex chạy ngoài T3 Code vẫn chép và dán. Hook đánh thức chưa được thử trên app Claude Desktop, và chưa thử với Claude thật trên Windows.
 - Sửa một trang đã tạo: AI chỉ thêm được phương án vào câu hỏi của trang đang chờ. Đổi chữ, bỏ một phương án, thêm vào trang đã gửi hoặc vào vòng cũ thì viết vòng mới.
 - Phương án của bạn: chưa kèm được ảnh. Chữ đang gõ trong khung mà chưa bấm "Lưu phương án" thì mất khi trang nạp lại (chữ trong ô câu hỏi và góp ý thì không mất); bấm "Gửi cho AI" khi khung còn mở và đã có tên thì nó được lưu luôn. Dấu "mới" trên nút tab được nhớ theo từng trình duyệt: mở trang trên máy khác thì nó báo lại một lần.
 - Tìm trong nội dung trang; xoá việc hoặc trang từ trong app.
 - Mở từ xa: dán ảnh từ điện thoại. Địa chỉ cố định cần một đường hầm do thứ khác giữ; bộ cài chỉ biết đặt đường hầm của Tailscale Funnel.
 - Nhiều máy: máy phụ chạy macOS. Xoá khỏi máy chính một việc hay một dự án của máy phụ (mới xoá được mọi trang của một máy, bằng `doc-lab may bo <tên> --xoa`); xoá một việc ở máy phụ không xoá bản sao của nó ở máy chính. Dự án ở máy phụ bị dời sang thư mục khác thì máy chính coi là một dự án mới. Gộp danh mục của hai máy cùng có DOC.LAB riêng. Địa chỉ Tailscale của máy chính đổi thì phải chạy lại `doc-lab cai-dat nhieu-may` ở máy chính và `doc-lab cai-dat noi <máy-chính>` ở từng máy phụ. Phần này mới được thử trên các máy giả trong một máy, và một lần với Tailscale thật trên chính một máy; chưa thử giữa hai máy thật. Máy phụ chạy Windows mới được thử trên máy Windows của GitHub, với lệnh `tailscale` giả và máy chính chạy ngay trên máy thử đó: chưa thử trên một máy Windows thật có Tailscale thật, và chưa thử từ một máy Windows tới một máy chính Linux thật.
-- Windows: mới có kiểu máy phụ. Máy chủ của app, cửa sổ app, mở từ xa và việc làm máy chính chưa chạy ở đó: bộ cài từ chối các lệnh đó (mã 3), và `open_viewer` trên một máy Windows chưa nối với máy chính không bật gì. Chưa có: lệnh `doc-lab` cho PowerShell dưới dạng file `.ps1` (PowerShell dùng `doc-lab.cmd`), và việc thêm thư mục của lệnh vào PATH (người dùng tự thêm nếu muốn). macOS: bộ cài từ chối chạy.
+- Windows: máy chính mới được thử trên máy Windows của GitHub, không có người đăng nhập: chưa thấy tận mắt lối tắt trong menu Start, và chưa thử lối tắt Startup chạy máy chủ ở một lần đăng nhập thật. Đường hầm Cloudflare tạm (`doc-lab xa` không có địa chỉ cố định) cần `cloudflared.exe`. Chưa có: lệnh `doc-lab` cho PowerShell dưới dạng file `.ps1` (PowerShell dùng `doc-lab.cmd`), và việc thêm thư mục của lệnh vào PATH (người dùng tự thêm nếu muốn). macOS: bộ cài từ chối chạy.
 - Codex và các công cụ AI khác: bộ cài chưa đăng ký máy chủ MCP và chưa chép skill cho chúng; nó chỉ làm việc đó cho Claude Code. Tự đăng ký một máy chủ MCP có dòng lệnh `~/.local/bin/doc-lab mcp` (Windows: `node` kèm đường dẫn file `doc-lab.mjs` trong `.local\bin` của thư mục nhà, rồi `mcp`; bộ cài in sẵn dòng đó khi máy không có Claude Code), hoặc để AI gọi công cụ bằng `doc-lab goi`.
 - Trên điện thoại thật chưa thử: cách bày cho màn hẹp mới chạy trong Chrome giả lập điện thoại.

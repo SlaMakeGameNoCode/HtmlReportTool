@@ -17,7 +17,7 @@ import { GOC, MAU, PNG, THU, api, batMayChu, chay, cho, docJSON, goi, mayGia, mo
 const { kiem, ket } = soThu('nhiều máy');
 const goc = path.join(THU, 'nhieu-may'), CONG = 8171, CUA = 8172, IP = '127.0.0.2', IP_A = '127.0.0.3', IP_B = '127.0.0.4', IP_LA = '127.0.0.9';
 const MAY_A = { id: 'nMayA11CNTRL', ten: 'may-a', os: 'windows', taiKhoan: 'chu@thu.example' }, MAY_B = { id: 'nMayB22CNTRL', ten: 'may-b', os: 'linux', taiKhoan: 'nguoi-khac@thu.example' };
-const CHINH = { id: 'nChinh00CNTRL', ten: 'may-chinh', os: 'linux', ip: IP }, CAI = path.join(GOC, 'cai-dat.mjs'), BAN = '0.5.0';
+const CHINH = { id: 'nChinh00CNTRL', ten: 'may-chinh', os: 'linux', ip: IP }, CAI = path.join(GOC, 'cai-dat.mjs'), BAN = '0.6.0';
 const LENH_GIA = ['tailscale', 'claude', 'systemctl', 'loginctl', 'kwriteconfig6', 'qdbus-qt6', 'kbuildsycoca6', 'update-desktop-database', 'flatpak', 'xdg-open', 'sudo', 'firewall-cmd'];
 fs.rmSync(goc, { recursive: true, force: true });
 const byte = f => { try { return fs.readFileSync(f); } catch { return Buffer.alloc(0); } }, doc = f => byte(f).toString('utf8'), jp = chu => { try { return JSON.parse(chu) ?? {}; } catch { return {}; } };

@@ -209,7 +209,9 @@ async function moCuaSo() {
   if (lenh === '--no-open') return 0;
   let tham = '';
   if (lenh) {
-    let p; try { p = fs.realpathSync.native(path.resolve(lenh)); } catch { p = ''; }
+    // Cùng cách viết đường dẫn với máy chủ (checkProject trong app/store.mjs): trên Windows là cách viết thật của thư mục, nơi khác
+    // là đường dẫn như người gọi viết, để danh mục và địa chỉ của cửa sổ gọi dự án bằng cùng một tên.
+    let p; try { p = path.resolve(lenh); if (process.platform === 'win32') p = fs.realpathSync.native(p); else fs.statSync(p); } catch { p = ''; }
     if (!p || !fs.statSync(p).isDirectory()) loi(`Không thấy thư mục ${lenh}`);
     // Báo cho máy chủ biết dự án này (nó ghi vào danh sách dự án đã mở); cửa sổ nào đang mở cũng chuyển sang dự án đó.
     const r = await fetch(`${URL_}api/mo`, { method: 'POST', headers: { ...H, 'Content-Type': 'application/json' }, body: JSON.stringify({ duAn: p }), signal: AbortSignal.timeout(3000) })
