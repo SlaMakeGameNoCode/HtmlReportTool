@@ -31,12 +31,17 @@ Lựa chọn, câu hỏi, góp ý và ảnh dán là của chủ dự án: AI vi
 - Chủ dự án đọc và trả lời ở máy chính, hoặc qua link đọc từ xa của máy chính; link đó do AI ở máy chính đưa, lệnh `doc-lab xa` không chạy ở đây. `open_viewer` mở trang qua link đó khi nó đang bật, không thì `note` nói họ làm được gì.
 - Trước khi báo xong phiên: `status.notOnMainMachineYet` còn việc thì chạy `doc-lab gui`, và ghi vào báo cáo việc nào vẫn chưa lên.
 
+Máy phụ chạy Windows: công cụ qua MCP dùng như trên. Gọi lệnh `doc-lab` thì khác hai điều:
+
+- Gõ `doc-lab` mà máy báo không thấy lệnh: gọi `~/.local/bin/doc-lab` trong Git Bash, hoặc `& "$env:USERPROFILE\.local\bin\doc-lab.cmd"` trong PowerShell.
+- `doc-lab goi <tên công cụ> '<tham số JSON>'` chỉ dùng trong Git Bash, với đường dẫn viết bằng `/` (`C:/Users/...`). Trong PowerShell và cmd: ghi tham số ra một file JSON rồi gọi `doc-lab goi <tên công cụ> --tep <file>`.
+
 ## Gỡ lỗi
 
 Lời báo của công cụ viết bằng tiếng Anh và nêu luôn cách sửa; phần lớn chỉ cần làm theo. Năm trường hợp cần việc ngoài lời gọi công cụ:
 
 - Chủ dự án báo link mở từ xa không vào được: chạy `doc-lab xa`. Nó bật lại máy chủ nếu máy chủ đã tắt và in link đang dùng; máy có địa chỉ cố định thì đó vẫn là link cũ, máy không có thì là link mới, gửi lại cho họ.
-- "is outside the folders DOC.LAB may use": dự án nằm ngoài các thư mục được phép (`status` liệt kê ở `mayUse`). Báo chủ dự án và đề nghị thêm thư mục đó bằng `doc-lab cai-dat --thu-muc <thư mục>`; rồi làm theo dòng `lưu ý` về khởi động lại máy chủ và mở phiên mới.
+- "is outside the folders DOC.LAB may use": dự án nằm ngoài các thư mục được phép (`status` liệt kê ở `mayUse`). Báo chủ dự án và đề nghị thêm thư mục đó bằng `doc-lab cai-dat --thu-muc <thư mục>`; rồi làm theo dòng `lưu ý` về khởi động lại máy chủ và mở phiên mới. Trên máy phụ lệnh đó là `doc-lab cai-dat noi <tên máy chính> --thu-muc <thư mục>` (tên máy chính ở `status.viewer.mainMachine.name`), rồi mở phiên mới.
 - "DOC.LAB did not start on port": cổng đang bị thứ khác dùng, hoặc Node không chạy được. Lời báo kèm lệnh bật tay; đưa nguyên lệnh đó cho chủ dự án. Các công cụ khác vẫn ghi trang bình thường khi cửa sổ chưa mở.
 - "is being written by something else; try again": một tiến trình khác đang ghi cùng file. Gọi lại công cụ sau một giây.
 - Cửa sổ báo "Mất nối với máy chủ", hoặc trang báo "Chưa lưu được": máy chủ của app đã tắt. `open_viewer` bật lại; trang tự lưu tiếp phần đang chờ. Trang và câu trả lời là file trong `docs/trang` của dự án nên không mất gì.

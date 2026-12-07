@@ -1,6 +1,6 @@
 ---
 name: cai-dat-doc-lab
-description: Cài, cập nhật hoặc gỡ app DOC.LAB trên máy Linux của người dùng bằng bộ cài cai-dat.mjs, đặt đường đọc từ xa qua Tailscale (một link cố định mở được trên điện thoại hoặc máy khác), và nối nhiều máy vào một DOC.LAB (máy chính, máy phụ). Dùng khi người dùng nhờ cài DOC.LAB ("cài DOC.LAB", "cài doc lab cho tôi"), nhờ cập nhật hoặc gỡ nó, muốn đọc và trả lời trang DOC.LAB từ điện thoại hay máy khác, hoặc nhắc tới máy khác của họ ("cho các máy khác gửi trang lên DOC.LAB này", "cài DOC.LAB làm máy phụ của máy X", "cho máy X vào DOC.LAB", "bỏ máy X khỏi DOC.LAB").
+description: Cài, cập nhật hoặc gỡ app DOC.LAB trên máy Linux của người dùng bằng bộ cài cai-dat.mjs, đặt đường đọc từ xa qua Tailscale (một link cố định mở được trên điện thoại hoặc máy khác), và nối nhiều máy vào một DOC.LAB (máy chính, máy phụ; máy Windows làm được máy phụ). Dùng khi người dùng nhờ cài DOC.LAB ("cài DOC.LAB", "cài doc lab cho tôi"), nhờ cập nhật hoặc gỡ nó, muốn đọc và trả lời trang DOC.LAB từ điện thoại hay máy khác, hoặc nhắc tới máy khác của họ ("cho các máy khác gửi trang lên DOC.LAB này", "cài DOC.LAB làm máy phụ của máy X", "cho máy X vào DOC.LAB", "bỏ máy X khỏi DOC.LAB").
 ---
 
 # Cài DOC.LAB cho người dùng
@@ -11,7 +11,7 @@ Bộ cài in mỗi việc một dòng, bắt đầu bằng `xong`, `đã có`, `
 
 ## Cài
 
-1. **Máy.** `uname -s` phải ra `Linux`. Ra thứ khác thì dừng, báo người dùng: DOC.LAB chưa chạy trên Windows và macOS. `node --version` phải từ 20 trở lên, và `git --version` phải chạy được. Thiếu thứ nào thì nói với người dùng thiếu gì, đề nghị một cách cài hợp với máy đó (trình quản lý gói của máy, hoặc nvm cho Node), và chờ họ đồng ý rồi mới cài. Xong khi cả ba lệnh trả lời đúng.
+1. **Máy.** `uname -s` phải ra `Linux`. Máy Windows (lệnh đó ra `MINGW...` hoặc `MSYS...`, hoặc shell không có lệnh đó) chỉ cài được kiểu máy phụ: nói với người dùng điều đó, rồi làm mục "Nhiều máy: máy phụ". macOS (`Darwin`): dừng, báo người dùng là DOC.LAB chưa chạy ở đó. `node --version` phải từ 20 trở lên, và `git --version` phải chạy được. Thiếu thứ nào thì nói với người dùng thiếu gì, đề nghị một cách cài hợp với máy đó (trình quản lý gói của máy, hoặc nvm cho Node), và chờ họ đồng ý rồi mới cài. Xong khi cả ba lệnh trả lời đúng.
 2. **Mã nguồn.** `git clone https://github.com/SlaMakeGameNoCode/HtmlReportTool ~/.local/share/doc-lab`. Thư mục đó đã có app thì `git -C ~/.local/share/doc-lab pull`. Người dùng chỉ một chỗ khác thì dùng chỗ đó. Xong khi thư mục app có file `cai-dat.mjs`.
 3. **Dự án nằm ở đâu.** Chưa biết thì hỏi người dùng. Dự án trong thư mục nhà thì không cần gì thêm. Dự án ở chỗ khác (ổ khác, `/mnt/...`) thì thư mục chứa các dự án đó, chứ không phải từng dự án, là một `--thu-muc <thư mục>` ở bước 4. Người dùng chưa rõ thì cài với thư mục nhà: sau này thêm được. Xong khi biết danh sách đó.
 4. **Chạy bộ cài**, trong thư mục app: `node cai-dat.mjs`, kèm các `--thu-muc` của bước 3. Còn dòng `lỗi` thì làm theo nó rồi chạy lại. Dòng `lưu ý` nêu việc của người dùng thì chuyển cho họ. Xong khi `node cai-dat.mjs kiem` thoát với mã 0.
@@ -75,11 +75,18 @@ Máy phụ chỉ có công cụ cho AI: không máy chủ, không cửa sổ app
 
 Khoá của máy phụ do bộ cài sinh và tự gửi đi: không ai gõ, đọc hay chép nó.
 
+**Máy phụ chạy Windows.** Cùng ba bước và cùng bảng trên, với bốn điều khác:
+
+- Máy cần Node 20 trở lên, Git for Windows (kèm Git Bash), Tailscale đã đăng nhập cùng tài khoản với máy chính, và Claude Code. Thiếu Node hoặc Git thì đề nghị bộ cài ở nodejs.org, git-scm.com, hoặc `winget`; Tailscale thì dòng `dừng` của mã 20 có link.
+- Chạy các lệnh trong Git Bash. Mã nguồn vẫn tải về `~/.local/share/doc-lab`. Dự án nằm ở ổ khác: thêm `--thu-muc D:/du-an`.
+- Bộ cài in `lưu ý: ... chưa nằm trong PATH`: từ đó gọi lệnh bằng `~/.local/bin/doc-lab` thay cho `doc-lab`. Chuyển cho người dùng phần cuối dòng đó (cách thêm thư mục vào PATH); việc đó là của họ, không tự sửa PATH.
+- Ở đó chỉ có `noi`, `kiem`, `go`: lệnh khác của bộ cài dừng với mã 3. Người dùng đọc và trả lời ở máy chính.
+
 ## Cập nhật
 
 Máy phụ: `git -C <thư mục app> pull`, rồi `doc-lab cai-dat noi <tên máy chính>`. Máy khác:
 
-`git -C <thư mục app> pull`, rồi `doc-lab cai-dat`. Thư mục app là dòng `APP=` trong `~/.local/bin/doc-lab`. Bộ cài in `lưu ý: máy chủ DOC.LAB đang chạy là bản ...` thì chạy đúng lệnh khởi động lại trong dòng đó; người dùng đang mở cửa sổ app thì báo họ trước, cửa sổ tự nối lại. Xong khi `doc-lab cai-dat kiem` thoát với mã 0.
+`git -C <thư mục app> pull`, rồi `doc-lab cai-dat`. Thư mục app là dòng `APP=` trong `~/.local/bin/doc-lab` (Windows: dòng `const APP =` trong `~/.local/bin/doc-lab.mjs`). Bộ cài in `lưu ý: máy chủ DOC.LAB đang chạy là bản ...` thì chạy đúng lệnh khởi động lại trong dòng đó; người dùng đang mở cửa sổ app thì báo họ trước, cửa sổ tự nối lại. Xong khi `doc-lab cai-dat kiem` thoát với mã 0.
 
 ## Gỡ
 
@@ -87,9 +94,9 @@ Máy phụ: `git -C <thư mục app> pull`, rồi `doc-lab cai-dat noi <tên má
 
 ## Gỡ lỗi
 
-- Gõ `doc-lab` mà máy báo không thấy lệnh: `~/.local/bin` chưa nằm trong `PATH`. Dòng `lưu ý` của bộ cài có cách thêm; trước đó gọi `~/.local/bin/doc-lab`.
+- Gõ `doc-lab` mà máy báo không thấy lệnh: `~/.local/bin` chưa nằm trong `PATH`. Dòng `lưu ý` của bộ cài có cách thêm; trước đó gọi `~/.local/bin/doc-lab` (PowerShell: `& "$env:USERPROFILE\.local\bin\doc-lab.cmd"`).
 - Công cụ `doc-lab` chưa hiện trong phiên AI: mở phiên mới. Vẫn chưa thấy: `doc-lab cai-dat kiem`.
-- Công cụ báo "is outside the folders DOC.LAB may use": dự án nằm ngoài các thư mục đã khai. `doc-lab cai-dat --thu-muc <thư mục>`, rồi chạy lệnh khởi động lại trong dòng `lưu ý` nó in ra, và mở phiên AI mới.
+- Công cụ báo "is outside the folders DOC.LAB may use": dự án nằm ngoài các thư mục đã khai. `doc-lab cai-dat --thu-muc <thư mục>`, rồi chạy lệnh khởi động lại trong dòng `lưu ý` nó in ra, và mở phiên AI mới. Máy phụ: `doc-lab cai-dat noi <tên máy chính> --thu-muc <thư mục>`, rồi mở phiên AI mới.
 - Link từ xa không vào được: `doc-lab cai-dat tailscale`. Nó kiểm lại từng khâu, bù khâu thiếu và in lại đúng link cũ.
 - Máy phụ, công cụ trả `mainMachine.synced: false`: `note` nói vì sao và phải làm gì. `doc-lab status` nói máy chính có trả lời không; `doc-lab gui` gửi lại các trang chưa lên.
-- AI khác Claude Code (Codex, opencode...): bộ cài chưa đăng ký cho chúng. Tự đăng ký máy chủ MCP `~/.local/bin/doc-lab mcp`, hoặc gọi công cụ bằng `doc-lab goi`.
+- AI khác Claude Code (Codex, opencode...): bộ cài chưa đăng ký cho chúng. Tự đăng ký máy chủ MCP `~/.local/bin/doc-lab mcp` (Windows: dòng lệnh bộ cài in ra khi máy không có Claude Code, là `node` kèm file `doc-lab.mjs` và `mcp`), hoặc gọi công cụ bằng `doc-lab goi`.

@@ -6,7 +6,7 @@ Trang và câu trả lời là file trong thư mục dự án. App không có AI
 
 ## Cài đặt
 
-Cần một máy Linux, Node 20 trở lên và `git`. Windows và macOS chưa được hỗ trợ: bộ cài từ chối chạy ở đó.
+Bản đầy đủ (máy chủ, cửa sổ app) cần một máy Linux, Node 20 trở lên và `git`. Máy Windows cài được kiểu máy phụ: máy chỉ có công cụ cho AI, và trang AI viết ở đó hiện trong DOC.LAB của một máy Linux của bạn (mục "Nhiều máy, một DOC.LAB"). macOS chưa được hỗ trợ: bộ cài từ chối chạy ở đó.
 
 Cách ít việc nhất là nhờ AI của bạn (Claude Code, Codex...), bằng một câu: "cài DOC.LAB từ https://github.com/SlaMakeGameNoCode/HtmlReportTool". AI đọc file `skill/cai-dat-doc-lab/SKILL.md` của repo này (đọc thẳng trên GitHub, hoặc tải mã về rồi đọc) và làm theo từng bước trong đó: tải mã về, hỏi dự án của bạn nằm ở đâu nếu nó chưa biết, chạy bộ cài, kiểm lại, rồi hỏi bạn một câu về việc đọc từ xa.
 
@@ -138,7 +138,7 @@ Mỗi máy cần gì:
 
 - Mọi máy: Tailscale đã cài và đăng nhập cùng một mạng. Tài khoản miễn phí là đủ.
 - Máy chính: đã cài DOC.LAB theo mục "Cài đặt", và nên bật gần như suốt. Các máy phụ gọi tới cổng 8162 của nó qua mạng Tailscale; tường lửa của máy đang chặn cổng đó thì bộ cài in ra đúng một lệnh cần chạy.
-- Máy phụ: Linux, Node 20 trở lên và `git`. Máy phụ chạy Windows: xem "Chưa có".
+- Máy phụ: Linux hoặc Windows, Node 20 trở lên và `git`. Máy Windows cần thêm vài thứ: xem "Máy phụ chạy Windows" bên dưới.
 
 Làm bằng lời, mỗi lần một câu:
 
@@ -146,6 +146,33 @@ Làm bằng lời, mỗi lần một câu:
 2. Ở mỗi máy phụ, nói với AI: "cài DOC.LAB làm máy phụ của máy `<máy-chính>`, từ https://github.com/SlaMakeGameNoCode/HtmlReportTool". AI tải mã về rồi chạy `node cai-dat.mjs noi <máy-chính>`. Máy đó gửi lời xin vào, và lệnh dừng lại chờ bạn.
 3. Về máy chính, nói với AI: "cho máy `<tên máy phụ>` vào DOC.LAB". AI cho bạn xem các máy đang chờ (`doc-lab may`), rồi nhận đúng máy bạn nêu (`doc-lab may cho <tên>`). Chỉ nhận máy bạn biết là của mình.
 4. Ở máy phụ, AI chạy lại lệnh của bước 2: lần này nó xong. Từ đó AI ở máy phụ viết trang như thường.
+
+### Máy phụ chạy Windows
+
+Trên Windows, DOC.LAB mới chạy kiểu máy phụ. Máy đó cần có sẵn bốn thứ, mỗi thứ cài theo cách thường của nó:
+
+- Node 20 trở lên (https://nodejs.org);
+- Git for Windows (https://git-scm.com/download/win), bộ có kèm Git Bash;
+- Tailscale (https://tailscale.com/download/windows), đã đăng nhập bằng đúng tài khoản đang dùng ở máy chính;
+- Claude Code, đã đăng nhập.
+
+Rồi làm đúng bốn bước ở trên. Câu nói với AI ở máy Windows giống hệt ở máy Linux: "cài DOC.LAB làm máy phụ của máy `<máy-chính>`, từ https://github.com/SlaMakeGameNoCode/HtmlReportTool". AI tải mã về `C:\Users\<bạn>\.local\share\doc-lab` rồi chạy `node cai-dat.mjs noi <máy-chính>` trong thư mục đó.
+
+Trên Windows bộ cài làm ba việc, và chỉ ba việc đó:
+
+- đặt lệnh `doc-lab` vào `C:\Users\<bạn>\.local\bin`, thành ba file: `doc-lab.cmd` cho cmd và PowerShell, `doc-lab` cho Git Bash, và `doc-lab.mjs` mà hai file kia gọi. Thư mục đó chưa nằm trong PATH thì bộ cài không tự sửa PATH: nó in một dòng `lưu ý` kèm lệnh đầy đủ để gọi, và cách tự thêm thư mục vào PATH nếu bạn muốn. Công cụ của AI không cần PATH;
+- chép skill `doc-lab` và đăng ký máy chủ MCP `doc-lab` cho từng hồ sơ Claude Code (thêm hồ sơ bằng `--ho-so <thư mục>`, như trên Linux). Dòng lệnh được đăng ký là `node.exe` kèm đường dẫn file `doc-lab.mjs`;
+- ghi file nối với máy chính (kèm khoá riêng của máy) và bản kê cài đặt vào thư mục dữ liệu, `C:\Users\<bạn>\.doc-lab`.
+
+Nó không thêm gì vào menu Start, không đặt dịch vụ nào, không sửa registry và không sửa PATH. Ở máy đó không có cửa sổ DOC.LAB: bạn đọc và trả lời ở máy chính, hoặc qua link đọc từ xa của máy chính. Lệnh `doc-lab` ở đó có `status`, `gui`, `goi`, `mcp` và `cai-dat` (`noi`, `kiem`, `go`); lệnh khác được trả lời bằng một câu nói rõ điều đó.
+
+Ba điều riêng của Windows:
+
+- Dự án nằm ngoài thư mục nhà (ví dụ ở ổ `D:`) thì khai lúc cài: `node cai-dat.mjs noi <máy-chính> --thu-muc D:\du-an`. Một thư mục dù được gõ theo cách nào (chữ hoa hay thường, dấu `\` hay `/`, kiểu Git Bash `/d/du-an`) vẫn là một dự án ở máy chính.
+- Trong PowerShell và cmd, tham số của `doc-lab goi` đưa bằng một file: `doc-lab goi <công cụ> --tep <file.json>` (hai shell đó không chuyển nguyên một đoạn JSON gõ trên dòng lệnh). Trong Git Bash thì gõ JSON thẳng được.
+- File giữ khoá của máy nằm trong thư mục nhà, nơi Windows chỉ cho bạn, SYSTEM và nhóm Administrators đọc. Thư mục dữ liệu đặt ở chỗ khác (biến `DOCLAB_DATA`) mà cho người dùng khác của máy đọc thì bộ cài chốt riêng file đó, và nói rõ trong dòng kết quả.
+
+Phần này đã được thử trên máy Windows của GitHub (Windows Server 2025) với Node 20 và Node 22: lệnh `tailscale` ở đó là lệnh giả, và Claude Code thật, chưa đăng nhập, được dùng cho riêng việc đăng ký công cụ. Nó chưa được thử trên một máy Windows thật có Tailscale thật (mục "Chưa có").
 
 Trong cửa sổ app, chỗ nào nêu tên dự án (danh mục, danh sách "Mới nhất", đầu trang) thì dự án của máy khác có thêm tên máy đó và đường dẫn của dự án ở máy đó. Ô tìm tìm được theo tên máy. Bấm "Gửi cho AI" trên một trang như vậy thì lời nhắn để chép nêu tên máy, mã của việc và số vòng: dán nó vào chat với AI ở máy đó, trong đúng dự án đó, và AI đọc câu trả lời bằng `get_answers`. Lời nhắn không nêu tên việc hay đường dẫn dự án: đó là chữ do máy kia tự viết, mà thứ bạn dán vào chat thì AI coi là lời của bạn. AI máy nào đọc trang và câu trả lời của máy đó: công cụ của DOC.LAB ở máy chính không đọc trang của máy khác cho AI ở máy chính, và nếu bạn dán nhầm lời nhắn cho nó thì nó được dặn nói lại là việc đó của AI ở máy kia.
 
@@ -206,7 +233,7 @@ App nhớ các dự án đã có trang trong `state.json` của thư mục dữ 
 - `app/may.mjs`: cửa cho máy khác, trên máy chính. Nghe ở địa chỉ Tailscale của máy, cổng 8162 (`DOCLAB_MAY_PORT`); xét từng yêu cầu của máy phụ, giữ bản sao trang của chúng, nhớ các máy đã nhận trong `nhieu-may.json`. `app/phu.mjs`: phần của máy phụ, gửi trang lên máy chính và lấy câu trả lời về. `app/nhieu-may.mjs`: các lệnh `doc-lab may` và `doc-lab gui`. Ba file này cùng `app/xa.mjs` là phần dùng mạng của app: máy chủ và công cụ chỉ nạp chúng trên máy đã bật phần đó.
 - `ui/`: cửa sổ app (`index.html`, `app.js`, `style.css`) và trang làm việc (`trang.html`, `trang.js`, `trang.css`, `khoi.mjs`). Cách bày cho điện thoại nằm ở cuối `style.css` và cuối `trang.css`.
 - `rules/doc-rules.md`: luật viết trang, AI đọc bằng `get_guide`.
-- `bin/doc-lab`: lệnh `doc-lab` (file lệnh của Linux). `cai-dat.mjs`: bộ cài; nó sinh ra lệnh `~/.local/bin/doc-lab`, một file nhỏ mang thiết lập của máy rồi gọi `bin/doc-lab`.
+- `bin/doc-lab`: lệnh `doc-lab` (file lệnh của Linux). `bin/doc-lab.mjs`: lệnh đó viết bằng Node, cho máy phụ chạy Windows. `cai-dat.mjs`: bộ cài; nó sinh ra lệnh `~/.local/bin/doc-lab`, một file nhỏ mang thiết lập của máy rồi gọi `bin/doc-lab` (trên Windows: ba file trong `.local\bin` của thư mục nhà, gọi `bin/doc-lab.mjs`).
 
 Hai cửa sổ cùng mở một trang: cửa sổ ghi sau bị dừng lưu và hiện dòng báo, không ghi đè lên cửa sổ kia. Phương án AI thêm vào trang thì tới mọi cửa sổ đang mở trang đó, không cửa sổ nào phải nạp lại. Mọi cửa sổ của app dùng chung một đường nối sự kiện tới máy chủ.
 
@@ -242,6 +269,13 @@ Nhiều máy (cửa cho máy khác, trên máy chính):
 - Công cụ của DOC.LAB ở máy chính không đọc bản sao trang của máy khác cho AI ở máy chính, và không ghi vào đó: trang và câu trả lời của máy nào do AI ở máy đó đọc. `status` ở máy chính chỉ nêu tên máy, mã việc và số vòng của các trang đó. Đây là luật của công cụ, không phải một lớp khoá: bản sao là file trong thư mục dữ liệu của máy chính, nên một AI ở máy chính được phép đọc file thì vẫn mở được chúng bằng cách khác.
 - Đường truyền giữa các máy do Tailscale mã hoá; bên trong đường đó, cửa nói HTTP thường. Người quản trị mạng Tailscale của bạn quyết máy nào gọi được tới máy nào; DOC.LAB chỉ thêm hai lớp nhận máy và khoá ở trên đó.
 
+Máy phụ chạy Windows:
+
+- Bộ cài và công cụ không chạy lệnh nào qua cmd.exe hay PowerShell, và không chạy file `.cmd`, `.bat`: một tên máy, một đường dẫn hay một địa chỉ không bao giờ được ghép vào một dòng lệnh cho shell đọc. Lệnh `claude` do npm cài là một file `.cmd`: bộ cài đọc trong đó chương trình nó gọi rồi chạy thẳng chương trình ấy; không đọc ra thì nó bỏ qua việc đăng ký và in lệnh để bạn tự gõ.
+- `open_viewer` mở trình duyệt bằng chương trình mở địa chỉ của Windows (`rundll32.exe` trong thư mục Windows, gọi bằng đường dẫn đầy đủ), và chỉ với địa chỉ `http`, `https`.
+- File giữ khoá: Windows không có quyền 600 của Linux. Bộ cài đọc danh sách quyền của file bằng lệnh `icacls` của Windows; thấy ai khác ngoài bạn, SYSTEM và nhóm Administrators thì nó chốt riêng file đó trước khi ghi khoá vào, và chốt không được thì không ghi khoá ra đĩa. Nó không đọc được danh sách đó (lệnh hỏng) thì nói rõ trong dòng kết quả.
+- Lệnh `doc-lab.cmd` tìm `node.exe` trong PATH (không thấy thì dùng Node đã ghi lúc cài): một file `node.exe` lạ nằm trong thư mục bạn đang đứng không được chạy thay.
+
 ## Chưa có
 
 - Nghiệm thu (chấm từng kết quả), video trong trang, bản tóm tắt trong chat.
@@ -249,7 +283,7 @@ Nhiều máy (cửa cho máy khác, trên máy chính):
 - Phương án của bạn: chưa kèm được ảnh. Chữ đang gõ trong khung mà chưa bấm "Lưu phương án" thì mất khi trang nạp lại (chữ trong ô câu hỏi và góp ý thì không mất); bấm "Gửi cho AI" khi khung còn mở và đã có tên thì nó được lưu luôn. Dấu "mới" trên nút tab được nhớ theo từng trình duyệt: mở trang trên máy khác thì nó báo lại một lần.
 - Tìm trong nội dung trang; xoá việc hoặc trang từ trong app.
 - Mở từ xa: dán ảnh từ điện thoại. Địa chỉ cố định cần một đường hầm do thứ khác giữ; bộ cài chỉ biết đặt đường hầm của Tailscale Funnel.
-- Nhiều máy: máy phụ chạy Windows hoặc macOS. Xoá khỏi máy chính một việc hay một dự án của máy phụ (mới xoá được mọi trang của một máy, bằng `doc-lab may bo <tên> --xoa`); xoá một việc ở máy phụ không xoá bản sao của nó ở máy chính. Dự án ở máy phụ bị dời sang thư mục khác thì máy chính coi là một dự án mới. Gộp danh mục của hai máy cùng có DOC.LAB riêng. Địa chỉ Tailscale của máy chính đổi thì phải chạy lại `doc-lab cai-dat nhieu-may` ở máy chính và `doc-lab cai-dat noi <máy-chính>` ở từng máy phụ. Phần này mới được thử trên các máy giả trong một máy, và một lần với Tailscale thật trên chính một máy; chưa thử giữa hai máy thật.
-- Windows và macOS: bộ cài từ chối chạy, và lệnh `doc-lab` là một file lệnh của Linux. Các công cụ cho AI, phần gửi trang của máy phụ và máy chủ của app là Node thuần nhưng chưa được thử ở hai hệ đó.
-- Codex và các công cụ AI khác: bộ cài chưa đăng ký máy chủ MCP và chưa chép skill cho chúng; nó chỉ làm việc đó cho Claude Code. Tự đăng ký một máy chủ MCP có dòng lệnh `~/.local/bin/doc-lab mcp`, hoặc để AI gọi công cụ bằng `doc-lab goi`.
+- Nhiều máy: máy phụ chạy macOS. Xoá khỏi máy chính một việc hay một dự án của máy phụ (mới xoá được mọi trang của một máy, bằng `doc-lab may bo <tên> --xoa`); xoá một việc ở máy phụ không xoá bản sao của nó ở máy chính. Dự án ở máy phụ bị dời sang thư mục khác thì máy chính coi là một dự án mới. Gộp danh mục của hai máy cùng có DOC.LAB riêng. Địa chỉ Tailscale của máy chính đổi thì phải chạy lại `doc-lab cai-dat nhieu-may` ở máy chính và `doc-lab cai-dat noi <máy-chính>` ở từng máy phụ. Phần này mới được thử trên các máy giả trong một máy, và một lần với Tailscale thật trên chính một máy; chưa thử giữa hai máy thật. Máy phụ chạy Windows mới được thử trên máy Windows của GitHub, với lệnh `tailscale` giả và máy chính chạy ngay trên máy thử đó: chưa thử trên một máy Windows thật có Tailscale thật, và chưa thử từ một máy Windows tới một máy chính Linux thật.
+- Windows: mới có kiểu máy phụ. Máy chủ của app, cửa sổ app, mở từ xa và việc làm máy chính chưa chạy ở đó: bộ cài từ chối các lệnh đó (mã 3), và `open_viewer` trên một máy Windows chưa nối với máy chính không bật gì. Chưa có: lệnh `doc-lab` cho PowerShell dưới dạng file `.ps1` (PowerShell dùng `doc-lab.cmd`), và việc thêm thư mục của lệnh vào PATH (người dùng tự thêm nếu muốn). macOS: bộ cài từ chối chạy.
+- Codex và các công cụ AI khác: bộ cài chưa đăng ký máy chủ MCP và chưa chép skill cho chúng; nó chỉ làm việc đó cho Claude Code. Tự đăng ký một máy chủ MCP có dòng lệnh `~/.local/bin/doc-lab mcp` (Windows: `node` kèm đường dẫn file `doc-lab.mjs` trong `.local\bin` của thư mục nhà, rồi `mcp`; bộ cài in sẵn dòng đó khi máy không có Claude Code), hoặc để AI gọi công cụ bằng `doc-lab goi`.
 - Trên điện thoại thật chưa thử: cách bày cho màn hẹp mới chạy trong Chrome giả lập điện thoại.
