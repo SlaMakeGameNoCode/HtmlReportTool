@@ -150,7 +150,10 @@ export const IMPL = {
   async add_html(args) { const project = await projectOf(args), r = await S.addHtml(project, { viec: args.job, tenViec: args.job_title, ten: args.title, tep: args.file }); return { ...r, ...(await len(project, r.job)) }; },
   async get_answers(args) {
     const project = cuaMayNay(await projectOf(args)), p = await phu(), m = p ? await p.dongBoViec(project, args.job, true) : null;   // the answers are on the main machine: fetched first
-    return { ...(await S.traLoiChoAI(project, args.job, args.round)), ...(m ? { mainMachine: m } : {}) };
+    const tl = await S.traLoiChoAI(project, args.job, args.round);
+    // The AI of this Claude Code session has now read this sending of the answers: the wake-up hook (app/cho-gui.mjs) does not wake it for it again.
+    if (tl.sentAt && process.env.CLAUDE_CODE_SESSION_ID) await import('./cho-gui.mjs').then(c => c.ghiDaBao(process.env.CLAUDE_CODE_SESSION_ID, project, args.job, tl.round, Date.parse(tl.sentAt))).catch(() => {});
+    return { ...tl, ...(m ? { mainMachine: m } : {}) };
   },
   async get_round(args) {
     const project = cuaMayNay(await projectOf(args)), meta = await S.readViec(project, args.job);

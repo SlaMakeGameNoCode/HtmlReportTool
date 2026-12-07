@@ -63,6 +63,9 @@ export async function datXong(project, viec, so, bat) {
 // that thread itself (app/server.mjs, POST /api/gui-ai). Only an id of the form T3 Code uses is kept.
 const T3_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const threadT3 = () => (T3_ID.test(process.env.T3CODE_THREAD_ID || '') ? process.env.T3CODE_THREAD_ID.toLowerCase() : null);
+// The Claude Code session that wrote the round (CLAUDE_CODE_SESSION_ID): the wake-up hook of that session (app/cho-gui.mjs) wakes it
+// when the owner presses "Gửi cho AI", in a terminal, in the Desktop app or in an IDE, where nothing can post into the open session.
+const phienCC = () => (T3_ID.test(process.env.CLAUDE_CODE_SESSION_ID || '') ? process.env.CLAUDE_CODE_SESSION_ID.toLowerCase() : null);
 export const laThreadT3 = id => typeof id === 'string' && T3_ID.test(id);
 const mtime = async f => { try { return Math.round((await fsp.stat(f)).mtimeMs); } catch { return 0; } };
 // What the catalog needs of a round's page and of its answers, remembered for as long as the file keeps its size and its times.
@@ -131,8 +134,8 @@ async function themVong(project, { viec, tenViec }, lam) {
     const meta = (await readJSONor(viecFile(project, id), null)) || { version: 1, id, ten: tenViec, tao: now(), vong: [] };
     const so = (meta.vong.at(-1)?.so || 0) + 1;
     const v = await lam(id, so);
-    const t3 = threadT3();
-    meta.vong.push({ so, tao: now(), ...v, ...(t3 ? { t3 } : {}) });
+    const t3 = threadT3(), cc = phienCC();
+    meta.vong.push({ so, tao: now(), ...v, ...(t3 ? { t3 } : {}), ...(cc ? { cc } : {}) });
     await writeJSON(viecFile(project, id), meta);
     await rememberProject(project);
     return { project, job: id, round: so, title: v.ten, folder: rel(project, viecDir(project, id)) };
