@@ -11,7 +11,9 @@
 //     được cmd.exe, PowerShell, danh sách quyền thật, đường dẫn Windows và rundll32: các phép thử đó chỉ có ở kiểu Windows thật.
 // Mỗi máy giả có thư mục nhà riêng, PATH đóng kín và môi trường dựng từ đầu, như ở cong-cu/thu-cai-dat.mjs. Các địa chỉ 127.0.0.x
 // đóng vai địa chỉ Tailscale. Không yêu cầu nào ra khỏi máy.
-// Trên Windows thật, một phép thử ghi rồi xoá một khoá trong registry của người đang chạy (HKCU\Software\Classes\doclab-thu-…).
+// Trên Windows thật, bộ thử còn đụng ba thứ ngoài thư mục thử, và trả lại cả ba: một khoá trong registry của người đang chạy
+// (HKCU\Software\Classes\doclab-thu-…, cho phép thử mở địa chỉ), hai chữ ổ đĩa còn trống (một đặt bằng subst, một gán bằng net use,
+// để ghi lại công cụ gọi dự án ở đó bằng đường dẫn nào), và nó mở trình duyệt mặc định của máy một lần ở một địa chỉ 127.0.0.1.
 //   node cong-cu/thu-windows.mjs --claude <file lệnh claude thật>   chỉ thử việc đăng ký MCP với Claude Code thật (không đăng nhập)
 import crypto from 'node:crypto';
 import fs from 'node:fs';
@@ -38,6 +40,13 @@ const congBan = c => new Promise(x => { const s = net.connect(c, '127.0.0.1', ()
 const chuan = f => (THAT ? fs.realpathSync.native(f) : f);
 fs.rmSync(goc, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
 if (await congBan(CONG)) { console.log(`  DỪNG: cổng ${CONG} đang có thứ khác dùng.`); process.exit(1); }
+// Windows thật: node của từng máy giả và mọi lệnh giả là tên thứ hai (hard link) của MỘT bản sao node.exe nằm trong thư mục thử,
+// không phải của chính node.exe đang chạy bộ thử. Windows không cho xoá file của một chương trình đang chạy, và với Node 20 điều đó
+// đúng cả với một tên thứ hai của file ấy (đo trên máy thử của GitHub: EPERM; Node 22 thì xoá được): làm bằng tên thứ hai của
+// node.exe đang chạy thì cuối bộ, thư mục thử không dọn được. Với bản sao riêng, file nào trong thư mục thử còn bị giữ là của một
+// tiến trình do bộ cài hay app để lại.
+const NODE_RIENG = path.join(goc, 'node-rieng.exe');
+if (THAT) { fs.mkdirSync(goc, { recursive: true }); fs.copyFileSync(process.execPath, NODE_RIENG); }
 
 /* ───────── máy giả ───────── */
 // Biến môi trường của Windows mà chương trình nào cũng cần; mọi biến khác được dựng từ đầu cho từng máy giả.
@@ -51,7 +60,7 @@ function datLenh(d, ten, tenTep = `${ten}.exe`) {
   fs.mkdirSync(d, { recursive: true });
   const f = path.join(d, tenTep);
   if (!THAT) fs.writeFileSync(f, `#!/bin/sh\nexec '${process.execPath}' '${LENH_GIA}' ${ten} "$@"\n`, { mode: 0o755 });
-  else { try { fs.linkSync(process.execPath, f); kieuLien ||= 'tên thứ hai của cùng file (hard link)'; } catch { fs.copyFileSync(process.execPath, f); kieuLien = 'bản sao'; } }
+  else { try { fs.linkSync(NODE_RIENG, f); kieuLien ||= 'tên thứ hai (hard link) của một bản sao'; } catch { fs.copyFileSync(NODE_RIENG, f); kieuLien = 'bản sao'; } }
   return f;
 }
 // File claude.cmd đúng như npm ghi ra cho một gói cài chung (npm install -g), và gói giả mà nó gọi.
@@ -73,7 +82,7 @@ function mayThu(ten, { kieu = 'win', nhaTen = 'nha', claude = 'cmd', ts = 'path'
   const npm = path.join(nha, 'AppData', 'Roaming', 'npm'), pf = path.join(g, 'Program Files'), sysRoot = THAT ? process.env.SystemRoot : path.join(g, 'Windows'), sys32 = path.join(sysRoot, 'System32'), win = kieu === 'win';
   for (const d of [nha, gia, bin, binNode, pf]) fs.mkdirSync(d, { recursive: true });
   const node = path.join(binNode, THAT ? 'node.exe' : win ? 'node.exe' : 'node');
-  if (THAT) { try { fs.linkSync(process.execPath, node); } catch { fs.copyFileSync(process.execPath, node); } }
+  if (THAT) { try { fs.linkSync(NODE_RIENG, node); } catch { fs.copyFileSync(NODE_RIENG, node); } }
   else {
     fs.symlinkSync(process.execPath, path.join(binNode, 'node')); if (win) fs.symlinkSync(process.execPath, node);
     fs.mkdirSync(binHe);
@@ -157,8 +166,8 @@ function goiVo(kieu, m, ts, { trongPath = false, tep = '', envThem = {} } = {}) 
   return chay(kieu === 'pwsh' ? PWSH : PS, ['-NoProfile', '-NonInteractive', '-EncodedCommand', Buffer.from(lenh, 'utf16le').toString('base64')], env, '', 120000).then(nho);
 }
 // Một dòng lệnh do bộ cài in ra, gõ nguyên văn vào từng shell (kèm `duoi`, vài từ không có dấu cách).
-function goDong(kieu, m, dongLenh, duoi) {
-  const env = { ...m.env, ...(THAT ? { COMSPEC: CMD } : {}), PATH: [...m.duong.filter(d => d !== m.binShell), ...(THAT && kieu === 'bash' ? [path.join(path.dirname(BASH), '..', 'usr', 'bin')] : [])].join(path.delimiter) }, ca = `${dongLenh} ${duoi}`;
+function goDong(kieu, m, dongLenh, duoi, envThem = {}) {
+  const env = { ...m.env, ...(THAT ? { COMSPEC: CMD } : {}), PATH: [...m.duong.filter(d => d !== m.binShell), ...(THAT && kieu === 'bash' ? [path.join(path.dirname(BASH), '..', 'usr', 'bin')] : [])].join(path.delimiter), ...envThem }, ca = `${dongLenh} ${duoi}`;
   if (kieu === 'bash') return chay(THAT ? BASH : 'sh', ['-c', ca], env, '', 120000).then(nho);
   if (kieu === 'cmd') return chayTho(CMD, ['/d', '/s', '/c', `"${ca}"`], env);
   return chay(kieu === 'pwsh' ? PWSH : PS, ['-NoProfile', '-NonInteractive', '-EncodedCommand', Buffer.from(`try { [Console]::OutputEncoding = [System.Text.Encoding]::UTF8 } catch {}; ${ca}; exit $LASTEXITCODE`, 'utf16le').toString('base64')], env, '', 120000).then(nho);
@@ -206,11 +215,23 @@ function quyenThat(f) {
   return { sddl, rieng: /^D:P/.test(sddl), ai: [...sddl.matchAll(/\((?:A|OA|XA)[^()]*;([^;()]+)\)/g)].map(m => m[1]) };
 }
 const QUEN_THAT = new Set(['SY', 'BA', 'OW', sidThat, ...(/-500$/.test(sidThat) ? ['LA'] : [])]), chiMinh = q => q.ai.length > 0 && q.ai.every(a => QUEN_THAT.has(a));
+// Windows thật: các tiến trình còn chạy từ một file chương trình nằm trong thư mục thử (node của một máy giả, một lệnh giả), hỏi
+// bằng PowerShell của chính bộ thử. Một lệnh giả do máy chính gọi có thể còn sống vài phần giây sau khi máy chính bị tắt: hỏi lại
+// trong năm giây.
+const HOI_TIEN_TRINH = 'Get-Process | ForEach-Object { $p = $null; try { $p = $_.Path } catch {}; if ($p -and $p.StartsWith($env:DL_GOC, [System.StringComparison]::OrdinalIgnoreCase)) { "$($_.Id) $($_.ProcessName)" } }';
+function dangChay() {
+  const k = spawnSync(PS, ['-NoProfile', '-NonInteractive', '-EncodedCommand', Buffer.from(HOI_TIEN_TRINH, 'utf16le').toString('base64')], { env: { ...process.env, DL_GOC: goc + path.sep }, encoding: 'utf8', timeout: 60000, windowsHide: true });
+  return k.status === 0 ? k.stdout.trim().split(/\r?\n/).filter(Boolean) : [`không hỏi được danh sách tiến trình (mã ${k.status}): ${String(k.stderr || k.error?.message || '').trim().slice(0, 200)}`];
+}
+async function conChay() { let con = dangChay(); for (let i = 0; con.length && i < 5; i++) { await nghi(1000); con = dangChay(); } return con; }
+// Dọn thư mục thử khi cả bộ đạt. File nào Windows còn giữ thì nói rõ; đó là điều bộ thử thấy về máy, không phải một phép thử.
+const donThuMuc = () => { try { fs.rmSync(goc, { recursive: true, force: true, maxRetries: 4, retryDelay: 100 }); } catch (e) { ghiChu(`thư mục thử chưa xoá được hết (${e.code || e.message}${e.path ? `: ${e.path}` : ''}); nó còn ở ${goc}`); } };
 
 /* ═════ chỉ khi gọi với --claude: Claude Code thật nhận dòng lệnh đã đăng ký, và tự chạy nó ═════ */
 // Lệnh claude thật được cài bằng npm trên máy thử, không đăng nhập. Máy giả có thư mục nhà riêng, nên Claude Code thật ghi cấu hình
 // của nó vào đó. Bộ cài tìm lệnh claude trong PATH, đọc file claude.cmd ra chương trình nó gọi, rồi đăng ký, hỏi lại và gỡ.
 if (CLAUDE_THAT) {
+  let x;
   mc = await batMayChu(mt); await quan({ bat: true });
   const R = mayPhu(TEN.R, DIA.R, { claude: path.dirname(CLAUDE_THAT), nhaTen: 'nhà của R' }), hoSo = path.join(R.nha, '.claude'), tepCauHinh = path.join(R.nha, '.claude.json');
   ghiChu(`lệnh claude thật: ${CLAUDE_THAT}${/\.(cmd|bat)$/i.test(CLAUDE_THAT) ? `; dòng cuối của file đó: ${doc(CLAUDE_THAT).trim().split(/\r?\n/).at(-1)}` : ''}`);
@@ -229,8 +250,9 @@ if (CLAUDE_THAT) {
   kiem('go với Claude Code thật: đăng ký được gỡ bằng lệnh claude mcp remove, file cấu hình của Claude Code không còn máy chủ doc-lab', r.ma === 0 && coDong(r, `xong: gỡ đăng ký máy chủ MCP doc-lab, hồ sơ ${R.gon(hoSo)}`) && !dj(tepCauHinh).mcpServers?.['doc-lab'] && !R.soSpawn().some(quaShell), r.ra + r.loi);
   R.xoaNK(); await tatMC();
   kiem('không lời nào trong các bước trên có khoá của máy', cacKhoa.size >= 1 && [...cacKhoa].every(k => !tatCaRa.join('\n').includes(k) && !JSON.stringify(soDay).includes(k) && !JSON.stringify(nkDay).includes(k)));
+  if (THAT) { x = await conChay(); kiem('sau các bước với Claude Code thật, không tiến trình nào chạy từ thư mục thử còn sống: máy chủ MCP mà Claude Code bật lên để thử nối đã thoát', x.length === 0, x); }
   const maC = ket();
-  if (maC === 0) fs.rmSync(goc, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
+  if (maC === 0) donThuMuc();
   process.exit(maC);
 }
 
@@ -241,7 +263,7 @@ if (!kin) { console.log('  DỪNG: môi trường thử không kín; không ch�
 mc = await batMayChu(mt);
 let r, x, x2, x3, anh;
 if (THAT) {
-  ghiChu(`Node ${process.versions.node}, ${os.version()} ${os.release()} ${os.arch()}; lệnh giả là ${kieuLien} của node.exe`);
+  ghiChu(`Node ${process.versions.node}, ${os.version()} ${os.release()} ${os.arch()}; lệnh giả là ${kieuLien} node.exe`);
   ghiChu(`Git Bash: ${BASH || 'KHÔNG THẤY'}; Windows PowerShell: ${fs.existsSync(PS) ? 'có' : 'KHÔNG THẤY'}; PowerShell 7: ${PWSH || 'không có'}`);
   ghiChu(`người đang chạy: mã kết thúc bằng -${sidThat.split('-').at(-1)}; quyền của thư mục nhà giả: ${quyenThat(W.nha).sddl}`);
   kiem('máy thử có Git Bash, cmd.exe và Windows PowerShell: ba nơi lệnh doc-lab phải gọi được', !!BASH && fs.existsSync(CMD) && fs.existsSync(PS), [BASH, CMD, PS]);
@@ -353,11 +375,19 @@ for (const trongPath of [false, true]) for (const kieu of KIEU_VO) {
 // chính bash.exe đọc dấu "\" theo luật riêng của nó, điều không xảy ra với dòng gõ trong shell).
 const DA_BASH = THAT ? `/${DA[0].toLowerCase()}${DA.slice(2).replace(/\\/g, '/')}` : DA;
 const goBash = async (m, dongLenh) => { const f = path.join(m.goc, `go-${crypto.randomBytes(3).toString('hex')}.sh`); fs.writeFileSync(f, dongLenh + '\n'); const k = await chay(THAT ? BASH : 'sh', [f], { ...m.env, ...(THAT ? { COMSPEC: CMD } : {}), PATH: [...m.duong.filter(d => d !== m.binShell), ...(THAT ? [path.join(path.dirname(BASH), '..', 'usr', 'bin')] : [])].join(path.delimiter) }, '', 120000).then(nho); fs.rmSync(f, { force: true }); return k; };
-const goJSON = v => goBash(W, `"$HOME/.local/bin/doc-lab" goi get_round '${typeof v === 'string' ? v : JSON.stringify(v)}'`);
+const goJSON = v => goBash(W, `~/.local/bin/doc-lab goi get_round '${typeof v === 'string' ? v : JSON.stringify(v)}'`);   // đúng dạng skill doc-lab dặn
 x = [await goJSON({ project: DA, job: V1 }), await goJSON({ project: DA.replace(/\\/g, '/'), job: V1 }), await goJSON({ project: DA_BASH, job: V1 }), await goJSON('{không phải JSON')];
 kiem(`tham số JSON gõ thẳng trong ${THAT ? 'Git Bash' : 'file lệnh sh'}: đi qua nguyên vẹn${THAT ? ', với đường dẫn viết kiểu Windows (C:\\\\Users\\\\…, mỗi dấu "\\" viết hai lần như JSON đòi), viết bằng dấu "/" (C:/Users/…) và kiểu Git Bash (/c/Users/…)' : ''}; tham số không phải JSON: mã 2`, x.slice(0, 3).every(y => y.ma === 0 && jp(y.ra.trim()).project === DA && jp(y.ra.trim()).round === 1) && x[3].ma === 2 && /arguments: not JSON/.test(x[3].loi), x.map(y => `${y.ma} | ${y.ra.trim().slice(0, 100)} | ${y.loi.trim().slice(0, 300)}`));
 // Lệnh đầy đủ do bộ cài in ra ở dòng lưu ý, gõ nguyên văn vào từng shell.
 for (const kieu of KIEU_VO.filter(k => k !== 'mjs')) { x = await goDong(kieu, W, DAY, 'status'); kiem(`lệnh đầy đủ mà bộ cài in ra, gõ nguyên văn trong ${TEN_VO[kieu].split(' (')[0]}: chạy được`, x.ma === 0 && x.ra.trim() === CAU_STATUS, `${x.ma} | ${x.ra.trim().slice(0, 200)} | ${x.loi.trim().slice(0, 300)}`); }
+if (THAT) {
+  // cmd.exe tìm một chương trình được gọi bằng tên trần ở thư mục đang đứng trước, rồi mới tới PATH. File node.exe lạ ở đây là một bản
+  // whoami.exe: được chạy thay cho Node thì lệnh không in ra câu của DOC.LAB.
+  const bay = path.join(W.goc, 'thu-muc-co-node-la'), o = { DL_CWD: bay };
+  fs.mkdirSync(bay); fs.copyFileSync(path.join(SYS32, 'whoami.exe'), path.join(bay, 'node.exe'));
+  x = [await goDong('cmd', W, 'cd /d "%DL_CWD%" && "%USERPROFILE%\\.local\\bin\\doc-lab.cmd"', 'status', o), await goDong('ps', W, 'Set-Location -LiteralPath $env:DL_CWD; & "$env:USERPROFILE\\.local\\bin\\doc-lab.cmd"', 'status', o), await goDong('bash', W, 'cd "$DL_CWD" && "$HOME/.local/bin/doc-lab"', 'status', o)];
+  kiem('Windows thật, đứng trong một thư mục có sẵn một file node.exe lạ: lệnh doc-lab gọi từ cmd.exe, PowerShell và Git Bash vẫn chạy Node của PATH; file lạ đó không được chạy thay', x.every(k => k.ma === 0 && k.ra.trim() === CAU_STATUS), x.map(k => `${k.ma} | ${k.ra.trim().slice(0, 120)} | ${k.loi.trim().slice(0, 200)}`));
+}
 r = await W.cai(['kiem'], { PATH: [W.userBin, W.env.PATH].join(path.delimiter) });
 kiem('thư mục của lệnh đã nằm trong PATH: bộ cài gọi lệnh bằng tên "doc-lab" trong lời của nó và không còn dòng lưu ý về PATH', r.ma === 0 && !coDong(r, /chưa nằm trong PATH/) && dong(r).at(-1) === `Bản cài máy phụ DOC.LAB ${BAN} đủ và chạy được.`, r.ra + r.loi);
 
@@ -450,6 +480,28 @@ if (THAT) {
     r = await W.goi('list_jobs', { project: unc }); x = await W.goi('list_jobs', { project: unc }, { DOCLAB_ROOTS: [W.nha, uncNha].join(';') });
     kiem('Windows thật: cùng thư mục đó gọi qua đường dẫn UNC là một nơi khác: ngoài các thư mục được phép thì bị từ chối kèm lý do; được thêm vào các thư mục được phép thì dùng được, và giữ dạng UNC', r.ma === 1 && /is outside the folders DOC\.LAB may use/.test(r.loi) && x.ma === 0 && String(x.kq.project).toLowerCase() === unc.toLowerCase() && x.kq.jobs?.length >= 3, [r.loi.trim().slice(0, 200), x.loi || x.kq.project]);
   }
+  // Không phải phép thử: một chữ ổ đĩa là tên khác của một thư mục (subst), hoặc của một thư mục chia sẻ qua mạng (net use). Bộ thử
+  // ghi lại công cụ gọi dự án ở đó bằng đường dẫn nào, để PHAT-TRIEN.md nói đúng điều đo được.
+  const oTrong = [...'ZYXWVUTSRQPONMLK'].filter(c => !fs.existsSync(`${c}:\\`)), he = (t, a) => spawnSync(path.join(SYS32, t), a, { encoding: 'utf8', timeout: 30000, windowsHide: true });
+  const noiVe = k => (k.ma === 0 ? `nhận, và gọi dự án là ${k.kq.project === DA ? 'đúng đường dẫn thật của nó' : k.kq.project}` : `từ chối (${k.loi.trim().slice(0, 150)})`);
+  if (oTrong.length < 2) ghiChu('máy thử không còn chữ ổ đĩa trống: không xem được ổ đặt bằng subst và ổ mạng');
+  else {
+    const [o1, o2] = oTrong, duoi = `:\\${path.basename(DA)}`;
+    if (he('subst.exe', [`${o1}:`, W.nha]).status !== 0) ghiChu('không đặt được ổ đĩa bằng subst trên máy thử');
+    else {
+      donDep.push(() => he('subst.exe', [`${o1}:`, '/d']));
+      r = await W.goi('list_jobs', { project: o1 + duoi });
+      ghiChu(`ổ đĩa đặt bằng subst cho thư mục nhà, dự án gọi qua ổ đó: công cụ ${noiVe(r)}`);
+      he('subst.exe', [`${o1}:`, '/d']);
+    }
+    if (he('net.exe', ['use', `${o2}:`, uncNha, '/persistent:no']).status !== 0) ghiChu('không gán được ổ mạng trên máy thử (net use)');
+    else {
+      donDep.push(() => he('net.exe', ['use', `${o2}:`, '/delete', '/y']));
+      r = await W.goi('list_jobs', { project: o2 + duoi }); x = await W.goi('list_jobs', { project: o2 + duoi }, { DOCLAB_ROOTS: [W.nha, `${o2}:\\`].join(';') });
+      ghiChu(`ổ mạng gán cho thư mục nhà qua \\\\localhost, dự án gọi qua ổ đó: công cụ ${noiVe(r)}; khi ổ đó được khai là nơi dự án được nằm: công cụ ${noiVe(x)}`);
+      he('net.exe', ['use', `${o2}:`, '/delete', '/y']);
+    }
+  }
 }
 
 /* 12) Máy có tên thư mục khó, lệnh ngoài nằm ngoài PATH, và tên máy lạ do Tailscale báo: không gì trong đó chạy thành lệnh */
@@ -523,6 +575,10 @@ if (THAT) {
 const E = mayPhu(TEN.E, DIA.E, { claude: 'exe' });
 r = await E.cai(['noi', 'may-chinh']); E.khoa(); x = E.nhatKy().filter(g => g.ten === 'claude' && g.ts[1] === 'add');
 kiem('lệnh claude là claude.exe trong PATH: được chạy thẳng, đăng ký đúng dòng lệnh', r.ma === 24 && coDong(r, `xong: máy chủ MCP doc-lab cho Claude Code, hồ sơ ${E.gon(path.join(E.nha, '.claude'))}`) && x.length === 1 && JSON.stringify(x[0].ts.slice(6)) === JSON.stringify([E.node, E.lenhMjs, 'mcp']) && E.soSpawn().some(e => e.tep === path.join(E.bin, 'claude.exe')) && !E.soSpawn().some(quaShell), [r.ra + r.loi, x]);
+// Thêm một thư mục dự án cho máy phụ đã cài: cách skill dặn khi công cụ báo dự án nằm ngoài các thư mục được phép.
+const TM_E = path.join(E.goc, 'thư mục thêm sau'); fs.mkdirSync(TM_E);
+r = await E.cai(['noi', 'may-chinh', '--thu-muc', TM_E]); x = await E.goi('status');
+kiem('máy phụ đã cài, chạy lại noi kèm --thu-muc: chỉ lệnh doc-lab và bản kê được ghi lại, và công cụ nhận thêm thư mục đó làm nơi dự án được nằm', r.ma === 24 && dong(r).filter(d => d.startsWith('xong: ')).map(d => d.slice(6, 20)).join('|') === 'lệnh doc-lab (|bản kê cài đặt' && JSON.stringify(x.kq?.mayUse) === JSON.stringify([E.nha, TM_E]) && JSON.stringify(dj(E.ke).thietLap?.thuMuc) === JSON.stringify([TM_E]), [r.ra + r.loi, x.loi || x.kq?.mayUse]);
 E.xoaNK();
 const C = mayPhu(TEN.C, DIA.C, { claude: 'cmd-la', nhaTen: 'nhà của C' });
 r = await C.cai(['noi', 'may-chinh']); C.khoa();
@@ -590,6 +646,7 @@ kiem('không lời nào của bộ cài, của lệnh doc-lab, của công cụ,
 kiem('trong cả bộ, không tiến trình nào của bộ cài hay của app chạy một shell, và không có gì do một cái tên hay một đường dẫn chạy thành lệnh: không thư mục BI-CHEN nào được tạo ra', soDay.length > 50 && !soDay.some(quaShell) && !nkDay.some(g => ['cmd', 'powershell', 'pwsh'].includes(g.ten)) && !fs.readdirSync(goc, { recursive: true }).some(t => path.basename(String(t)).startsWith('BI-CHEN')) && !fs.readdirSync(GOC).some(t => t.startsWith('BI-CHEN')), soDay.filter(quaShell).slice(0, 5));
 kiem('máy chính chạy suốt bộ thử mà không báo lỗi nào của chính nó', tatCaNK.length >= 1 && !/machines: error|TypeError|ReferenceError|UnhandledPromiseRejection/.test(tatCaNK.join('\n')), tatCaNK.join('\n').split('\n').filter(d => /error|Error/.test(d)).slice(0, 5));
 kiem('bản cài thật trên máy này không bị đụng tới', dauThat() === thatTruoc, [thatTruoc, dauThat()]);
+if (THAT) { x = await conChay(); kiem('Windows thật, cuối bộ: không tiến trình nào chạy từ thư mục thử còn sống; bộ cài, lệnh doc-lab, công cụ và máy chủ MCP đều đã thoát, không để lại gì chạy ngầm', x.length === 0, x); }
 const ma = ket();
-if (ma === 0) fs.rmSync(goc, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 }); else console.log(`  (thư mục thử được giữ lại để xem: ${goc})`);
+if (ma === 0) donThuMuc(); else console.log(`  (thư mục thử được giữ lại để xem: ${goc})`);
 process.exit(ma);
