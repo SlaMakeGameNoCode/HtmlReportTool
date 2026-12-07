@@ -157,9 +157,23 @@ mark.mc2,mark.mc3{background:var(--da-nen)}
 .ghi-doan{font-size:.88em;color:var(--chi);margin:2px 0 4px;overflow-wrap:anywhere}
 .ghi-chu{white-space:pre-wrap;overflow-wrap:anywhere}
 .anh img{max-width:100%;max-height:220px;border:1px solid var(--ke);border-radius:4px;margin:6px 8px 0 0;vertical-align:top;background:#fff}
-.ghi .anh img{cursor:zoom-in}
+.anh img,.hinh-anh img{cursor:zoom-in}
 .ghi.cu .anh img{max-height:140px}
-.ghi .anh img.to-ra{max-height:none;cursor:zoom-out}
+/* Lớp xem ảnh to (ui/trang.js, moXem): phủ kín ô trang, nền tối, ảnh dời và phóng bằng transform, thanh nút ở đáy */
+html.dang-xem-anh{overflow:hidden}
+#xem-anh{position:fixed;inset:0;z-index:100;background:rgba(12,17,28,.97);overflow:hidden;touch-action:none;cursor:grab;user-select:none;-webkit-user-select:none}
+#xem-anh.dang-keo{cursor:grabbing}
+#xem-anh img{position:absolute;left:0;top:0;max-width:none;max-height:none;transform-origin:0 0;background:#fff;box-shadow:0 8px 40px rgba(0,0,0,.5);image-rendering:auto}
+#xem-anh .xa-thanh{position:absolute;left:50%;bottom:calc(14px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);display:flex;align-items:center;gap:4px;background:rgba(23,35,59,.95);border:1px solid rgba(255,255,255,.18);border-radius:var(--bo);padding:5px;cursor:default;max-width:calc(100% - 16px);flex-wrap:wrap;justify-content:center}
+#xem-anh .xa-thanh button{background:none;border:0;color:#fff;border-radius:var(--bo-nho);padding:6px 12px;min-height:38px;min-width:38px;font-weight:600;line-height:1.2;white-space:nowrap}
+#xem-anh .xa-thanh button:hover{background:rgba(255,255,255,.14)}
+#xem-anh .xa-thanh [data-xa="to"],#xem-anh .xa-thanh [data-xa="nho"]{font-size:1.2em;padding:4px 10px}
+#xem-anh .xa-ti{color:#fff;font-size:.88em;min-width:4.2em;text-align:center;font-variant-numeric:tabular-nums}
+#xem-anh :focus-visible{outline-color:#9db8ff}
+/* Điện thoại: phóng bằng hai ngón, nên bỏ nút Cỡ thật cho thanh nút nằm gọn một hàng */
+html.man-hep #xem-anh .xa-thanh{flex-wrap:nowrap;gap:2px}
+html.man-hep #xem-anh .xa-thanh button{min-height:44px;padding:6px 10px}
+html.man-hep #xem-anh [data-xa="that"]{display:none}
 .nhap .anh img{max-width:150px;max-height:110px}
 .nhap{border:2px solid var(--but);border-radius:var(--bo-nho);background:var(--giay);padding:10px 12px 12px}
 .nhap.gopy{border-color:var(--da-vien)}
@@ -183,6 +197,8 @@ html.chi-xem .an-khi-xem{display:none!important}
 .tt.loi{color:var(--do);font-weight:600}
 .hinh-anh{margin:6px 0}
 .hinh-anh img{max-width:100%;max-height:520px;border:1px solid var(--ke);border-radius:var(--bo-nho);display:block;background:#fff}
+.hinh-anh video{max-width:100%;max-height:560px;border:1px solid var(--ke);border-radius:var(--bo-nho);display:block;background:#000}
+.video-thieu{border:1px dashed var(--chi);border-radius:var(--bo-nho);padding:14px 16px;color:var(--chi)}
 .hinh-anh figcaption{font-size:.88em;color:var(--chi);margin-top:4px}
 figure{margin:0}
 /* Trang của một dự án nằm ở máy khác của chủ dự án: dòng nêu tên máy đó và đường dẫn của dự án ở đó, ngay dưới tên trang */

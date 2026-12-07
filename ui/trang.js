@@ -103,6 +103,9 @@ function veVan(t) {
     if (b.k === 'h') return dong(o(k, 'h3'), k);
     if (b.k === 'p') return dong(o(k, 'p'), k);
     if (b.k === 'q') return dong(`<p class="loi"><span class="dan">${esc(b.t || 'Bạn viết')}</span>${o(k, 'span', 'trich')}</p>`, k);
+    // Video: trình phát của trình duyệt, chưa tải gì ngoài phần đầu cho tới khi bấm phát. Bản lưu .html không mang video (nặng quá
+    // để nhúng vào một file), nên ở đó chỉ còn dòng báo mở trong DOC.LAB.
+    if (b.k === 'video') return dong(`<figure class="hinh-anh">${TINH ? `<p class="video-thieu">Video không nằm trong bản lưu này. Mở việc này trong DOC.LAB để xem.</p>` : `<video controls preload="metadata" playsinline src="${esc(anhSrc(b.tep))}" aria-label="${esc(b.chu || 'Video')}"></video>`}${b.chu ? `<figcaption>${o(k, 'span')}</figcaption>` : ''}</figure>`, k);
     if (b.k === 'anh') return dong(`<figure class="hinh-anh"><img alt="${esc(b.chu || 'Hình minh họa')}" src="${esc(anhSrc(b.tep))}">${b.chu ? `<figcaption>${o(k, 'span')}</figcaption>` : ''}</figure>`, k);
     return `<${b.k} class="ds">${b.c.map((_, j) => `<li>${dong(o(`${k}/${j}`, 'span'), `${k}/${j}`)}</li>`).join('')}</${b.k}>`;
   }).join('');
@@ -155,7 +158,7 @@ function veTo(t, i) {
     `<div class="hang cuoi-to">${i > 0 ? '<button class="nut nhe" data-di="-1">Phần trước</button>' : '<span></span>'}` +
     `${i < DL.length - 1 ? '<button class="nut" data-di="1">Sang phần sau</button>' : '<button class="nut chinh an-khi-xem" data-gui="1">Gửi cho AI</button>'}</div></section>`;
 }
-const veAnh = (ds, ten) => (ds.length ? `<div class="anh">${ds.map((a, i) => `<img alt="${ten}, số ${i + 1}" title="Bấm vào ảnh để xem to hoặc thu nhỏ" src="${esc(anhSrc(a))}">`).join('')}</div>` : '');
+const veAnh = (ds, ten) => (ds.length ? `<div class="anh">${ds.map((a, i) => `<img alt="${ten}, số ${i + 1}" title="Bấm vào ảnh để xem to" src="${esc(anhSrc(a))}">`).join('')}</div>` : '');
 const veAnhNhap = () => S.nhap.anh.map((a, i) => `<span><img alt="Ảnh vừa dán, số ${i + 1}" src="${esc(anhSrc(a))}"><button class="nut-chu nho" data-bo-anh="${i}">Bỏ ảnh</button></span>`).join('');
 function veNhap() {
   const n = S.nhap, ten = n.loai === 'hoi' ? 'Câu hỏi của bạn' : 'Góp ý của bạn';
@@ -458,9 +461,124 @@ function chepChu(chu, xong) {
 }
 
 /* ───────── sự kiện ───────── */
+/* ───────── xem ảnh to ───────── */
+// Bấm vào một ảnh (ảnh minh họa của AI, ảnh dán trong ghi chú hay trong ô gõ) thì ảnh mở thành một lớp phủ kín ô trang, như cách
+// T3 Code mở ảnh: ảnh vừa khít màn, cuộn chuột để phóng to hay thu nhỏ quanh chỗ con trỏ, kéo để dời, bấm đúp để chuyển giữa vừa màn
+// và gấp đôi, hai ngón để phóng trên điện thoại. Bấm ra ngoài ảnh, nút Đóng, hoặc Esc thì đóng. Chỉ có một lớp phủ cho cả trang,
+// dựng lần đầu cần tới. s là tỉ lệ so với cỡ thật của ảnh; x, y là chỗ góc trên trái của ảnh trên màn.
+const XEM = { el: null, img: null, s: 1, x: 0, y: 0, vua: 1, ngon: new Map(), keo: null, truoc: null };
+const XA_THANH = 72;   // chỗ dành cho thanh nút ở đáy lớp phủ
+function veXem() {
+  XEM.img.style.transform = `translate(${XEM.x}px,${XEM.y}px) scale(${XEM.s})`;
+  XEM.el.querySelector('.xa-ti').textContent = Math.round(XEM.s * 100) + ' %';
+}
+// Ảnh vừa khít phần màn còn lại trên thanh nút, nằm giữa. Ảnh nhỏ hơn màn thì giữ cỡ thật, không phóng mờ ra.
+function khopXem() {
+  const nw = XEM.img.naturalWidth || 1, nh = XEM.img.naturalHeight || 1, W = window.innerWidth, H = window.innerHeight - XA_THANH;
+  XEM.vua = XEM.s = Math.min(1, (W - 32) / nw, (H - 32) / nh);
+  XEM.x = (W - nw * XEM.s) / 2; XEM.y = (H - nh * XEM.s) / 2;
+  veXem();
+}
+// Phóng theo hệ số k quanh một điểm trên màn (cx, cy): điểm của ảnh nằm dưới đó đứng yên.
+function phongXem(k, cx, cy) {
+  const s = Math.max(Math.min(XEM.vua, 1) / 4, Math.min(Math.max(XEM.vua * 10, 8), XEM.s * k));
+  k = s / XEM.s; XEM.x = cx - (cx - XEM.x) * k; XEM.y = cy - (cy - XEM.y) * k; XEM.s = s;
+  veXem();
+}
+const giuaXem = () => [window.innerWidth / 2, (window.innerHeight - XA_THANH) / 2];
+function dongXem() {
+  if (!XEM.el || XEM.el.hidden) return;
+  XEM.el.hidden = true; XEM.ngon.clear(); XEM.keo = null; XEM.img.removeAttribute('src');
+  document.documentElement.classList.remove('dang-xem-anh');
+  if (XEM.truoc && XEM.truoc.isConnected) XEM.truoc.focus({ preventScroll: true });
+}
+function lopXem() {
+  if (XEM.el) return;
+  const el = XEM.el = document.createElement('div');
+  el.id = 'xem-anh'; el.hidden = true;
+  el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); el.setAttribute('aria-label', 'Xem ảnh to');
+  el.innerHTML = '<img alt="" draggable="false"><div class="xa-thanh"><button data-xa="nho" aria-label="Thu nhỏ" title="Thu nhỏ (phím −)">−</button>' +
+    '<span class="xa-ti" aria-live="polite"></span><button data-xa="to" aria-label="Phóng to" title="Phóng to (phím +)">+</button>' +
+    '<button data-xa="vua" title="Vừa màn (phím 0)">Vừa màn</button><button data-xa="that" title="Cỡ thật của ảnh (phím 1)">Cỡ thật</button>' +
+    '<button data-xa="dong" title="Đóng (Esc)">Đóng</button></div>';
+  document.body.appendChild(el);
+  XEM.img = el.querySelector('img');
+  XEM.img.addEventListener('load', khopXem);
+  el.addEventListener('click', e => {
+    e.stopPropagation();   // không để lần bấm trong lớp phủ rơi xuống trang bên dưới
+    const b = e.target.closest('button');
+    if (!b) return;
+    const [cx, cy] = giuaXem(), d = b.dataset.xa;
+    if (d === 'dong') dongXem();
+    else if (d === 'vua') khopXem();
+    else if (d === 'that') phongXem(1 / XEM.s, cx, cy);
+    else phongXem(d === 'to' ? 1.25 : 0.8, cx, cy);
+  });
+  // Cuộn chuột (hay vuốt hai ngón trên bàn di chuột) là phóng, không cuộn trang. Trình duyệt báo bước cuộn theo dòng hoặc theo
+  // trang ở vài nơi: đổi ra điểm ảnh trước.
+  el.addEventListener('wheel', e => {
+    e.preventDefault();
+    const d = e.deltaY * (e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? window.innerHeight : 1);
+    phongXem(Math.exp(-d * (e.ctrlKey ? 0.01 : 0.0015)), e.clientX, e.clientY);
+  }, { passive: false });
+  el.addEventListener('dblclick', e => {
+    if (e.target.closest('.xa-thanh')) return;
+    if (Math.abs(XEM.s - XEM.vua) < 0.01) phongXem(Math.max(1, XEM.vua * 2) / XEM.s, e.clientX, e.clientY); else khopXem();
+  });
+  // Một ngón (hay chuột) kéo để dời ảnh; hai ngón thì vừa phóng vừa dời. Nhấn rồi nhả ở ngoài ảnh mà không kéo là đóng.
+  el.addEventListener('pointerdown', e => {
+    if (e.target.closest('.xa-thanh') || (e.pointerType === 'mouse' && e.button !== 0)) return;
+    el.setPointerCapture(e.pointerId);
+    XEM.ngon.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    XEM.keo = XEM.ngon.size === 1 ? { x: e.clientX, y: e.clientY, ngoai: e.target !== XEM.img, dich: false } : XEM.keo && { ...XEM.keo, dich: true };
+    el.classList.toggle('dang-keo', true);
+  });
+  el.addEventListener('pointermove', e => {
+    const cu = XEM.ngon.get(e.pointerId);
+    if (!cu || !XEM.keo) return;
+    const ds = [...XEM.ngon.values()], moi = { x: e.clientX, y: e.clientY };
+    if (ds.length === 2) {
+      const khac = ds.find(p => p !== cu), kc = (a, b) => Math.hypot(a.x - b.x, a.y - b.y) || 1;
+      XEM.x += (moi.x - cu.x) / 2; XEM.y += (moi.y - cu.y) / 2;
+      phongXem(kc(moi, khac) / kc(cu, khac), (moi.x + khac.x) / 2, (moi.y + khac.y) / 2);
+    } else { XEM.x += moi.x - cu.x; XEM.y += moi.y - cu.y; veXem(); }
+    XEM.ngon.set(e.pointerId, moi);
+    if (Math.hypot(moi.x - XEM.keo.x, moi.y - XEM.keo.y) > 4) XEM.keo.dich = true;
+  });
+  const nha = e => {
+    if (!XEM.ngon.delete(e.pointerId)) return;
+    if (XEM.ngon.size) return;
+    const k = XEM.keo; XEM.keo = null; el.classList.remove('dang-keo');
+    if (e.type === 'pointerup' && k && k.ngoai && !k.dich) dongXem();
+  };
+  el.addEventListener('pointerup', nha); el.addEventListener('pointercancel', nha);
+  // Phím: bắt ở cửa sổ, trước mọi chỗ nghe phím khác của trang (giuConTro sẽ kéo con trỏ về ô gõ), và không để phím nào cuộn trang dưới.
+  window.addEventListener('keydown', e => {
+    if (el.hidden) return;
+    const [cx, cy] = giuaXem(), dung = () => { e.preventDefault(); e.stopPropagation(); };
+    if (e.key === 'Escape') { dung(); dongXem(); }
+    else if (e.key === '+' || e.key === '=') { dung(); phongXem(1.25, cx, cy); }
+    else if (e.key === '-' || e.key === '_') { dung(); phongXem(0.8, cx, cy); }
+    else if (e.key === '0') { dung(); khopXem(); }
+    else if (e.key === '1') { dung(); phongXem(1 / XEM.s, cx, cy); }
+    else if (e.key !== 'Tab' && !e.target.closest?.('#xem-anh button')) dung();
+  }, true);
+  window.addEventListener('resize', () => { if (!el.hidden && Math.abs(XEM.s - XEM.vua) < 0.01) khopXem(); });
+}
+function moXem(anh) {
+  lopXem();
+  XEM.truoc = document.activeElement;
+  XEM.img.alt = anh.alt;
+  XEM.el.hidden = false;
+  document.documentElement.classList.add('dang-xem-anh');
+  window.getSelection().removeAllRanges(); $('noi').style.display = 'none'; chonTam = null;
+  if (XEM.img.src === anh.src && XEM.img.complete) khopXem(); else XEM.img.src = anh.src;
+  XEM.el.querySelector('[data-xa="dong"]').focus({ preventScroll: true });
+}
+
 function khiBam(e) {
-  const anh = e.target.closest('.ghi .anh img');
-  if (anh) { anh.classList.toggle('to-ra'); return; }
+  const anh = e.target.closest('.anh img, .hinh-anh img');
+  if (anh) { moXem(anh); return; }
   const b = e.target.closest('button');
   if (!b) return;
   const d = b.dataset, to = b.closest('.to'), id = to ? to.dataset.to : '';
