@@ -42,7 +42,7 @@ if (await congBan(CONG)) { console.log(`  DỪNG: cổng ${CONG} đang có thứ
 /* ───────── máy giả ───────── */
 // Biến môi trường của Windows mà chương trình nào cũng cần; mọi biến khác được dựng từ đầu cho từng máy giả.
 const GIU = new Set(['systemroot', 'windir', 'systemdrive', 'pathext', 'temp', 'tmp', 'number_of_processors', 'processor_architecture', 'processor_identifier', 'os', 'programdata', 'allusersprofile', 'public', 'commonprogramfiles', 'commonprogramfiles(x86)', 'commonprogramw6432', 'username', 'userdomain', 'computername']);
-const envNen = () => (THAT ? Object.fromEntries(Object.entries(process.env).filter(([k]) => GIU.has(k.toLowerCase()))) : { LANG: 'C.UTF-8' });
+const envNen = () => ({ ...(THAT ? Object.fromEntries(Object.entries(process.env).filter(([k]) => GIU.has(k.toLowerCase()))) : {}), LANG: 'C.UTF-8' });
 const SYS32 = THAT ? path.join(process.env.SystemRoot, 'System32') : '';
 const thatTim = ten => (process.env.PATH || '').split(path.delimiter).filter(Boolean).map(d => path.join(d, ten)).find(f => { try { return fs.statSync(f).isFile(); } catch { return false; } }) || '';
 let kieuLien = '';
@@ -103,7 +103,7 @@ function mayThu(ten, { kieu = 'win', nhaTen = 'nha', claude = 'cmd', ts = 'path'
 }
 const tatCaRa = [], cacKhoa = new Set();   // mọi thứ các lệnh được thử in ra, và mọi khoá máy từng có: cuối bộ, không chỗ nào được có khoá
 const nho = r => { tatCaRa.push(r.ra + r.loi); return r; };
-const soDay = [];   // mọi dòng của sổ tiến trình con, của mọi máy
+const soDay = [], nkDay = [], cacMay = [];   // mọi dòng của sổ tiến trình con và của nhật ký lệnh giả, của mọi máy
 // Một máy phụ Windows: máy giả, tình trạng của lệnh tailscale giả, một dự án, và cách gọi bộ cài và lệnh doc-lab đã cài.
 function mayPhu(ten, ip, o = {}) {
   const m = mayThu(ten, { kieu: 'win', ...o }), kb = { ten: `${ten}.mang-thu.ts.net`, ip, may: [CHINH, { id: 'nKhac99CNTRL', ten: 'may-khac', os: 'windows', ip: '127.0.0.8' }], ...o.kb };
@@ -113,11 +113,12 @@ function mayPhu(ten, ip, o = {}) {
   const env = { ...m.env, DOCLAB_PORT: '8179', DOCLAB_MAY_PORT: String(CUA), ...(o.duLieu ? { DOCLAB_DATA: o.duLieu } : {}) }, xoaNK = m.xoaNK;
   const may = { ...m, env, kb, duAn, duLieu, userBin, lenhMjs, lenhCmd: path.join(userBin, 'doc-lab.cmd'), lenhSh: path.join(userBin, 'doc-lab'), tepNoi: path.join(duLieu, 'may-chinh.json'), tepCho: path.join(duLieu, 'cho-gui.json'), ke: path.join(duLieu, 'cai-dat.json'),
     gon: f => (f === m.nha || f.startsWith(m.nha + path.sep) ? '~' + f.slice(m.nha.length) : f),
-    xoaNK: () => { soDay.push(...m.soSpawn().map(e => ({ ...e, may: ten }))); xoaNK(); },
+    xoaNK: () => { soDay.push(...m.soSpawn().map(e => ({ ...e, may: ten }))); nkDay.push(...m.nhatKy().map(e => ({ ...e, may: ten }))); xoaNK(); },
     cai: (ts = [], e = {}) => chay(m.node, [CAI, ...ts], { ...env, ...e }, '', 180000).then(nho),
     dl: (ts = [], e = {}) => chay(m.node, [lenhMjs, ...ts], { ...env, ...e }, '', 120000).then(nho),
     goi: async (cc, thamSo = {}, e = {}) => { const r = await chay(m.node, [lenhMjs, 'goi', cc, JSON.stringify(thamSo)], { ...env, ...e }, '', 60000).then(nho); let kq = null; try { kq = JSON.parse(r.ra); } catch { kq = r.ra.trim() || null; } return { ...r, kq }; },
     khoa: () => { const k = dj(path.join(duLieu, 'may-chinh.json')).khoa; if (k) cacKhoa.add(k); return k; } };
+  cacMay.push(may);
   return may;
 }
 // Ảnh chụp các file của một thư mục: đường dẫn kèm kích thước, giờ sửa và số của file. Hai ảnh giống nhau là không file nào bị ghi.
@@ -152,7 +153,7 @@ function goiVo(kieu, m, ts, { trongPath = false, tep = '', envThem = {} } = {}) 
   if (kieu === 'mjs') return chay(m.node, [m.lenhMjs, ...ts, ...them], env, '', 120000).then(nho);
   if (kieu === 'bash') return (THAT ? chay(BASH, ['-c', `${trongPath ? 'doc-lab' : '"$HOME/.local/bin/doc-lab"'} "$@"`, 'doc-lab', ...ts, ...them], env, '', 120000) : chay(trongPath ? 'doc-lab' : m.lenhSh, [...ts, ...them], env, '', 120000)).then(nho);
   if (kieu === 'cmd') return chayTho(CMD, ['/d', '/s', '/c', `"${trongPath ? 'doc-lab' : '"%USERPROFILE%\\.local\\bin\\doc-lab.cmd"'} ${[...ts, ...(tep ? ['--tep', '"%DL_TEP%"'] : [])].join(' ')}"`], env);
-  const lenh = `[Console]::OutputEncoding = [System.Text.Encoding]::UTF8; & ${trongPath ? 'doc-lab' : '"$env:USERPROFILE\\.local\\bin\\doc-lab.cmd"'} ${[...ts, ...(tep ? ['--tep', '$env:DL_TEP'] : [])].join(' ')}; exit $LASTEXITCODE`;
+  const lenh = `try { [Console]::OutputEncoding = [System.Text.Encoding]::UTF8 } catch {}; & ${trongPath ? 'doc-lab' : '"$env:USERPROFILE\\.local\\bin\\doc-lab.cmd"'} ${[...ts, ...(tep ? ['--tep', '$env:DL_TEP'] : [])].join(' ')}; exit $LASTEXITCODE`;
   return chay(kieu === 'pwsh' ? PWSH : PS, ['-NoProfile', '-NonInteractive', '-EncodedCommand', Buffer.from(lenh, 'utf16le').toString('base64')], env, '', 120000).then(nho);
 }
 // Một dòng lệnh do bộ cài in ra, gõ nguyên văn vào từng shell (kèm `duoi`, vài từ không có dấu cách).
@@ -160,7 +161,7 @@ function goDong(kieu, m, dongLenh, duoi) {
   const env = { ...m.env, ...(THAT ? { COMSPEC: CMD } : {}), PATH: [...m.duong.filter(d => d !== m.binShell), ...(THAT && kieu === 'bash' ? [path.join(path.dirname(BASH), '..', 'usr', 'bin')] : [])].join(path.delimiter) }, ca = `${dongLenh} ${duoi}`;
   if (kieu === 'bash') return chay(THAT ? BASH : 'sh', ['-c', ca], env, '', 120000).then(nho);
   if (kieu === 'cmd') return chayTho(CMD, ['/d', '/s', '/c', `"${ca}"`], env);
-  return chay(kieu === 'pwsh' ? PWSH : PS, ['-NoProfile', '-NonInteractive', '-EncodedCommand', Buffer.from(`[Console]::OutputEncoding = [System.Text.Encoding]::UTF8; ${ca}; exit $LASTEXITCODE`, 'utf16le').toString('base64')], env, '', 120000).then(nho);
+  return chay(kieu === 'pwsh' ? PWSH : PS, ['-NoProfile', '-NonInteractive', '-EncodedCommand', Buffer.from(`try { [Console]::OutputEncoding = [System.Text.Encoding]::UTF8 } catch {}; ${ca}; exit $LASTEXITCODE`, 'utf16le').toString('base64')], env, '', 120000).then(nho);
 }
 
 /* ───────── máy chính: mã thật của app, với lệnh tailscale giả ───────── */
@@ -227,7 +228,7 @@ if (CLAUDE_THAT) {
   r = await R.cai(['go']);
   kiem('go với Claude Code thật: đăng ký được gỡ bằng lệnh claude mcp remove, file cấu hình của Claude Code không còn máy chủ doc-lab', r.ma === 0 && coDong(r, `xong: gỡ đăng ký máy chủ MCP doc-lab, hồ sơ ${R.gon(hoSo)}`) && !dj(tepCauHinh).mcpServers?.['doc-lab'] && !R.soSpawn().some(quaShell), r.ra + r.loi);
   R.xoaNK(); await tatMC();
-  kiem('không lời nào trong các bước trên có khoá của máy', [...cacKhoa].every(k => !tatCaRa.join('\n').includes(k) && !JSON.stringify(soDay).includes(k)));
+  kiem('không lời nào trong các bước trên có khoá của máy', cacKhoa.size >= 1 && [...cacKhoa].every(k => !tatCaRa.join('\n').includes(k) && !JSON.stringify(soDay).includes(k) && !JSON.stringify(nkDay).includes(k)));
   const maC = ket();
   if (maC === 0) fs.rmSync(goc, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
   process.exit(maC);
@@ -260,7 +261,8 @@ const P2 = path.join(W.nha, '.claude việc & chơi'), NOI = ['noi', 'may-chinh'
 fs.mkdirSync(P2);
 const SKILL1 = path.join(W.nha, '.claude', 'skills', 'doc-lab'), SKILL2 = path.join(P2, 'skills', 'doc-lab');
 anh = chup(W.nha);
-const truocW = Object.keys(anh);   // các file có trong thư mục nhà trước khi cài
+const NGOAI_LE = 'AppData/';   // PowerShell và Git Bash của chính bộ thử ghi vài file riêng của chúng vào đó
+const truocW = Object.keys(anh).filter(t => !t.startsWith(NGOAI_LE));   // các file có trong thư mục nhà trước khi cài
 r = await W.cai([...NOI, '--xem']);
 kiem('noi --xem trên máy Windows chưa cài: kể ba file của lệnh doc-lab, skill và đăng ký MCP cho từng hồ sơ, bản kê, file nối, lời xin; không ghi gì, chỉ hỏi hai lệnh ngoài bằng lời hỏi chỉ đọc, không gửi gì tới máy chính',
   r.ma === 0 && [`lệnh doc-lab (${W.gon(W.userBin)}: doc-lab.cmd cho cmd và PowerShell, doc-lab cho Git Bash, doc-lab.mjs) (chưa có)`, `skill doc-lab (${W.gon(SKILL1)}) (chưa có)`, `skill doc-lab (${W.gon(SKILL2)}) (chưa có)`, `máy chủ MCP doc-lab cho Claude Code, hồ sơ ${W.gon(path.join(W.nha, '.claude'))} (chưa đăng ký)`, `máy chủ MCP doc-lab cho Claude Code, hồ sơ ${W.gon(P2)} (chưa đăng ký)`, `bản kê cài đặt (${W.gon(W.ke)}) (chưa có)`, `file nối với máy chính, kèm khoá riêng của máy này (${W.gon(W.tepNoi)}) (chưa có)`, 'xin vào DOC.LAB của máy "may-chinh", rồi chờ chủ dự án nhận ở máy đó'].every(t => dong(r).includes(`sẽ làm: ${t}`))
@@ -343,13 +345,13 @@ for (const trongPath of [false, true]) for (const kieu of KIEU_VO) {
   if (kieu === 'mjs' && trongPath) continue;
   const o = { trongPath }, k = [await goiVo(kieu, W, ['--help'], o), await goiVo(kieu, W, ['status'], o), await goiVo(kieu, W, ['xa'], o), await goiVo(kieu, W, ['stop'], o), await goiVo(kieu, W, ['goi', 'list_jobs'], { ...o, tep: tepTS }), await goiVo(kieu, W, ['goi', 'khong-co'], o)];
   kiem(`lệnh doc-lab qua ${TEN_VO[kieu]}, ${trongPath ? 'gọi bằng tên "doc-lab" khi ~/.local/bin nằm trong PATH' : 'gọi bằng đường dẫn đầy đủ'}: --help, status, goi với file tham số đều chạy; lệnh cần máy chủ được trả lời bằng một câu (mã 1), stop mã 0, công cụ lạ mã 1: mã thoát của Node đi qua nguyên vẹn`,
-    k[0].ma === 0 && k[0].ra.includes('doc-lab goi <tool>') && k[1].ma === 0 && k[1].ra.trim() === CAU_STATUS && k[2].ma === 1 && k[2].ra.trim().startsWith('Máy này là máy phụ: ở đây không có máy chủ và cửa sổ app.') && k[3].ma === 0 && k[4].ma === 0 && jp(k[4].ra).project === DA && jp(k[4].ra).jobs?.length === 2 && k[5].ma === 1 && /unknown tool khong-co/.test(k[5].loi),
+    k[0].ma === 0 && k[0].ra.includes('doc-lab goi <tool>') && k[1].ma === 0 && k[1].ra.trim() === CAU_STATUS && k[2].ma === 1 && k[2].ra.trim().startsWith('Máy này là máy phụ: ở đây không có máy chủ và cửa sổ app.') && k[3].ma === 0 && k[4].ma === 0 && jp(k[4].ra.trim()).project === DA && jp(k[4].ra.trim()).jobs?.length === 2 && k[5].ma === 1 && /unknown tool khong-co/.test(k[5].loi),
     k.map(y => `${y.ma} | ${y.ra.trim().slice(0, 140)} | ${y.loi.trim().slice(0, 300)}`));
 }
 // Tham số JSON gõ thẳng trên dòng lệnh, cách skill doc-lab dặn AI: trong Git Bash phải đi qua nguyên vẹn, kể cả khi đường dẫn viết kiểu Git Bash.
 const DA_BASH = THAT ? `/${DA[0].toLowerCase()}${DA.slice(2).replace(/\\/g, '/')}` : DA;
 x = [await goiVo('bash', W, ['goi', 'get_round', JSON.stringify({ project: DA, job: V1 })]), await goiVo('bash', W, ['goi', 'get_round', JSON.stringify({ project: DA_BASH, job: V1 })]), await goiVo('bash', W, ['goi', 'get_round', '{không phải JSON'])];
-kiem(`tham số JSON gõ thẳng trong ${THAT ? 'Git Bash' : 'file lệnh sh'}: đi qua nguyên vẹn${THAT ? ', với đường dẫn viết kiểu Windows (C:\\…) và kiểu Git Bash (/c/…)' : ''}; tham số không phải JSON: mã 2`, x[0].ma === 0 && jp(x[0].ra).project === DA && x[1].ma === 0 && jp(x[1].ra).project === DA && x[2].ma === 2 && /arguments: not JSON/.test(x[2].loi), x.map(y => `${y.ma} | ${y.ra.trim().slice(0, 100)} | ${y.loi.trim().slice(0, 300)}`));
+kiem(`tham số JSON gõ thẳng trong ${THAT ? 'Git Bash' : 'file lệnh sh'}: đi qua nguyên vẹn${THAT ? ', với đường dẫn viết kiểu Windows (C:\\…) và kiểu Git Bash (/c/…)' : ''}; tham số không phải JSON: mã 2`, x[0].ma === 0 && jp(x[0].ra.trim()).project === DA && x[1].ma === 0 && jp(x[1].ra.trim()).project === DA && x[2].ma === 2 && /arguments: not JSON/.test(x[2].loi), x.map(y => `${y.ma} | ${y.ra.trim().slice(0, 100)} | ${y.loi.trim().slice(0, 300)}`));
 // Lệnh đầy đủ do bộ cài in ra ở dòng lưu ý, gõ nguyên văn vào từng shell.
 for (const kieu of KIEU_VO.filter(k => k !== 'mjs')) { x = await goDong(kieu, W, DAY, 'status'); kiem(`lệnh đầy đủ mà bộ cài in ra, gõ nguyên văn trong ${TEN_VO[kieu].split(' (')[0]}: chạy được`, x.ma === 0 && x.ra.trim() === CAU_STATUS, `${x.ma} | ${x.ra.trim().slice(0, 200)} | ${x.loi.trim().slice(0, 300)}`); }
 r = await W.cai(['kiem'], { PATH: [W.userBin, W.env.PATH].join(path.delimiter) });
@@ -450,7 +452,7 @@ if (THAT) {
 const K = mayPhu(TEN.K, DIA.K, { nhaTen: 'nhà & mkdir BI-CHEN & rem %OS% (2)', claude: 'exe-nha', ts: 'pf', kb: { may: [CHINH, { id: 'nXau66CNTRL', ten: 'x"&mkdir BI-CHEN-TS&"', dns: 'may-xau', os: 'windows', ip: '127.0.0.8' }] } });
 const TM_K = path.join(K.goc, 'dự án ngoài & co'), HS_K = path.join(K.nha, '.claude & việc'), DA_K = path.join(TM_K, 'game');
 fs.mkdirSync(DA_K, { recursive: true }); fs.mkdirSync(HS_K); fs.writeFileSync(path.join(K.userBin, 'cua-nguoi-dung.cmd'), '@echo off\r\n');
-const truocK = Object.keys(chup(K.nha));
+const truocK = Object.keys(chup(K.nha, /^AppData\//));
 r = await K.cai(['noi', 'may-khong-co', '--thu-muc', TM_K, '--ho-so', HS_K]);
 kiem('máy có tailscale.exe chỉ ở Program Files\\Tailscale và claude.exe chỉ ở ~/.local/bin, cả hai ngoài PATH: bộ cài vẫn tìm ra và dùng chúng; tên máy chính không có trong mạng: mã 22, kể các máy đang thấy, và tên máy tự đặt có dấu nháy và "&" chỉ được in phần chữ, số, gạch',
   r.ma === 22 && dong(r).filter(d => d.startsWith('xong: ')).length === 6 && coDong(r, /^dừng: Mạng Tailscale của máy này không có máy nào tên "may-khong-co"\. Các máy đang thấy: may-chinh, may-xau \(tên máy tự đặt: xmkdirBI-CHEN-TS\)\. /) && !r.ra.includes('"&') && dangKy(path.join(K.nha, '.claude.json'))?.command === K.node && JSON.stringify(dangKy(path.join(HS_K, '.claude.json'))?.args) === JSON.stringify([K.lenhMjs, 'mcp']) && !co(K.tepNoi), r.ra + r.loi);
@@ -468,7 +470,7 @@ kiem('máy đó dùng được: kiem đạt; trang của dự án ở thư mục
   && ml.some(d => d.may === 'may-kho' && d.duongMay === chuan(DA_K)) && x2.ma === 0 && x2.tra[1]?.result?.tools?.length === 9 && chuMCP(x2.tra[2]).viewer?.mainMachine?.thisMachine === 'may-kho', [r.ra + r.loi, x.loi || x.kq, x2.loi]);
 if (THAT) { x = await goiVo('cmd', K, ['status']); ghiChu(`máy có "%OS%" trong tên thư mục nhà, lệnh doc-lab.cmd gọi từ cmd.exe bằng "%USERPROFILE%\\…": mã ${x.ma}, ${x.ra.trim().slice(0, 90) || x.loi.trim().slice(0, 160)}`); }
 r = await goiVo('bash', K, ['cai-dat', 'go']);
-const sauK = Object.keys(chup(K.nha, /^\.doc-lab\//)), themK = sauK.filter(t => !truocK.includes(t)), matK = truocK.filter(t => !sauK.includes(t));
+const sauK = Object.keys(chup(K.nha, /^(\.doc-lab|AppData)\//)), themK = sauK.filter(t => !truocK.includes(t)), matK = truocK.filter(t => !sauK.includes(t));
 kiem(`go trên máy đó, gọi qua lệnh doc-lab đã cài (${THAT ? 'Git Bash' : 'file lệnh sh'}): mã 0; ba file của lệnh, hai thư mục skill, hai đăng ký MCP, file nối và bản kê đều được gỡ; file của người dùng nằm cạnh (claude.exe, một file .cmd khác) và trang trong dự án còn nguyên; ngoài thư mục dữ liệu, thứ duy nhất còn lại là file cấu hình của hồ sơ Claude Code thứ hai`,
   r.ma === 0 && !coDong(r, /^lỗi:/) && dong(r).at(-1).startsWith('Đã gỡ DOC.LAB khỏi máy.') && dong(r).filter(d => d.startsWith('xong: gỡ ')).length === 9 && coDong(r, new RegExp(`^bỏ qua: thư mục dữ liệu ${rx(K.gon(K.duLieu))}: được giữ lại`)) && coDong(r, /^lưu ý: máy chính "may-chinh" vẫn nhớ máy này/)
   && matK.length === 0 && JSON.stringify(themK) === JSON.stringify(['.claude & việc/.claude.json']) && [path.join(K.nha, '.claude.json'), path.join(HS_K, '.claude.json')].every(f => !dangKy(f)) && !co(K.tepNoi) && !co(K.ke) && co(path.join(K.duLieu, 'state.json')) && co(path.join(DA_K, 'docs', 'trang', 'viet-truoc-khi-noi', 'vong-1.json')), [r.ra + r.loi, themK, matK]);
@@ -541,7 +543,7 @@ kiem('máy chính nhận trang của một dự án ở đường dẫn kiểu W
 anh = chup(W.nha); r = await W.cai(['go', '--xem']);
 kiem('go --xem: kể mười thứ sẽ gỡ, không đổi gì trên máy', r.ma === 0 && dong(r).filter(d => d.startsWith('sẽ làm: gỡ ')).length === 10 && dong(r).at(-1) === 'Chỉ xem: chưa có gì trên máy bị đổi.' && giongAnh(chup(W.nha), anh), r.ra + r.loi);
 W.xoaNK(); r = await goiVo(THAT ? 'cmd' : 'mjs', W, ['cai-dat', 'go']);
-const sauW = Object.keys(chup(W.nha, /^(\.doc-lab|dự án của Tèo|d{80})\//)), themW = sauW.filter(t => !truocW.includes(t)), matW = truocW.filter(t => !sauW.includes(t));
+const sauW = Object.keys(chup(W.nha, /^(\.doc-lab|dự án của Tèo|d{80}|AppData)\//)), themW = sauW.filter(t => !truocW.includes(t)), matW = truocW.filter(t => !sauW.includes(t));
 kiem(`go, gọi qua lệnh doc-lab đã cài (${THAT ? 'file doc-lab.cmd trong cmd.exe: file đó tự bị xoá trong lúc đang chạy mà lệnh vẫn kết thúc gọn' : 'node và file doc-lab.mjs'}): mã 0, mười dòng "xong: gỡ", không lời lỗi nào; ba file của lệnh, hai thư mục skill, hai đăng ký MCP, file nối, danh sách chờ gửi và bản kê không còn; thư mục dữ liệu và trang trong dự án được giữ`,
   r.ma === 0 && r.loi.trim() === '' && !coDong(r, /^lỗi:/) && dong(r).filter(d => d.startsWith('xong: gỡ ')).length === 10 && dong(r).at(-1).startsWith('Đã gỡ DOC.LAB khỏi máy.') && [W.lenhMjs, W.lenhCmd, W.lenhSh, SKILL1, SKILL2, W.tepNoi, W.tepCho, W.ke].every(f => !co(f)) && [path.join(W.nha, '.claude.json'), path.join(P2, '.claude.json')].every(f => !dangKy(f))
   && co(path.join(W.duLieu, 'state.json')) && co(tepW(V1, 'vong-1.tra-loi.json')) && matW.length === 0 && JSON.stringify(themW.sort()) === JSON.stringify(['.claude việc & chơi/.claude.json', 'tham số & co.json']) && !W.soSpawn().some(quaShell), [r.ma, r.ra + r.loi, themW, matW]);
@@ -576,12 +578,12 @@ if (THAT) {
 }
 
 /* ═════ kết: tắt máy chính, rồi những điều phải đúng với cả bộ ═════ */
-W.xoaNK();
+for (const m of cacMay) m.xoaNK();
 await tatMC();
 for (const f of donDep) await f();
-const moiChu = tatCaRa.join('\n') + tatCaNK.join('\n') + JSON.stringify(soDay);
+const moiChu = tatCaRa.join('\n') + tatCaNK.join('\n') + JSON.stringify(soDay) + JSON.stringify(nkDay);
 kiem('không lời nào của bộ cài, của lệnh doc-lab, của công cụ, không tham số của lệnh nào, và không dòng nhật ký nào của máy chính có khoá của một máy', cacKhoa.size >= 1 && [...cacKhoa].every(k => !moiChu.includes(k)), cacKhoa.size);
-kiem('trong cả bộ, không tiến trình nào của bộ cài hay của app chạy một shell, và không có gì do một cái tên hay một đường dẫn chạy thành lệnh: không thư mục BI-CHEN nào được tạo ra', !soDay.some(quaShell) && !fs.readdirSync(goc, { recursive: true }).some(t => path.basename(String(t)).startsWith('BI-CHEN')) && !fs.readdirSync(GOC).some(t => t.startsWith('BI-CHEN')), soDay.filter(quaShell).slice(0, 5));
+kiem('trong cả bộ, không tiến trình nào của bộ cài hay của app chạy một shell, và không có gì do một cái tên hay một đường dẫn chạy thành lệnh: không thư mục BI-CHEN nào được tạo ra', soDay.length > 50 && !soDay.some(quaShell) && !nkDay.some(g => ['cmd', 'powershell', 'pwsh'].includes(g.ten)) && !fs.readdirSync(goc, { recursive: true }).some(t => path.basename(String(t)).startsWith('BI-CHEN')) && !fs.readdirSync(GOC).some(t => t.startsWith('BI-CHEN')), soDay.filter(quaShell).slice(0, 5));
 kiem('máy chính chạy suốt bộ thử mà không báo lỗi nào của chính nó', tatCaNK.length >= 1 && !/machines: error|TypeError|ReferenceError|UnhandledPromiseRejection/.test(tatCaNK.join('\n')), tatCaNK.join('\n').split('\n').filter(d => /error|Error/.test(d)).slice(0, 5));
 kiem('bản cài thật trên máy này không bị đụng tới', dauThat() === thatTruoc, [thatTruoc, dauThat()]);
 const ma = ket();
