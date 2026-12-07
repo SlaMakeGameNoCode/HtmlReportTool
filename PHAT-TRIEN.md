@@ -481,17 +481,19 @@ Windows không cho thay hay xoá một file trong lúc một chương trình kh�
 - Xoá file khoá khi ghi xong (`withLock`): cũng vậy. Không nhả được khoá thì lời gọi hỏng, và mọi lần ghi sau vào file đó phải chờ 15 giây cho khoá thành khoá cũ.
 - Tạo file khoá (`withLock`): khi file khoá của lần ghi trước đang trên đường bị xoá, Windows báo "không được phép" thay cho "đã có". Lời đó được coi như một khoá đang bị giữ, tức là chờ; kéo dài quá năm giây thì đó không phải một khoá mà là một thư mục không ghi được, và lỗi được đưa ra. Tình huống này chỉ có với Node 20: ở đó tên của một file đã xoá còn nằm lại cho tới khi mọi chương trình đóng file, và tạo một file cùng tên trong lúc ấy bị từ chối với `EPERM`; với Node 22 tên file mất ngay (đo trên máy thử với Node 20.20.2 và 22.23.5; bộ thử ghi lại điều này ở mỗi lần chạy).
 
-Mỗi chỗ có một phép thử dựng đúng tình huống của nó trên Windows thật, không trông vào may rủi (cuối mục 10 của `cong-cu/thu-windows.mjs`): PowerShell của bộ thử mở file việc với quyền chia sẻ "chỉ cho đọc" và giữ 1,2 giây trong lúc công cụ ghi một vòng mới; nó chộp file khoá ngay khi file xuất hiện và giữ 0,4 giây; và bộ thử tự để một file khoá ở tình trạng "đang trên đường bị xoá". Bỏ riêng từng chỗ thử lại thì đúng phép thử của chỗ đó hỏng (lượt đột biến với Node 20; chỗ thứ ba không dựng được với Node 22).
+Mỗi chỗ có một phép thử dựng đúng tình huống của nó trên Windows thật, không trông vào may rủi (cuối mục 10 của `cong-cu/thu-windows.mjs`): PowerShell của bộ thử mở file việc với quyền chia sẻ "chỉ cho đọc" và giữ 1,2 giây trong lúc công cụ ghi một vòng mới; nó chộp file khoá ngay khi file xuất hiện và giữ 0,4 giây; và bộ thử tự để một file khoá ở tình trạng "đang trên đường bị xoá". Bỏ riêng từng chỗ thử lại thì đúng phép thử của chỗ đó hỏng, và chỉ phép thử đó (lượt đột biến với Node 20; chỗ thứ ba không dựng được với Node 22).
 
-Phép thử "tám tiến trình cùng ghi" của mục 10 thì không đủ để giữ ba chỗ đó, và được giữ lại vì nó thử điều khác (không lời gọi nào hỏng, không file nào ghi dở, số vòng nối tiếp nhau). Đo ngày 2026-12-07 trên máy thử, 112 lời gọi `create_round` cho mỗi kiểu, 14 tiến trình cùng lúc, không có chương trình nào khác giữ file:
+Phép thử "tám tiến trình cùng ghi" của mục 10 thì không đủ để giữ ba chỗ đó, và được giữ lại vì nó thử điều khác (không lời gọi nào hỏng, không file nào ghi dở, số vòng nối tiếp nhau). Đo hai lần ngày 2026-12-07 trên máy thử, mỗi lần 112 lời gọi `create_round` cho mỗi kiểu, 14 tiến trình cùng lúc, không có chương trình nào khác giữ file:
 
-| Mã của kho | Node 22.23.5 | Node 20.20.2 |
-|---|---|---|
-| đủ ba chỗ thử lại | 112 xong | 112 xong |
-| bỏ riêng một chỗ, lần lượt từng chỗ | 112 xong ở cả ba lần | 112 xong ở cả ba lần |
-| bỏ cả ba, như bản 0.4.2 | 110 xong, 2 hỏng | 110 xong, 2 hỏng |
+| Mã của kho | Lần 1, Node 22.23.5 | Lần 1, Node 20.20.2 | Lần 2, Node 22.23.5 | Lần 2, Node 20.20.2 |
+|---|---|---|---|---|
+| đủ ba chỗ thử lại | 112 xong | 112 xong | 112 xong | 112 xong |
+| bỏ riêng chỗ thử lại lúc đổi tên | 112 xong | 112 xong | 111 xong, 1 hỏng | 111 xong, 1 hỏng |
+| bỏ riêng việc coi "không được phép" là khoá đang bị giữ | 112 xong | 112 xong | 112 xong | 112 xong |
+| bỏ riêng chỗ thử lại lúc nhả khoá | 112 xong | 112 xong | 112 xong | 112 xong |
+| bỏ cả ba, như bản 0.4.2 | 110 xong, 2 hỏng | 110 xong, 2 hỏng | 112 xong | 110 xong, 2 hỏng |
 
-Cả bốn lời gọi hỏng đều là `EPERM: operation not permitted, rename`: một tiến trình thay file đúng lúc tiến trình khác đang đọc nó. Chuyện đó hiếm (chừng 2 trên 100 lời gọi dưới tải này), nên một lượt chạy không thấy nó không nói lên gì: trong hai lượt đột biến đầu tiên trên máy thử, việc bỏ cả ba chỗ thử lại làm phép thử "tám tiến trình" hỏng ở một lượt và đạt ở lượt kia.
+Cả tám lời gọi hỏng đều là `EPERM: operation not permitted, rename`: một tiến trình thay file đúng lúc tiến trình khác đang đọc nó. Chỉ kiểu nào thiếu chỗ thử lại lúc đổi tên mới có lời gọi hỏng (8 trên 896 lời gọi); có chỗ thử lại đó thì cả 1.344 lời gọi đều xong. Chuyện đó hiếm (chừng 1 trên 100 lời gọi dưới tải này) và mỗi lần đo một khác: cùng một mã có lần hỏng hai lời gọi, có lần không hỏng lời gọi nào. Một lượt chạy không thấy nó vì vậy không nói lên gì: trong hai lượt đột biến đầu tiên trên máy thử, việc bỏ cả ba chỗ thử lại làm phép thử "tám tiến trình" hỏng ở một lượt và đạt ở lượt kia. Workflow đo lại ở mỗi lần chạy (`do-khoa.log` trên nhánh `ket-qua-windows`), nên nhật ký của một lần chạy sau mang con số của riêng lần đó.
 
 Bộ cài có phần của nó: `doiTen` trong `cai-dat.mjs` thử lại cùng kiểu khi thay một file của bản cài, và `go` xoá với `maxRetries`. Hai chỗ đó cũng có phép thử dựng tình huống bị giữ (mục 14 của bộ thử: file `doc-lab.mjs` đang bị một chương trình khác mở lúc `noi` cần thay nó, rồi lúc `go` cần xoá nó).
 
@@ -513,7 +515,7 @@ Máy Windows duy nhất bộ này từng chạy là máy thử của GitHub (`wi
 
 Lần chạy ngày 2026-12-07 trên máy thử (Windows Server 2025, Git for Windows 2.56.1), với mã của bản 0.5.0:
 
-- `thu-windows`: 86 phép thử, đạt với Node 22.23.5 và với Node 20.20.2. Mỗi lượt chừng một phút, hơn nửa thời gian là việc gọi lệnh qua từng shell (bộ thử ghi số giây của từng phần ở cuối nhật ký).
+- `thu-windows`: 86 phép thử, đạt với Node 22.23.5 và với Node 20.20.2. Mỗi lượt mất từ một phút tới một phút rưỡi, hơn nửa thời gian là việc gọi lệnh qua từng shell (bộ thử ghi số giây của từng phần ở cuối nhật ký).
 - `thu-kho`: 68 phép thử, đạt với cả hai bản Node.
 - `thu-windows --claude`: 6 phép thử, đạt. Gói npm của Claude Code đặt một file `claude.cmd`; bộ cài đọc nó ra `claude.exe` của gói và chạy thẳng file đó. `claude mcp get doc-lab` trả lời `Status: √ Connected`, với `Command` là `node.exe` và `Args` là file `doc-lab.mjs` kèm `mcp`: Claude Code thật tự bật được máy chủ MCP bằng dòng lệnh bộ cài đã đăng ký.
 
@@ -548,7 +550,7 @@ Mọi kết quả ở trên là của máy thử của GitHub. Chưa có lần n
 
 - Máy chính trên Windows. Cửa tìm lệnh Tailscale là một file tên đúng là `tailscale` trong PATH (`lenhTS` trong `app/may.mjs`), không biết tới `tailscale.exe`; bộ thử trên Windows đặt một file rỗng tên `tailscale` cạnh `tailscale.exe` để máy chính của nó chạy được. Cùng với máy chủ của app, cửa sổ app và mở từ xa, đó là việc của bản sau.
 - `open_viewer` trên một máy Windows chưa nối với máy chính từ chối với một câu nói rõ, thay vì thử bật một máy chủ không có lệnh để bật.
-- Lệnh `doc-lab` cho PowerShell dưới dạng file `.ps1`: PowerShell dùng `doc-lab.cmd`. Gọi `doc-lab.cmd` từ PowerShell khi thư mục nhà có một cụm `%TÊN%` trùng tên một biến môi trường thì cmd.exe điền biến đó vào đường dẫn; gọi từ cmd.exe bằng `"%USERPROFILE%\…"` thì chạy được (đo với thư mục nhà có `%OS%`).
+- Lệnh `doc-lab` cho PowerShell dưới dạng file `.ps1`: PowerShell dùng `doc-lab.cmd`. Gọi `doc-lab.cmd` từ PowerShell khi thư mục nhà có một cụm `%TÊN%` trùng tên một biến môi trường thì cmd.exe điền biến đó vào đường dẫn, và lệnh hỏng với "The system cannot find the path specified." (mã 1); gọi từ cmd.exe bằng `"%USERPROFILE%\…"` thì chạy được. Đo trên máy thử với thư mục nhà có `%OS%`; bộ thử ghi lại cả hai kết quả ở mỗi lần chạy. Công cụ của AI không đi qua `doc-lab.cmd`, và trên một máy như vậy lệnh vẫn gọi được bằng `node "…\.local\bin\doc-lab.mjs"`.
 - Lệnh in ra cho người dùng tự gõ, khi đường dẫn có dấu nháy đơn, `$` hoặc dấu nháy ngược: viết cho Git Bash và PowerShell, cmd.exe không đọc được.
 - Thêm thư mục của lệnh vào PATH: bộ cài chỉ nói cách làm.
 - Trên Linux, dự án mặc định của máy chủ MCP là thư mục đang đứng như hệ thống báo, chưa đưa về một cách viết: trên một máy mà `/home` là lối tắt tới `/var/home`, hai cách viết là hai dự án. Có từ trước bản này, không đổi ở đây.
