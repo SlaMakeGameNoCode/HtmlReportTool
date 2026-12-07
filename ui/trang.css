@@ -1,12 +1,23 @@
 /* DOC.LAB, trang làm việc (ui/trang.html): tờ giấy trắng, mực xanh đen, chia hai cột: nội dung bên trái, dấu của người đọc bên phải.
-   Thứ nổi nhất trên trang là dấu của người đọc: bút xanh cho câu hỏi, bút dạ vàng cho góp ý, dấu xanh lá cho phương án đã chọn. Nền luôn sáng. */
+   Thứ nổi nhất trên trang là dấu của người đọc: bút xanh cho câu hỏi, bút dạ vàng cho góp ý, dấu xanh lá cho phương án đã chọn.
+   Mặc định nền sáng; người đọc chọn được giao diện tối (ui/chu.mjs đặt html[data-giao-dien="toi"]), bộ màu tối ở ngay dưới. */
 :root{
   --giay:#fff; --ban:#eef1f5; --muc:#17233b; --chi:#566178; --ke:#d6dce6; --ke-nhat:#eaeef4;
   --but:#1b4fd8; --but-nen:#e9effd; --da:#ffe45c; --da-nen:#fff8d6; --da-vien:#b98a00;
   --do:#c2261b; --dau:#0a7b55;
+  --tren-muc:#fff; --tren-but:#fff; --o-nhap:#fff; --but-dam:#163fb0; --da-chu:#7a5b00;
   --bo:10px; --bo-nho:6px; --le:380px;
   color-scheme:light;
 }
+html[data-giao-dien="toi"]{
+  --giay:#1a202c; --ban:#10141b; --muc:#e4e8f0; --chi:#9ba5b8; --ke:#343d4f; --ke-nhat:#252c3a;
+  --but:#8aa8ff; --but-nen:#1d2742; --da:#e3c53a; --da-nen:#3a3219; --do:#ff7a6e; --dau:#46c98f;
+  --tren-muc:#10141b; --tren-but:#0d1426; --o-nhap:#121722;
+  --da-vien:#c9a227; --but-dam:#b3c6ff; --da-chu:#e8c95a;
+  color-scheme:dark;
+}
+/* Nền bút dạ vàng giữ chữ tối ở cả hai giao diện: chữ sáng trên nền vàng không đọc được */
+html[data-giao-dien="toi"] mark.m2,html[data-giao-dien="toi"] mark.m3{color:#17233b}
 *{box-sizing:border-box}
 /* Giữ sẵn chỗ cho thanh cuộn dọc: trang dài ra (mở ô gõ) thì chữ không bị xê ngang */
 html{scrollbar-gutter:stable}
@@ -36,24 +47,24 @@ button{cursor:pointer}
 .tt b{color:var(--muc)}
 .nut{background:var(--giay);border:1px solid var(--muc);border-radius:var(--bo-nho);padding:7px 14px;min-height:40px;font-weight:600;line-height:1.3}
 .nut:hover{background:var(--ke-nhat)}
-.nut.chinh{background:var(--but);border-color:var(--but);color:#fff}
-.nut.chinh:hover{background:#163fb0}
+.nut.chinh{background:var(--but);border-color:var(--but);color:var(--tren-but)}
+.nut.chinh:hover{background:var(--but-dam)}
 .nut.nhe{border-color:var(--ke);font-weight:500}
 .nut-chu{background:none;border:0;padding:4px 2px;color:var(--but);text-decoration:underline;text-underline-offset:3px;font-weight:600}
 .tabs{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
 .tab{display:inline-flex;align-items:center;gap:7px;background:var(--giay);border:1px solid var(--ke);border-radius:var(--bo-nho);padding:5px 11px 5px 8px;min-height:38px;font-size:.9em}
 .tab:hover{border-color:var(--muc)}
-.tab[aria-selected="true"]{background:var(--muc);border-color:var(--muc);color:#fff;font-weight:600}
-.o-dau{width:18px;height:18px;border-radius:50%;border:2px solid var(--ke);flex:none;display:grid;place-items:center;font-size:12px;line-height:1;color:#fff}
+.tab[aria-selected="true"]{background:var(--muc);border-color:var(--muc);color:var(--tren-muc);font-weight:600}
+.o-dau{width:18px;height:18px;border-radius:50%;border:2px solid var(--ke);flex:none;display:grid;place-items:center;font-size:12px;line-height:1;color:var(--tren-but)}
 .tab.xong .o-dau{background:var(--dau);border-color:var(--dau)}
 .tab.xong .o-dau::after{content:"✓"}
 .tab.van .o-dau{display:none} .tab.van{padding-left:11px}
-.so-ghi{background:var(--da);color:var(--muc);border-radius:9px;padding:0 6px;font-size:.82em;font-weight:700}
+.so-ghi{background:var(--da);color:#17233b;border-radius:9px;padding:0 6px;font-size:.82em;font-weight:700}
 .cham{width:9px;height:9px;border-radius:50%;background:var(--but);flex:none}
-.tab[aria-selected="true"] .cham{background:#fff}
+.tab[aria-selected="true"] .cham{background:var(--tren-muc)}
 /* Dấu "mới" trên nút tab: câu đó có phương án AI vừa thêm mà người đọc chưa nhìn thấy */
-.tab-moi{background:var(--but);color:#fff;border-radius:9px;padding:0 7px;font-size:.82em;font-weight:700}
-.tab[aria-selected="true"] .tab-moi{background:#fff;color:var(--muc)}
+.tab-moi{background:var(--but);color:var(--tren-but);border-radius:9px;padding:0 7px;font-size:.82em;font-weight:700}
+.tab[aria-selected="true"] .tab-moi{background:var(--tren-muc);color:var(--muc)}
 
 /* Tờ nội dung. Mỗi hàng: nội dung bên trái, ô ghi chú bên phải. Tờ hẹp thì ô ghi chú xuống dưới nội dung. */
 .to{padding:22px 24px 20px;container:to/inline-size;position:relative}
@@ -91,7 +102,7 @@ ul.ds,ol.ds{padding-left:1.4em;margin-bottom:4px}
 .hinh{display:grid;gap:8px;margin:8px 0 4px}
 .hinh-hang{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
 .hinh-hang b{flex:0 0 3em;font-size:.88em}
-.hinh-hang span{border:1.5px solid var(--muc);border-radius:6px;padding:5px 10px;font-size:.84em;line-height:1.35;background:#fff}
+.hinh-hang span{border:1.5px solid var(--muc);border-radius:6px;padding:5px 10px;font-size:.84em;line-height:1.35;background:var(--giay)}
 .hinh-hang svg{flex:none;width:20px;height:10px}
 
 /* Các phương án: xếp dọc, mỗi phương án một hàng rộng hết tờ */
@@ -114,10 +125,10 @@ ul.ds,ol.ds{padding-left:1.4em;margin-bottom:4px}
 .nhan{font-size:.88em;font-weight:600;color:var(--chi);padding-top:2px}
 @container to (max-width:560px){.truong{grid-template-columns:1fr}}
 .pa .nut{margin:4px 0 6px;justify-self:start}
-.pa.chon .nut{background:var(--dau);border-color:var(--dau);color:#fff}
+.pa.chon .nut{background:var(--dau);border-color:var(--dau);color:var(--tren-but)}
 /* Phương án AI thêm vào sau khi trang đã viết mang nhãn "Mới thêm". Phương án chủ dự án tự thêm: nút thêm, khung viết, rồi một thẻ
    nằm sau các phương án của AI, mang tên "Phương án của bạn". */
-.moi-them{font-size:.82em;font-weight:700;color:#fff;background:var(--but);border-radius:8px;padding:0 8px}
+.moi-them{font-size:.82em;font-weight:700;color:var(--tren-but);background:var(--but);border-radius:8px;padding:0 8px}
 .cho-rieng{min-width:0}
 .cho-rieng:empty{display:none}
 .cho-rieng>.dong{margin-bottom:0}
@@ -125,17 +136,17 @@ ul.ds,ol.ds{padding-left:1.4em;margin-bottom:4px}
 .pr-la{white-space:pre-wrap;overflow-wrap:anywhere}
 .pr-khung{border:2px solid var(--dau);border-radius:var(--bo-nho);background:var(--giay);padding:10px 12px 12px;min-width:0}
 .pr-khung label{display:block;font-size:.88em;font-weight:600;color:var(--chi);margin:8px 0 4px}
-.pr-khung input,.pr-khung textarea{width:100%;max-width:none;display:block;background:#fff;border:1px solid var(--chi);border-radius:var(--bo-nho);padding:9px 11px;line-height:1.5}
+.pr-khung input,.pr-khung textarea{width:100%;max-width:none;display:block;background:var(--o-nhap);border:1px solid var(--chi);border-radius:var(--bo-nho);padding:9px 11px;line-height:1.5}
 .pr-khung .hang{margin-top:10px}
 label.o{display:block;font-weight:700;margin:14px 0 6px}
-textarea{width:100%;max-width:44em;min-height:84px;display:block;background:#fff;border:1px solid var(--chi);border-radius:var(--bo-nho);padding:9px 11px;resize:vertical;line-height:1.5}
+textarea{width:100%;max-width:44em;min-height:84px;display:block;background:var(--o-nhap);border:1px solid var(--chi);border-radius:var(--bo-nho);padding:9px 11px;resize:vertical;line-height:1.5}
 .hang{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 .chung{margin-top:8px}
 .cuoi-to{margin-top:16px;padding-top:16px;border-top:1px solid var(--ke);justify-content:space-between;position:relative;background:var(--giay)}
 
 /* Phần của AI viết thêm ở vòng này: câu trả lời cho ghi chú và cho lựa chọn của người đọc */
 .ten-moi{font-size:.84em;font-weight:700;margin-bottom:2px}
-.ten-moi::after{content:"mới";margin-left:8px;font-size:.9em;font-weight:700;color:#fff;background:var(--but);border-radius:8px;padding:0 7px}
+.ten-moi::after{content:"mới";margin-left:8px;font-size:.9em;font-weight:700;color:var(--tren-but);background:var(--but);border-radius:8px;padding:0 7px}
 .ph{border-left:3px solid var(--muc);padding-left:14px;margin:4px 0 14px}
 .ph .dong{margin-bottom:6px}
 .tl{border-left:3px solid var(--muc);padding:2px 0 2px 14px;margin:10px 0 2px 17px;display:grid;gap:6px}
@@ -153,7 +164,7 @@ mark.mc2,mark.mc3{background:var(--da-nen)}
 .ghi{border-left:4px solid var(--but);background:var(--but-nen);border-radius:0 var(--bo-nho) var(--bo-nho) 0;padding:8px 12px 6px}
 .ghi.gopy{border-color:var(--da-vien);background:var(--da-nen)}
 .ghi-ten{font-size:.84em;font-weight:700;color:var(--but)}
-.ghi.gopy .ghi-ten{color:#7a5b00}
+.ghi.gopy .ghi-ten{color:var(--da-chu)}
 .ghi-doan{font-size:.88em;color:var(--chi);margin:2px 0 4px;overflow-wrap:anywhere}
 .ghi-chu{white-space:pre-wrap;overflow-wrap:anywhere}
 .anh img{max-width:100%;max-height:220px;border:1px solid var(--ke);border-radius:4px;margin:6px 8px 0 0;vertical-align:top;background:#fff}
@@ -180,8 +191,8 @@ html.man-hep #xem-anh [data-xa="that"]{display:none}
 .nhap textarea{max-width:none;margin:6px 0 8px}
 #noi{position:absolute;z-index:30;display:none;gap:4px;background:var(--muc);padding:4px;border-radius:var(--bo-nho);box-shadow:0 6px 18px rgba(23,35,59,.35)}
 #noi button{border:0;border-radius:4px;padding:6px 12px;min-height:36px;font-weight:700;white-space:nowrap}
-#noi .b-hoi{background:var(--but);color:#fff}
-#noi .b-gop{background:var(--da);color:var(--muc)}
+#noi .b-hoi{background:var(--but);color:var(--tren-but)}
+#noi .b-gop{background:var(--da);color:#17233b}
 
 /* Dòng báo */
 .canh{border-left:4px solid var(--do)}

@@ -3,12 +3,13 @@
 // hoặc một mình trong cửa sổ riêng. File này cũng được nhúng vào bản lưu .html của từng vòng (app/tinh.mjs): khi đó dữ liệu
 // nằm sẵn trong trang (thẻ #du-lieu) và trang chỉ để đọc.
 import { NHAN, lapKhoi, soGoc, tenPA, tron } from './khoi.mjs';
+import { NN, T, apGiaoDien, dichTinh, ngheDoi } from './chu.mjs';
 
 const $ = id => document.getElementById(id);
 const TINH = $('du-lieu') ? JSON.parse($('du-lieu').textContent) : null;
 const Q = new URLSearchParams(location.search);
 const NOI = { duAn: Q.get('duAn'), viec: Q.get('viec'), vong: Q.get('vong') };
-const TEN_LOAI = { hoi: 'Bạn hỏi', gopy: 'Bạn góp ý' };
+const TEN_LOAI = { hoi: () => T('Bạn hỏi'), gopy: () => T('Bạn góp ý') };
 let R = null, DL = [], KHOI = {};
 // Mọi thứ chủ dự án làm trên trang. chon[<câu>] là số thứ tự của phương án được chọn, hoặc 'rieng' khi đó là phương án họ tự thêm
 // (rieng[<câu>] = { ten, la }; mỗi câu một cái).
@@ -29,7 +30,7 @@ const thamSo = () => `duAn=${encodeURIComponent(NOI.duAn)}&viec=${encodeURICompo
 async function api(duong, opt = {}) {
   const r = await fetch(duong, { ...opt, headers: { 'X-DocLab': '1', ...(typeof opt.body === 'string' ? { 'Content-Type': 'application/json' } : {}) } });
   const j = await r.json().catch(() => ({}));
-  if (!r.ok) { const e = new Error(j.error || (XA && r.status === 403 ? 'link mở từ xa đã tắt hoặc hết hạn, cần mở link mới' : `máy chủ trả mã ${r.status}`)); e.code = j.code; throw e; }
+  if (!r.ok) { const e = new Error(j.error || (XA && r.status === 403 ? T('link mở từ xa đã tắt hoặc hết hạn, cần mở link mới') : T('máy chủ trả mã {0}', r.status))); e.code = j.code; throw e; }
   return j;
 }
 // Lưu: gom các thay đổi sát nhau thành một lần ghi; mỗi lúc chỉ một lần ghi đang chạy. giuGui = true khi chính nút "Gửi cho AI" gọi.
@@ -102,11 +103,11 @@ function veVan(t) {
     const k = `${t.id}/b${i}`;
     if (b.k === 'h') return dong(o(k, 'h3'), k);
     if (b.k === 'p') return dong(o(k, 'p'), k);
-    if (b.k === 'q') return dong(`<p class="loi"><span class="dan">${esc(b.t || 'Bạn viết')}</span>${o(k, 'span', 'trich')}</p>`, k);
+    if (b.k === 'q') return dong(`<p class="loi"><span class="dan">${esc(b.t || T('Bạn viết'))}</span>${o(k, 'span', 'trich')}</p>`, k);
     // Video: trình phát của trình duyệt, chưa tải gì ngoài phần đầu cho tới khi bấm phát. Bản lưu .html không mang video (nặng quá
     // để nhúng vào một file), nên ở đó chỉ còn dòng báo mở trong DOC.LAB.
-    if (b.k === 'video') return dong(`<figure class="hinh-anh">${TINH ? `<p class="video-thieu">Video không nằm trong bản lưu này. Mở việc này trong DOC.LAB để xem.</p>` : `<video controls preload="metadata" playsinline src="${esc(anhSrc(b.tep))}" aria-label="${esc(b.chu || 'Video')}"></video>`}${b.chu ? `<figcaption>${o(k, 'span')}</figcaption>` : ''}</figure>`, k);
-    if (b.k === 'anh') return dong(`<figure class="hinh-anh"><img alt="${esc(b.chu || 'Hình minh họa')}" src="${esc(anhSrc(b.tep))}">${b.chu ? `<figcaption>${o(k, 'span')}</figcaption>` : ''}</figure>`, k);
+    if (b.k === 'video') return dong(`<figure class="hinh-anh">${TINH ? `<p class="video-thieu">${T('Video không nằm trong bản lưu này. Mở việc này trong DOC.LAB để xem.')}</p>` : `<video controls preload="metadata" playsinline src="${esc(anhSrc(b.tep))}" aria-label="${esc(b.chu || 'Video')}"></video>`}${b.chu ? `<figcaption>${o(k, 'span')}</figcaption>` : ''}</figure>`, k);
+    if (b.k === 'anh') return dong(`<figure class="hinh-anh"><img alt="${esc(b.chu || T('Hình minh họa'))}" src="${esc(anhSrc(b.tep))}">${b.chu ? `<figcaption>${o(k, 'span')}</figcaption>` : ''}</figure>`, k);
     return `<${b.k} class="ds">${b.c.map((_, j) => `<li>${dong(o(`${k}/${j}`, 'span'), `${k}/${j}`)}</li>`).join('')}</${b.k}>`;
   }).join('');
 }
@@ -114,61 +115,65 @@ function veVan(t) {
 function vePA(t, k) {
   const p = t.pa[k], g = `${t.id}/pa${k}`;
   const bac = t.thang === true && soGoc(t) === 3 && k < 3 ? `<span class="bac m${k}" aria-hidden="true"><i></i><i></i><i></i></span>` : '';
-  const dau = `<div class="pa-dau">${bac}<span class="muc-ten">${tenPA(t, k)}</span>${p.moi ? '<span class="moi-them">Mới thêm</span>' : ''}${t.nghieng === k ? '<span class="nghieng">AI nghiêng về phương án này</span>' : ''}<span class="dau-chon">Đã chọn</span><h4>${o(g + '/ten', 'span')}</h4></div>`;
-  const truong = NHAN.filter(n => p[n[0]]).map(n => dong(`<div class="truong"><div class="nhan">${n[1]}</div><div>${o(`${g}/${n[0]}`, 'span')}</div></div>`, `${g}/${n[0]}`)).join('');
-  return `<article class="pa" data-pa="${k}">${dong(dau, g + '/ten')}${truong}${dong(`<button class="nut an-khi-xem" data-chon="${k}">Chọn phương án này</button>`)}</article>`;
+  const dau = `<div class="pa-dau">${bac}<span class="muc-ten">${tenPA(t, k, NN())}</span>${p.moi ? `<span class="moi-them">${T('Mới thêm')}</span>` : ''}${t.nghieng === k ? `<span class="nghieng">${T('AI nghiêng về phương án này')}</span>` : ''}<span class="dau-chon">${T('Đã chọn')}</span><h4>${o(g + '/ten', 'span')}</h4></div>`;
+  const truong = NHAN.filter(n => p[n[0]]).map(n => dong(`<div class="truong"><div class="nhan">${n[NN() === 'en' ? 2 : 1]}</div><div>${o(`${g}/${n[0]}`, 'span')}</div></div>`, `${g}/${n[0]}`)).join('');
+  return `<article class="pa" data-pa="${k}">${dong(dau, g + '/ten')}${truong}${dong(`<button class="nut an-khi-xem" data-chon="${k}">${T('Chọn phương án này')}</button>`)}</article>`;
 }
 // Dòng đề trên các phương án của một câu. Một thang có phương án thêm vào sau thì chỉ các mức gốc mới xếp từ thấp đến cao.
 function tenSoPA(t) {
+  if (NN() === 'en') {
+    const SO = ['', 'one', 'two', 'three', 'four'], goc = soGoc(t), them = t.pa.length - goc, n = t.pa.length;
+    return `${SO[n].charAt(0).toUpperCase() + SO[n].slice(1)} option${n === 1 ? '' : 's'}${t.thang !== true ? '' : them ? `: ${SO[goc]} levels from low to high and ${SO[them]} extra` : ', from low to high'}`;
+  }
   const SO = ['', 'một', 'hai', 'ba', 'bốn'], goc = soGoc(t), them = t.pa.length - goc, hoa = s => s.charAt(0).toUpperCase() + s.slice(1);
   return `${hoa(SO[t.pa.length])} phương án${t.thang !== true ? '' : them ? `: ${SO[goc]} mức từ thấp đến cao và ${SO[them]} phương án thêm` : ', từ thấp đến cao'}`;
 }
 function veCau(t) {
   const id = t.id;
   let h = '';
-  if (t.loi) h += dong(`<p class="loi"><span class="dan">Bạn viết</span>${o(id + '/loi', 'span', 'trich')}</p>`, id + '/loi');
-  h += dong(`<p class="lo${t.nhanLo ? ' thuong' : ''}"><b class="dan-do">${esc(t.nhanLo || 'Điều tôi lo.')}</b> ${o(id + '/lo', 'span')}</p>`, id + '/lo');
+  if (t.loi) h += dong(`<p class="loi"><span class="dan">${T('Bạn viết')}</span>${o(id + '/loi', 'span', 'trich')}</p>`, id + '/loi');
+  h += dong(`<p class="lo${t.nhanLo ? ' thuong' : ''}"><b class="dan-do">${esc(t.nhanLo || T('Điều tôi lo.'))}</b> ${o(id + '/lo', 'span')}</p>`, id + '/lo');
   // Sau các phương án của AI là chỗ của phương án chủ dự án tự thêm (veRieng). Phương án AI thêm vào sau được chèn ngay trước chỗ đó.
   h += `<h3 data-so-pa>${tenSoPA(t)}</h3><div class="ds-pa">${t.pa.map((_, k) => vePA(t, k)).join('')}<div class="cho-rieng" data-pa-rieng="${id}"></div></div>`;
-  if (t.vi) h += dong(`<p class="vi"><b>Vì sao tôi nghiêng về ${thuong(tenPA(t, t.nghieng))}:</b> ${o(id + '/vi', 'span')}</p>`, id + '/vi');
-  return h + dong(`<div class="an-khi-xem"><label class="o" for="loi-${id}">Ý của bạn cho câu này</label><textarea id="loi-${id}" data-loi="${id}" placeholder="Không bắt buộc. Ví dụ: chọn phương án này nhưng bỏ ý ..."></textarea></div>`);
+  if (t.vi) h += dong(`<p class="vi"><b>${T('Vì sao tôi nghiêng về {0}:', thuong(tenPA(t, t.nghieng, NN())))}</b> ${o(id + '/vi', 'span')}</p>`, id + '/vi');
+  return h + dong(`<div class="an-khi-xem"><label class="o" for="loi-${id}">${T('Ý của bạn cho câu này')}</label><textarea id="loi-${id}" data-loi="${id}" placeholder="${T('Không bắt buộc. Ví dụ: chọn phương án này nhưng bỏ ý ...')}"></textarea></div>`);
 }
 // Phương án của chủ dự án cho một câu, mỗi câu một cái: nút "Thêm phương án của tôi", khung viết (khung = true: thêm mới hoặc sửa),
 // hoặc thẻ đã lưu. Nó nằm trong file câu trả lời (S.rieng), không nằm trong trang của AI: không có mã khối, không có phần hệ quả.
 function veRieng(id, khung) {
   const el = document.querySelector(`[data-pa-rieng="${id}"]`), r = S.rieng[id];
   if (!el) return;
-  if (khung) el.innerHTML = dong('<div class="pr-khung"><b>Phương án của bạn</b>' +
-    `<label for="pr-ten-${id}">Tên phương án</label><input type="text" id="pr-ten-${id}" maxlength="300" autocomplete="off" value="${esc(r ? r.ten : '')}" placeholder="Tên ngắn gọn của phương án">` +
-    `<label for="pr-la-${id}">Mô tả</label><textarea id="pr-la-${id}" placeholder="Không bắt buộc. Vài dòng nói phương án này là gì.">${esc(r ? r.la || '' : '')}</textarea>` +
-    '<div class="hang"><button class="nut chinh" data-pr="luu">Lưu phương án</button><button class="nut nhe" data-pr="bo">Bỏ</button></div></div>');
+  if (khung) el.innerHTML = dong(`<div class="pr-khung"><b>${T('Phương án của bạn')}</b>` +
+    `<label for="pr-ten-${id}">${T('Tên phương án')}</label><input type="text" id="pr-ten-${id}" maxlength="300" autocomplete="off" value="${esc(r ? r.ten : '')}" placeholder="${T('Tên ngắn gọn của phương án')}">` +
+    `<label for="pr-la-${id}">${T('Mô tả')}</label><textarea id="pr-la-${id}" placeholder="${T('Không bắt buộc. Vài dòng nói phương án này là gì.')}">${esc(r ? r.la || '' : '')}</textarea>` +
+    `<div class="hang"><button class="nut chinh" data-pr="luu">${T('Lưu phương án')}</button><button class="nut nhe" data-pr="bo">${T('Bỏ')}</button></div></div>`);
   else if (r) el.innerHTML = '<article class="pa pa-rieng" data-pa="rieng">' +
-    dong(`<div class="pa-dau"><span class="muc-ten">Phương án của bạn</span><span class="dau-chon">Đã chọn</span><h4>${esc(r.ten)}</h4></div>`) + (r.la ? dong(`<div class="truong"><div class="nhan">Mô tả</div><div class="pr-la">${esc(r.la)}</div></div>`) : '') +
-    dong('<div class="hang an-khi-xem"><button class="nut" data-chon="rieng">Chọn phương án này</button><button class="nut-chu nho" data-pr="sua">Sửa</button><button class="nut-chu nho" data-pr="xoa">Xoá</button></div>') + '</article>';
-  else el.innerHTML = coRieng && !khoa ? dong('<button class="nut nhe" data-pr="them">Thêm phương án của tôi</button>') : '';
+    dong(`<div class="pa-dau"><span class="muc-ten">${T('Phương án của bạn')}</span><span class="dau-chon">${T('Đã chọn')}</span><h4>${esc(r.ten)}</h4></div>`) + (r.la ? dong(`<div class="truong"><div class="nhan">${T('Mô tả')}</div><div class="pr-la">${esc(r.la)}</div></div>`) : '') +
+    dong(`<div class="hang an-khi-xem"><button class="nut" data-chon="rieng">${T('Chọn phương án này')}</button><button class="nut-chu nho" data-pr="sua">${T('Sửa')}</button><button class="nut-chu nho" data-pr="xoa">${T('Xoá')}</button></div>`) + '</article>';
+  else el.innerHTML = coRieng && !khoa ? dong(`<button class="nut nhe" data-pr="them">${T('Thêm phương án của tôi')}</button>`) : '';
   toChon(timTab(id));
 }
 function veTo(t, i) {
   return `<section class="hop to" role="tabpanel" aria-label="${esc(t.nhan)}" data-to="${t.id}" hidden>` +
-    `<div class="dong"><div class="nd"><h2>${o(t.id + '/ten', 'span')}</h2></div><div class="le-dau an-khi-xem"><b>Câu hỏi và góp ý của bạn</b></div></div>${dong('', t.id + '/ten')}` +
+    `<div class="dong"><div class="nd"><h2>${o(t.id + '/ten', 'span')}</h2></div><div class="le-dau an-khi-xem"><b>${T('Câu hỏi và góp ý của bạn')}</b></div></div>${dong('', t.id + '/ten')}` +
     (t.pa ? veCau(t) : veVan(t)) +
-    dong('<p class="nho mo an-khi-xem goi-y chi-rong">Muốn hỏi hoặc góp ý vào một đoạn cụ thể: bôi đen đoạn đó, rồi bấm Hỏi hoặc Góp ý. Hai nút dưới đây để ghi chung cho cả phần.</p>' +
-      '<p class="nho mo an-khi-xem goi-y chi-hep">Muốn hỏi hoặc góp ý vào một đoạn cụ thể: nhấn giữ vào chữ để bôi đen đoạn đó, rồi bấm Hỏi hoặc Góp ý ở cuối màn hình. Hai nút dưới đây để ghi chung cho cả phần.</p>' +
-      '<div class="hang an-khi-xem chung"><button class="nut nhe" data-chung="hoi">Hỏi chung về phần này</button><button class="nut nhe" data-chung="gopy">Góp ý chung cho phần này</button></div>', t.id + '/chung') +
-    `<div class="hang cuoi-to">${i > 0 ? '<button class="nut nhe" data-di="-1">Phần trước</button>' : '<span></span>'}` +
-    `${i < DL.length - 1 ? '<button class="nut" data-di="1">Sang phần sau</button>' : '<button class="nut chinh an-khi-xem" data-gui="1">Gửi cho AI</button>'}</div></section>`;
+    dong(`<p class="nho mo an-khi-xem goi-y chi-rong">${T('Muốn hỏi hoặc góp ý vào một đoạn cụ thể: bôi đen đoạn đó, rồi bấm Hỏi hoặc Góp ý. Hai nút dưới đây để ghi chung cho cả phần.')}</p>` +
+      `<p class="nho mo an-khi-xem goi-y chi-hep">${T('Muốn hỏi hoặc góp ý vào một đoạn cụ thể: nhấn giữ vào chữ để bôi đen đoạn đó, rồi bấm Hỏi hoặc Góp ý ở cuối màn hình. Hai nút dưới đây để ghi chung cho cả phần.')}</p>` +
+      `<div class="hang an-khi-xem chung"><button class="nut nhe" data-chung="hoi">${T('Hỏi chung về phần này')}</button><button class="nut nhe" data-chung="gopy">${T('Góp ý chung cho phần này')}</button></div>`, t.id + '/chung') +
+    `<div class="hang cuoi-to">${i > 0 ? `<button class="nut nhe" data-di="-1">${T('Phần trước')}</button>` : '<span></span>'}` +
+    `${i < DL.length - 1 ? `<button class="nut" data-di="1">${T('Sang phần sau')}</button>` : `<button class="nut chinh an-khi-xem" data-gui="1">${T('Gửi cho AI')}</button>`}</div></section>`;
 }
-const veAnh = (ds, ten) => (ds.length ? `<div class="anh">${ds.map((a, i) => `<img alt="${ten}, số ${i + 1}" title="Bấm vào ảnh để xem to" src="${esc(anhSrc(a))}">`).join('')}</div>` : '');
-const veAnhNhap = () => S.nhap.anh.map((a, i) => `<span><img alt="Ảnh vừa dán, số ${i + 1}" src="${esc(anhSrc(a))}"><button class="nut-chu nho" data-bo-anh="${i}">Bỏ ảnh</button></span>`).join('');
+const veAnh = (ds, ten) => (ds.length ? `<div class="anh">${ds.map((a, i) => `<img alt="${T('{0}, số {1}', ten, i + 1)}" title="${T('Bấm vào ảnh để xem to')}" src="${esc(anhSrc(a))}">`).join('')}</div>` : '');
+const veAnhNhap = () => S.nhap.anh.map((a, i) => `<span><img alt="${T('Ảnh vừa dán, số {0}', i + 1)}" src="${esc(anhSrc(a))}"><button class="nut-chu nho" data-bo-anh="${i}">${T('Bỏ ảnh')}</button></span>`).join('');
 function veNhap() {
-  const n = S.nhap, ten = n.loai === 'hoi' ? 'Câu hỏi của bạn' : 'Góp ý của bạn';
-  return `<div class="nhap ${n.loai}"><b>${ten}</b>${n.doan ? `<div class="ghi-doan">Về đoạn: “${esc(rutGon(n.doan, 140))}”</div>` : ''}` +
-    `<textarea id="o-nhap" aria-label="${ten}" placeholder="${hep() ? 'Gõ vào đây.' : 'Gõ vào đây. Dán ảnh bằng Ctrl+V.'}">${esc(n.chu)}</textarea><div class="anh" id="anh-nhap">${veAnhNhap()}</div>` +
-    `<div class="hang"><button class="nut chinh" data-luu="1">${n.loai === 'hoi' ? 'Lưu câu hỏi' : 'Lưu góp ý'}</button><button class="nut nhe" data-bo="1">Bỏ</button><span class="nho mo">Ctrl+Enter để lưu</span></div></div>`;
+  const n = S.nhap, ten = n.loai === 'hoi' ? T('Câu hỏi của bạn') : T('Góp ý của bạn');
+  return `<div class="nhap ${n.loai}"><b>${ten}</b>${n.doan ? `<div class="ghi-doan">${T('Về đoạn: “{0}”', esc(rutGon(n.doan, 140)))}</div>` : ''}` +
+    `<textarea id="o-nhap" aria-label="${ten}" placeholder="${hep() ? T('Gõ vào đây.') : T('Gõ vào đây. Dán ảnh bằng Ctrl+V.')}">${esc(n.chu)}</textarea><div class="anh" id="anh-nhap">${veAnhNhap()}</div>` +
+    `<div class="hang"><button class="nut chinh" data-luu="1">${n.loai === 'hoi' ? T('Lưu câu hỏi') : T('Lưu góp ý')}</button><button class="nut nhe" data-bo="1">${T('Bỏ')}</button><span class="nho mo">${T('Ctrl+Enter để lưu')}</span></div></div>`;
 }
-const veGhi = g => `<div class="ghi ${g.loai}"><div class="ghi-ten">${TEN_LOAI[g.loai]}</div>${g.doan ? `<div class="ghi-doan">Về đoạn: “${esc(rutGon(g.doan, 140))}”</div>` : ''}` +
-  `${g.chu ? `<div class="ghi-chu">${esc(g.chu)}</div>` : ''}${veAnh(g.anh, 'Ảnh bạn dán')}` +
-  `<div class="hang an-khi-xem"><button class="nut-chu nho" data-sua="${g.id}">Sửa</button><button class="nut-chu nho" data-xoa="${g.id}">Xoá</button></div></div>`;
+const veGhi = g => `<div class="ghi ${g.loai}"><div class="ghi-ten">${TEN_LOAI[g.loai]()}</div>${g.doan ? `<div class="ghi-doan">${T('Về đoạn: “{0}”', esc(rutGon(g.doan, 140)))}</div>` : ''}` +
+  `${g.chu ? `<div class="ghi-chu">${esc(g.chu)}</div>` : ''}${veAnh(g.anh, T('Ảnh bạn dán'))}` +
+  `<div class="hang an-khi-xem"><button class="nut-chu nho" data-sua="${g.id}">${T('Sửa')}</button><button class="nut-chu nho" data-xoa="${g.id}">${T('Xoá')}</button></div></div>`;
 // Vẽ lại ô ghi chú của một khối: các ghi chú đã lưu, rồi ô đang gõ nếu nó thuộc khối này. Cột bên phải của tab chỉ hiện khi tab có ghi chú.
 function veCho(ma) {
   const el = document.querySelector(`[data-cho="${ma}"]`);
@@ -181,7 +186,7 @@ const toLai = ma => { const el = document.querySelector(`[data-k="${ma}"]`); if 
 // Phương án AI thêm vào sau mà chủ dự án chưa nhìn thấy: nút tab của câu đó mang dấu "mới" cho tới khi thẻ của phương án hiện ra
 // giữa màn hình. Thẻ nào đã thấy thì nhớ trong trình duyệt (localStorage), để lần mở sau không báo lại. chuaXem giữ mã "<câu>/pa<k>".
 const chuaXem = new Set(), KHOA_XEM = () => `doclab:pa-xem:${NOI.duAn}|${NOI.viec}|${NOI.vong}`;
-const DAU_MOI = '<span class="tab-moi" title="AI vừa thêm một phương án vào câu này">mới<span class="sr">: có phương án vừa thêm</span></span>';
+const DAU_MOI = () => `<span class="tab-moi" title="${T('AI vừa thêm một phương án vào câu này')}">${T('mới')}<span class="sr">${T(': có phương án vừa thêm')}</span></span>`;
 const coMoi = t => !!t.pa && t.pa.some((_, k) => chuaXem.has(`${t.id}/pa${k}`));
 const docXem = () => { try { const d = JSON.parse(localStorage.getItem(KHOA_XEM()) || '[]'); return Array.isArray(d) ? d : []; } catch { return []; } };
 // Đặt hoặc gỡ dấu "mới" trên đúng một nút tab. Không vẽ lại cả hàng tab: việc này xảy ra lúc AI thêm phương án hoặc lúc trang cuộn,
@@ -191,7 +196,7 @@ function dauTab(id) {
   const i = DL.findIndex(t => t.id === id), nut = i < 0 ? null : document.querySelector(`[data-tab="${i}"]`);
   if (!nut) return;
   const co = coMoi(DL[i]), dau = nut.querySelector('.tab-moi');
-  if (co !== !!dau) giuChoNhin(() => { if (co) nut.insertAdjacentHTML('beforeend', DAU_MOI); else dau.remove(); });
+  if (co !== !!dau) giuChoNhin(() => { if (co) nut.insertAdjacentHTML('beforeend', DAU_MOI()); else dau.remove(); });
 }
 function daXem(ma) {
   if (!chuaXem.delete(ma) && docXem().includes(ma)) return;
@@ -218,32 +223,32 @@ function veMucLuc() {
   $('tabs').innerHTML = DL.map((t, i) => {
     const n = ghiCuaTab(t.id).length, xong = t.pa && S.chon[t.id] != null;
     return `<button class="tab${xong ? ' xong' : ''}${t.pa ? '' : ' van'}" role="tab" data-tab="${i}" aria-selected="${i === tab}"><span class="o-dau" aria-hidden="true"></span>${esc(t.nhan)}` +
-      `${xong ? '<span class="sr">, đã chọn</span>' : ''}${n ? `<span class="so-ghi" title="Số câu hỏi và góp ý của bạn ở phần này">${n}<span class="sr"> ghi chú</span></span>` : ''}${coMoi(t) ? DAU_MOI : ''}</button>`;
+      `${xong ? `<span class="sr">${T(', đã chọn')}</span>` : ''}${n ? `<span class="so-ghi" title="${T('Số câu hỏi và góp ý của bạn ở phần này')}">${n}<span class="sr">${T(' ghi chú')}</span></span>` : ''}${coMoi(t) ? DAU_MOI() : ''}</button>`;
   }).join('');
 }
 function veTrangThai() {
   const tt = $('tt');
-  const dau = `<b>Đã chọn ${soXong()} trên ${soCau()} câu</b>, ${dem('hoi')} câu hỏi, ${dem('gopy')} góp ý. `;
+  const dau = `<b>${T('Đã chọn {0} trên {1} câu', soXong(), soCau())}</b>, ${T('{0} câu hỏi, {1} góp ý.', dem('hoi'), dem('gopy'))} `;
   let l = '';
-  if (TINH) l = 'Bản lưu để đọc.';
-  else if (khoa) l = 'Vòng đã đóng, chỉ để đọc.';
-  else if (lech) l = 'Cửa sổ này đã ngừng lưu.';
-  else if (loiLuu) l = `Chưa lưu được: ${loiLuu}. Đang thử lại.`;
-  else if (canLuu || dangLuu) l = 'Đang lưu…';
-  else if (S.gui) l = `Đã gửi cho AI lúc ${gio(S.gui)}.`;
-  else if (suaSauGui) l = 'Bạn vừa sửa sau khi gửi: bấm Gửi cho AI lần nữa.';
+  if (TINH) l = T('Bản lưu để đọc.');
+  else if (khoa) l = T('Vòng đã đóng, chỉ để đọc.');
+  else if (lech) l = T('Cửa sổ này đã ngừng lưu.');
+  else if (loiLuu) l = T('Chưa lưu được: {0}. Đang thử lại.', loiLuu);
+  else if (canLuu || dangLuu) l = T('Đang lưu…');
+  else if (S.gui) l = T('Đã gửi cho AI lúc {0}.', gio(S.gui));
+  else if (suaSauGui) l = T('Bạn vừa sửa sau khi gửi: bấm Gửi cho AI lần nữa.');
   // Dự án nằm ở máy khác: câu trả lời được lưu ở DOC.LAB này, và tới thư mục dự án ở máy đó khi AI ở đó đọc.
-  else if (luuLuc) l = R.may ? `Đã lưu lúc ${gio(luuLuc)}; AI ở máy ${R.may.ten} đọc là thấy.` : `Đã lưu vào thư mục dự án lúc ${gio(luuLuc)}.`;
-  else l = R.may ? `Mọi thay đổi tự lưu; AI ở máy ${R.may.ten} đọc là thấy.` : 'Mọi thay đổi tự lưu vào thư mục dự án.';
+  else if (luuLuc) l = R.may ? T('Đã lưu lúc {0}; AI ở máy {1} đọc là thấy.', gio(luuLuc), R.may.ten) : T('Đã lưu vào thư mục dự án lúc {0}.', gio(luuLuc));
+  else l = R.may ? T('Mọi thay đổi tự lưu; AI ở máy {0} đọc là thấy.', R.may.ten) : T('Mọi thay đổi tự lưu vào thư mục dự án.');
   tt.innerHTML = dau + esc(l); tt.classList.toggle('loi', !!loiLuu);
-  if (!TINH) { $('sau-gui').hidden = !S.gui || khoa; $('gui').textContent = S.gui ? 'Đã gửi cho AI' : 'Gửi cho AI'; }
+  if (!TINH) { $('sau-gui').hidden = !S.gui || khoa; $('gui').textContent = S.gui ? T('Đã gửi cho AI') : T('Gửi cho AI'); }
 }
 // Đánh dấu thẻ đang được chọn của một câu. Thẻ mang data-pa là số thứ tự của phương án, hoặc 'rieng' với phương án của chủ dự án.
 function toChon(t) {
   document.querySelectorAll(`[data-to="${t.id}"] .pa`).forEach(el => {
     const c = String(S.chon[t.id]) === el.dataset.pa;
     el.classList.toggle('chon', c);
-    el.querySelector('[data-chon]').textContent = c ? 'Bỏ chọn phương án này' : 'Chọn phương án này';
+    el.querySelector('[data-chon]').textContent = c ? T('Bỏ chọn phương án này') : T('Chọn phương án này');
   });
 }
 const KHOA_TAB = () => `doclab:tab:${NOI.duAn}|${NOI.viec}|${NOI.vong}`;
@@ -282,7 +287,7 @@ function luuRieng(id) {
   const oTen = $('pr-ten-' + id), oLa = $('pr-la-' + id);
   if (!oTen) return false;
   const ten = oTen.value.trim();
-  if (!ten) { oTen.value = ''; oTen.placeholder = 'Phương án cần có tên. Gõ tên vào đây rồi bấm lưu.'; oTen.focus({ preventScroll: true }); return false; }
+  if (!ten) { oTen.value = ''; oTen.placeholder = T('Phương án cần có tên. Gõ tên vào đây rồi bấm lưu.'); oTen.focus({ preventScroll: true }); return false; }
   if (!S.rieng[id]) S.chon[id] = 'rieng';
   S.rieng[id] = { ten, la: oLa.value.trim() };
   luu(); veRieng(id); veMucLuc();
@@ -290,8 +295,8 @@ function luuRieng(id) {
 }
 function xoaRieng(id, nut) {
   if (!nut.dataset.chac) {   // bấm lần đầu chỉ hỏi lại, như xoá một ghi chú
-    nut.dataset.chac = '1'; nut.textContent = 'Bấm lần nữa để xoá';
-    setTimeout(() => { if (nut.isConnected) { delete nut.dataset.chac; nut.textContent = 'Xoá'; } }, 4000);
+    nut.dataset.chac = '1'; nut.textContent = T('Bấm lần nữa để xoá');
+    setTimeout(() => { if (nut.isConnected) { delete nut.dataset.chac; nut.textContent = T('Xoá'); } }, 4000);
     return;
   }
   delete S.rieng[id];
@@ -344,8 +349,8 @@ function suaGhi(id) {
 }
 function xoaGhi(id, nut) {
   if (!nut.dataset.chac) {   // bấm lần đầu chỉ hỏi lại, tránh xoá nhầm
-    nut.dataset.chac = '1'; nut.textContent = 'Bấm lần nữa để xoá';
-    setTimeout(() => { if (nut.isConnected) { delete nut.dataset.chac; nut.textContent = 'Xoá'; } }, 4000);
+    nut.dataset.chac = '1'; nut.textContent = T('Bấm lần nữa để xoá');
+    setTimeout(() => { if (nut.isConnected) { delete nut.dataset.chac; nut.textContent = T('Xoá'); } }, 4000);
     return;
   }
   const g = S.ghi.find(x => x.id === id);
@@ -358,16 +363,16 @@ function xoaGhi(id, nut) {
 function thuNho(file) {
   return new Promise((xong, hong) => {
     const doc = new FileReader();
-    doc.onerror = () => hong(new Error('không đọc được ảnh'));
+    doc.onerror = () => hong(new Error(T('không đọc được ảnh')));
     doc.onload = () => {
       const img = new Image();
-      img.onerror = () => hong(new Error('không mở được ảnh'));
+      img.onerror = () => hong(new Error(T('không mở được ảnh')));
       img.onload = () => {
         const tl = Math.min(1, 1600 / Math.max(img.width, img.height)), c = document.createElement('canvas');
         c.width = Math.round(img.width * tl); c.height = Math.round(img.height * tl);
         const b = c.getContext('2d');
         b.fillStyle = '#fff'; b.fillRect(0, 0, c.width, c.height); b.drawImage(img, 0, 0, c.width, c.height);
-        c.toBlob(blob => (blob ? xong(blob) : hong(new Error('không nén được ảnh'))), 'image/jpeg', 0.85);
+        c.toBlob(blob => (blob ? xong(blob) : hong(new Error(T('không nén được ảnh')))), 'image/jpeg', 0.85);
       };
       img.src = doc.result;
     };
@@ -386,7 +391,7 @@ async function khiDan(e) {
       S.nhap.anh.push(r.tep); luu();
       const cho = $('anh-nhap');
       if (cho) cho.innerHTML = veAnhNhap();
-    } catch (err) { loiLuu = 'ảnh chưa lưu được (' + err.message + ')'; veTrangThai(); }
+    } catch (err) { loiLuu = T('ảnh chưa lưu được ({0})', err.message); veTrangThai(); }
   }
 }
 
@@ -436,17 +441,17 @@ function giuConTro(e) {
 // máy đó), mã của việc và số vòng. Tên việc và đường dẫn dự án là chữ do máy kia tự viết; đưa chúng vào đây thì một máy bị chiếm
 // chen được một câu vào lời chủ dự án sẽ dán cho AI, mà AI coi lời đó là của chủ dự án. Mã của việc cũng do máy kia đặt, nhưng chỉ
 // gồm chữ thường, số và dấu gạch ngang, nhiều nhất 64 ký tự; lời nhắn nói rõ nó chỉ là mã để tra.
-const loiNhan = () => (R.may ? `Tôi trả lời xong trên DOC.LAB, phần của máy “${R.may.ten}”: việc mang mã “${R.viec.id}” (mã chỉ để tra), vòng ${R.vong.so}. Đọc bằng get_answers.`
-  : `Tôi trả lời xong trên DOC.LAB: việc “${R.viec.ten}”, vòng ${R.vong.so}. File câu trả lời: ${R.duAn}/${R.tepTraLoi}`);
+const loiNhan = () => (R.may ? T('Tôi trả lời xong trên DOC.LAB, phần của máy “{0}”: việc mang mã “{1}” (mã chỉ để tra), vòng {2}. Đọc bằng get_answers.', R.may.ten, R.viec.id, R.vong.so)
+  : T('Tôi trả lời xong trên DOC.LAB: việc “{0}”, vòng {1}. File câu trả lời: {2}', R.viec.ten, R.vong.so, `${R.duAn}/${R.tepTraLoi}`));
 function gui() {
   chotNhap();
   const dangViet = chotRieng();
   S.gui = Date.now(); suaSauGui = false; luu(true);
   const thieu = DL.filter(t => t.pa && S.chon[t.id] == null).map(t => t.nhan);   // câu chọn phương án tự thêm cũng là câu đã chọn
   const chuaThay = DL.filter(coMoi).map(t => t.nhan);   // AI vừa thêm phương án mà thẻ của nó chưa hiện ra trước mắt người đọc
-  $('bao-chep').textContent = 'Dán lời nhắn vào chat để AI đọc câu trả lời.' + (thieu.length ? ` Còn câu chưa chọn: ${thieu.join(', ')}.` : '') +
-    (chuaThay.length ? ` AI mới thêm phương án mà bạn chưa xem ở ${chuaThay.join(', ')}.` : '') +
-    (dangViet.length ? ` Phương án bạn đang viết ở ${dangViet.join(', ')} chưa có tên nên chưa được lưu.` : '');
+  $('bao-chep').textContent = T('Dán lời nhắn vào chat để AI đọc câu trả lời.') + (thieu.length ? T(' Còn câu chưa chọn: {0}.', thieu.join(', ')) : '') +
+    (chuaThay.length ? T(' AI mới thêm phương án mà bạn chưa xem ở {0}.', chuaThay.join(', ')) : '') +
+    (dangViet.length ? T(' Phương án bạn đang viết ở {0} chưa có tên nên chưa được lưu.', dangViet.join(', ')) : '');
   $('sau-gui').scrollIntoView({ block: 'nearest' });
 }
 function chepChu(chu, xong) {
@@ -496,11 +501,12 @@ function lopXem() {
   if (XEM.el) return;
   const el = XEM.el = document.createElement('div');
   el.id = 'xem-anh'; el.hidden = true;
-  el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); el.setAttribute('aria-label', 'Xem ảnh to');
-  el.innerHTML = '<img alt="" draggable="false"><div class="xa-thanh"><button data-xa="nho" aria-label="Thu nhỏ" title="Thu nhỏ (phím −)">−</button>' +
-    '<span class="xa-ti" aria-live="polite"></span><button data-xa="to" aria-label="Phóng to" title="Phóng to (phím +)">+</button>' +
-    '<button data-xa="vua" title="Vừa màn (phím 0)">Vừa màn</button><button data-xa="that" title="Cỡ thật của ảnh (phím 1)">Cỡ thật</button>' +
-    '<button data-xa="dong" title="Đóng (Esc)">Đóng</button></div>';
+  el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); el.setAttribute('aria-label', T('Xem ảnh to'));
+  el.innerHTML = '<img alt="" draggable="false"><div class="xa-thanh"><button data-xa="nho" data-t-aria-label="Thu nhỏ" data-t-title="Thu nhỏ (phím −)">−</button>' +
+    '<span class="xa-ti" aria-live="polite"></span><button data-xa="to" data-t-aria-label="Phóng to" data-t-title="Phóng to (phím +)">+</button>' +
+    '<button data-xa="vua" data-t-title="Vừa màn (phím 0)" data-t="Vừa màn"></button><button data-xa="that" data-t-title="Cỡ thật của ảnh (phím 1)" data-t="Cỡ thật"></button>' +
+    '<button data-xa="dong" data-t-title="Đóng (Esc)" data-t="Đóng"></button></div>';
+  dichTinh(el);
   document.body.appendChild(el);
   XEM.img = el.querySelector('img');
   XEM.img.addEventListener('load', khopXem);
@@ -594,7 +600,7 @@ function khiBam(e) {
   else if (d.chung) moNhap(id + '/chung', d.chung, '');
   else if (d.luu) {
     const oNhap = $('o-nhap');
-    if (S.nhap && oNhap && !oNhap.value.trim() && !S.nhap.anh.length) { oNhap.placeholder = 'Ô còn trống. Gõ vào đây rồi bấm lưu.'; oNhap.focus({ preventScroll: true }); }
+    if (S.nhap && oNhap && !oNhap.value.trim() && !S.nhap.anh.length) { oNhap.placeholder = T('Ô còn trống. Gõ vào đây rồi bấm lưu.'); oNhap.focus({ preventScroll: true }); }
     else chotNhap();
   }
   else if (d.bo) boNhap();
@@ -602,7 +608,7 @@ function khiBam(e) {
   else if (d.xoa) xoaGhi(+d.xoa, b);
   else if (d.boAnh) { S.nhap.anh.splice(+d.boAnh, 1); luu(); $('anh-nhap').innerHTML = veAnhNhap(); }
   else if (d.gui || b.id === 'gui') gui();
-  else if (b.id === 'chep-nhan') chepChu(loiNhan(), ok => { $('bao-chep').textContent = ok ? 'Đã chép lời nhắn. Quay lại chat và dán bằng Ctrl+V.' : 'Chưa chép được. Lời nhắn: ' + loiNhan(); });
+  else if (b.id === 'chep-nhan') chepChu(loiNhan(), ok => { $('bao-chep').textContent = ok ? T('Đã chép lời nhắn. Quay lại chat và dán bằng Ctrl+V.') : T('Chưa chép được. Lời nhắn: {0}', loiNhan()); });
 }
 function ganSuKien() {
   document.addEventListener('click', khiBam);
@@ -672,7 +678,7 @@ function giuChoNhin(chen) {
 }
 // Nội dung trang đã đổi dưới tay người đọc (không phải một phương án nối thêm): cửa sổ ngừng lưu thật, đúng như lời báo. Lựa chọn
 // và ghi chú bám theo số thứ tự của phương án và mã của khối; lưu tiếp lên một nội dung khác thì chúng bám nhầm chỗ.
-const baoSua = () => { lech = true; clearTimeout(hen); $('canh-lech').querySelector('b').textContent = 'AI vừa sửa nội dung của trang này.'; $('canh-lech').hidden = false; veTrangThai(); };
+const baoSua = () => { lech = true; clearTimeout(hen); { const b = $('canh-lech').querySelector('b'); b.dataset.t = 'AI vừa sửa nội dung của trang này.'; b.textContent = T(b.dataset.t); } $('canh-lech').hidden = false; veTrangThai(); };
 // Nội dung trang vừa đọc lại từ máy chủ. Thứ duy nhất được đổi trên một trang đã viết là phương án nối thêm vào cuối một câu (công
 // cụ add_option): chèn đúng các thẻ mới đó. Không vẽ lại thứ gì khác và không nạp lại trang, nên chữ đang gõ, con trỏ, vùng đang
 // bôi đen, ô đang mở và chỗ đang đọc còn nguyên. Số thứ tự và mã khối của các phương án có trước không đổi, nên lựa chọn và ghi
@@ -761,7 +767,7 @@ function hienTrangLuu() {
   k.className = 'khung-luu'; k.title = R.vong.ten; k.setAttribute('sandbox', chiDoc ? '' : 'allow-scripts'); k.src = '/api/html?' + thamSo();
   if (!R.may) return document.body.replaceChildren(k);
   const d = document.createElement('div');
-  d.className = 'thanh-luu'; d.textContent = `Trang HTML do AI ở máy ${R.may.ten} gửi lên${chiDoc ? ' (máy đã gỡ). Chỉ để đọc: chữ lệnh trong trang không chạy, và nút trong trang không phải nút của DOC.LAB.' : '. Nút trong trang là của trang đó, không phải nút của DOC.LAB.'}`;
+  d.className = 'thanh-luu'; d.textContent = T('Trang HTML do AI ở máy {0} gửi lên', R.may.ten) + (chiDoc ? T(' (máy đã gỡ). Chỉ để đọc: chữ lệnh trong trang không chạy, và nút trong trang không phải nút của DOC.LAB.') : T('. Nút trong trang là của trang đó, không phải nút của DOC.LAB.'));
   k.classList.add('duoi-thanh'); document.body.classList.add('co-thanh');
   document.body.replaceChildren(d, k);
 }
@@ -778,14 +784,30 @@ async function khoiDong() {
   if (khoa) { S.nhap = null; document.documentElement.classList.add('chi-xem'); }
   if (!TINH && window.parent !== window) document.documentElement.classList.add('trong-khung');   // tên trang đã có ở đầu ô của app
   $('ten-trang').textContent = `${R.viec.ten} · ${R.vong.ten}`; document.title = `${R.vong.ten} · DOC.LAB`;
-  if (TINH) { $('chu-doc').textContent = `Đây là bản lưu của vòng ${R.vong.so}, ghi lúc ${R.luc}. Muốn trả lời thì mở việc này trong DOC.LAB.`; $('canh-doc').hidden = false; }
-  else if (khoa) { $('chu-doc').textContent = `Vòng này đã đóng vì việc đã có vòng mới hơn (vòng ${R.moiNhat}). Trang chỉ để đọc.`; $('canh-doc').hidden = false; }
+  if (TINH || khoa) $('canh-doc').hidden = false;
   else $('tep-tra-loi').textContent = R.may ? R.may.tepTraLoi : `${R.duAn}/${R.tepTraLoi}`;
-  if (R.may) {   // dự án nằm ở một máy khác của chủ dự án: nêu tên máy đó và đường dẫn của dự án ở đó
-    $('noi-may').textContent = `Trang của AI ở máy ${R.may.ten}${R.may.daGo ? ' (máy đã gỡ khỏi DOC.LAB: không còn ai đọc câu trả lời)' : ''} · dự án ${R.may.duong}`; $('noi-may').hidden = false;
-    $('noi-gui').textContent = `Đã gửi. AI ở máy ${R.may.ten} đọc bằng công cụ; câu trả lời được lưu về thư mục dự án ở máy đó:`;
-  }
-  ve(); ganSuKien(); baoCuaSoMe();
+  if (R.may) $('noi-may').hidden = false;
+  veDau(); ve(); ganSuKien(); baoCuaSoMe();
   if (!TINH) noiKenh();
 }
-khoiDong().catch(e => { $('than').innerHTML = `<div class="hop canh"><p><b>Không mở được trang.</b> ${esc(e.message)}</p></div>`; });
+// Chữ của DOC.LAB ở đầu trang, vẽ lại được khi đổi ngôn ngữ.
+function veDau() {
+  dichTinh();
+  if (TINH) $('chu-doc').textContent = T('Đây là bản lưu của vòng {0}, ghi lúc {1}. Muốn trả lời thì mở việc này trong DOC.LAB.', R.vong.so, R.luc);
+  else if (khoa) $('chu-doc').textContent = T('Vòng này đã đóng vì việc đã có vòng mới hơn (vòng {0}). Trang chỉ để đọc.', R.moiNhat);
+  if (R.may) {   // dự án nằm ở một máy khác của chủ dự án: nêu tên máy đó và đường dẫn của dự án ở đó
+    $('noi-may').textContent = T('Trang của AI ở máy {0}', R.may.ten) + (R.may.daGo ? T(' (máy đã gỡ khỏi DOC.LAB: không còn ai đọc câu trả lời)') : '') + T(' · dự án {0}', R.may.duong);
+    $('noi-gui').textContent = T('Đã gửi. AI ở máy {0} đọc bằng công cụ; câu trả lời được lưu về thư mục dự án ở máy đó:', R.may.ten);
+  }
+}
+// Ngôn ngữ hay giao diện vừa đổi (ở cửa sổ app, hoặc hệ điều hành đổi sáng tối): giao diện thì chỉ đổi màu; ngôn ngữ thì vẽ lại chữ
+// của app. Ô đang gõ giữ chữ (S.nhap), lựa chọn và ghi chú nằm trong S nên vẽ lại không mất gì. Lớp xem ảnh dựng lại lần mở sau.
+apGiaoDien();
+ngheDoi(loai => {
+  apGiaoDien();
+  if (loai !== 'nn' || !R || !DL.length) return;
+  const oNhap = $('o-nhap'); if (oNhap && S.nhap) S.nhap.chu = oNhap.value;
+  if (XEM.el && XEM.el.hidden) { XEM.el.remove(); XEM.el = null; }
+  veDau(); veMucLuc(); ve();
+});
+khoiDong().catch(e => { $('than').innerHTML = `<div class="hop canh"><p><b>${T('Không mở được trang.')}</b> ${esc(e.message)}</p></div>`; });

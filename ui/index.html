@@ -9,39 +9,49 @@
 </head>
 <body>
 <div id="app">
-  <aside id="cot" aria-label="Danh mục">
+  <aside id="cot" aria-label="Danh mục" data-t-aria-label="Danh mục">
     <div class="cot-dau">
-      <div class="hang-ten"><b class="ten-app">DOC.LAB</b><span class="nho mo" id="so-trang"></span></div>
-      <p class="nho" id="bao-cot" role="status" hidden></p>
-      <div class="doi-xem" role="tablist" aria-label="Cách xem danh mục">
-        <button role="tab" data-xem="du-an" aria-selected="true">Theo dự án</button>
-        <button role="tab" data-xem="moi" aria-selected="false">Mới nhất</button>
+      <div class="hang-ten"><b class="ten-app">DOC.LAB</b><span class="nho mo" id="so-trang"></span>
+        <details class="cai-dat" id="cai-dat"><summary class="nut nho" data-t="Cài đặt">Cài đặt</summary>
+          <div class="cd-bang">
+            <label for="chon-nn" data-t="Ngôn ngữ">Ngôn ngữ</label>
+            <select id="chon-nn"><option value="tu-dong" data-t="Tự động (theo trình duyệt)">Tự động (theo trình duyệt)</option><option value="vi">Tiếng Việt</option><option value="en">English</option></select>
+            <p class="nho mo" data-t="Chỉ đổi chữ của app. Nội dung trang giữ nguyên tiếng AI viết.">Chỉ đổi chữ của app. Nội dung trang giữ nguyên tiếng AI viết.</p>
+            <label for="chon-gd" data-t="Giao diện">Giao diện</label>
+            <select id="chon-gd"><option value="sang" data-t="Sáng">Sáng</option><option value="toi" data-t="Tối">Tối</option><option value="theo-may" data-t="Theo máy">Theo máy</option></select>
+          </div>
+        </details>
       </div>
-      <input id="tim" type="search" placeholder="Tìm việc hoặc trang" aria-label="Tìm việc hoặc trang">
-      <select id="loc" aria-label="Lọc theo dự án" hidden></select>
+      <p class="nho" id="bao-cot" role="status" hidden></p>
+      <div class="doi-xem" role="tablist" aria-label="Cách xem danh mục" data-t-aria-label="Cách xem danh mục">
+        <button role="tab" data-xem="du-an" aria-selected="true" data-t="Theo dự án">Theo dự án</button>
+        <button role="tab" data-xem="moi" aria-selected="false" data-t="Mới nhất">Mới nhất</button>
+      </div>
+      <input id="tim" type="search" placeholder="Tìm việc hoặc trang" aria-label="Tìm việc hoặc trang" data-t-placeholder="Tìm việc hoặc trang" data-t-aria-label="Tìm việc hoặc trang">
+      <select id="loc" aria-label="Lọc theo dự án" data-t-aria-label="Lọc theo dự án" hidden></select>
     </div>
     <nav id="muc-luc"></nav>
   </aside>
   <main id="vung">
     <div class="thanh">
-      <button class="nut" id="an-cot" aria-pressed="false" title="Ẩn hoặc hiện cột danh mục">Ẩn danh mục</button>
+      <button class="nut" id="an-cot" aria-pressed="false" title="Ẩn hoặc hiện cột danh mục" data-t-title="Ẩn hoặc hiện cột danh mục">Ẩn danh mục</button>
       <span class="gian nho mo" id="bao" role="status"></span>
-      <button class="nut" id="chia" aria-pressed="false" title="Mở hai trang cạnh nhau, mỗi trang một nửa">Chia đôi</button>
+      <button class="nut" id="chia" aria-pressed="false" title="Mở hai trang cạnh nhau, mỗi trang một nửa" data-t-title="Mở hai trang cạnh nhau, mỗi trang một nửa">Chia đôi</button>
     </div>
     <div id="cac-o">
       <section class="o-trang" data-o="0">
-        <header class="o-dau"><button class="nut nho ve-ml">‹ Danh mục</button><span class="o-ten"></span><button class="nut nho" data-rieng="0" hidden>Cửa sổ riêng</button><button class="nut nho" data-dong="0" hidden>Đóng</button></header>
+        <header class="o-dau"><button class="nut nho ve-ml" data-t="‹ Danh mục">‹ Danh mục</button><span class="o-ten"></span><button class="nut nho" data-rieng="0" data-t="Cửa sổ riêng" hidden>Cửa sổ riêng</button><button class="nut nho" data-dong="0" data-t="Đóng" hidden>Đóng</button></header>
         <div class="o-than"><p class="trong"></p></div>
       </section>
       <section class="o-trang" data-o="1" hidden>
-        <header class="o-dau"><button class="nut nho ve-ml">‹ Danh mục</button><span class="o-ten"></span><button class="nut nho" data-rieng="1" hidden>Cửa sổ riêng</button><button class="nut nho" data-dong="1" hidden>Đóng</button></header>
+        <header class="o-dau"><button class="nut nho ve-ml" data-t="‹ Danh mục">‹ Danh mục</button><span class="o-ten"></span><button class="nut nho" data-rieng="1" data-t="Cửa sổ riêng" hidden>Cửa sổ riêng</button><button class="nut nho" data-dong="1" data-t="Đóng" hidden>Đóng</button></header>
         <div class="o-than"><p class="trong"></p></div>
       </section>
       <!-- Tấm phủ lúc đang kéo một trang. Đặt sau hai ô để không chen vào giữa chúng. -->
       <div id="tha" hidden>
         <div class="nua" data-nua="0"><span></span></div>
         <div class="nua" data-nua="1"><span></span></div>
-        <p class="tha-ngoai">Kéo ra ngoài cửa sổ rồi thả: trang mở ở cửa sổ riêng</p>
+        <p class="tha-ngoai" data-t="Kéo ra ngoài cửa sổ rồi thả: trang mở ở cửa sổ riêng">Kéo ra ngoài cửa sổ rồi thả: trang mở ở cửa sổ riêng</p>
       </div>
     </div>
   </main>

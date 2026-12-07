@@ -2,10 +2,11 @@
 // (hoặc một trang HTML lưu sẵn). Một trang cũng mở được ở cửa sổ riêng; đóng cửa sổ đó thì nó trở lại bình thường trong danh mục.
 // Màn hẹp (điện thoại, dưới 720 px): danh mục và trang là hai màn riêng, chỉ một ô trang, không chia đôi, không kéo thả,
 // không cửa sổ riêng. Phần bày biện nằm ở cuối style.css; ở đây chỉ có việc chuyển qua lại giữa hai màn.
+import { KHOA_GD, KHOA_NN, T, apGiaoDien, chonGD, chonNN, dichTinh, ghiNho, ngheDoi } from './chu.mjs';
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const api = duong => fetch(duong, { headers: { 'X-DocLab': '1' } }).then(async r => { const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(j.error || `máy chủ trả mã ${r.status}`); return j; });
-const TEN_TT = { 'cho-ban': 'Chờ bạn', 'cho-ai': 'Chờ AI', cu: 'Đã đóng', xem: 'Trang lưu' };
+const api = duong => fetch(duong, { headers: { 'X-DocLab': '1' } }).then(async r => { const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(j.error || T('máy chủ trả mã {0}', r.status)); return j; });
+const TEN_TT = { 'cho-ban': 'Chờ bạn', 'cho-ai': 'Chờ AI', cu: 'Đã đóng', xem: 'Trang lưu' };   // chữ gốc; hiện qua T()
 const NHO = 'doclab:cua-so';
 const boDau = s => String(s).normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/đ/g, 'd').replace(/Đ/g, 'D').toLowerCase();
 const luc = ms => { if (!ms) return ''; const d = new Date(ms), z = n => String(n).padStart(2, '0'); return `${z(d.getDate())}/${z(d.getMonth() + 1)} ${z(d.getHours())}:${z(d.getMinutes())}`; };
@@ -23,7 +24,7 @@ const kenh = new BroadcastChannel('doclab'); // kênh chung của mọi cửa s�
 
 function nho() { try { localStorage.setItem(NHO, JSON.stringify({ xem, chia, o: O.map(x => x.khoa), anCot: $('app').classList.contains('an-cot'), gap: [...gap] })); } catch { /* không nhớ được thì thôi */ } }
 let henBao = null, mat = false;   // mat: máy chủ không trả lời lần hỏi mục lục gần nhất
-const LOI_MAT = () => (XA ? 'Mất nối với DOC.LAB. Link mở từ xa có thể đã tắt hoặc hết hạn: nhờ AI bật lại và gửi link mới.' : 'Mất nối với máy chủ DOC.LAB. Mở lại app từ menu để nối lại; chữ đã gõ không mất.');
+const LOI_MAT = () => (XA ? T('Mất nối với DOC.LAB. Link mở từ xa có thể đã tắt hoặc hết hạn: nhờ AI bật lại và gửi link mới.') : T('Mất nối với máy chủ DOC.LAB. Mở lại app từ menu để nối lại; chữ đã gõ không mất.'));
 // Lời báo nằm ở thanh trên vùng trang; ở màn hẹp nó hiện cả ở màn danh mục (#bao-cot), vì lúc đó vùng trang đang cất đi.
 function datBao(chu) { $('bao').textContent = chu; $('bao-cot').textContent = chu; $('bao-cot').hidden = !chu; }
 function bao(chu) { viecCho = null; datBao(chu); clearTimeout(henBao); henBao = setTimeout(() => datBao(mat ? LOI_MAT() : ''), 6000); }
@@ -35,7 +36,7 @@ function lapDS() {
 }
 // Dự án nằm ở một máy khác của chủ dự án (máy chủ ghi `may`, tên máy đó, và `duongMay`, đường dẫn của dự án ở máy đó): chỗ nào nêu
 // tên dự án thì nêu kèm hai thứ này. Máy đã bị gỡ khỏi DOC.LAB thì ghi rõ. Dự án của chính máy này: chuỗi rỗng.
-const tenMay = x => (x.may ? `máy ${x.may}${x.daGo ? ' (đã gỡ)' : ''}` : '');
+const tenMay = x => (x.may ? T('máy {0}', x.may) + (x.daGo ? T(' (đã gỡ)') : '') : '');
 const dongMay = (x, lop) => (x.may ? `<span class="${lop}">${esc(tenMay(x))} · ${esc(x.duongMay)}</span>` : '');
 const tim1 = khoa => DS.find(x => x.khoa === khoa);
 const khop = x => (!tim || boDau(`${x.tenViec} ${x.v.ten} ${x.tenDuAn} ${x.may || ''}`).includes(boDau(tim)));
@@ -44,12 +45,12 @@ const conRieng = r => (r.w ? !r.w.closed : Date.now() - r.luc <= 5000);
 /* ───────── danh mục ───────── */
 function nutVong(x, phang) {
   const dangMo = O.some((o, i) => o.khoa === x.khoa && (i === 0 || chia)), oRieng = rieng.has(x.khoa);
-  const dem = x.v.loai === 'trang' ? `${x.v.daChon}/${x.v.soCau} câu đã chọn · ${x.v.soGhi} ghi chú` : 'chỉ để đọc';
+  const dem = x.v.loai === 'trang' ? T('{0}/{1} câu đã chọn · {2} ghi chú', x.v.daChon, x.v.soCau, x.v.soGhi) : T('chỉ để đọc');
   // Tên vòng đã mở đầu bằng "Vòng 3" thì dòng phụ không nhắc lại số vòng.
-  const phu = phang ? `${x.tenDuAn} · ${x.v.ten}` : (new RegExp(`^vòng\\s*${x.v.so}(\\D|$)`, 'i').test(x.v.ten) ? '' : `Vòng ${x.v.so} · `) + dem;
+  const phu = phang ? `${x.tenDuAn} · ${x.v.ten}` : (new RegExp(`^(vòng|round)\\s*${x.v.so}(\\D|$)`, 'i').test(x.v.ten) ? '' : T('Vòng {0} · ', x.v.so)) + dem;
   return `<button class="vong${dangMo ? ' dang-mo' : ''}" draggable="${!HEP.matches}" data-mo="${esc(x.khoa)}" title="${esc(x.tenViec + ' · ' + x.v.ten + (x.may ? ' · ' + tenMay(x) : ''))}">` +
     `<span class="v-ten">${esc(phang ? x.tenViec : x.v.ten)}</span>` +
-    `<span class="the ${oRieng ? 'rieng' : x.v.tinhTrang}">${oRieng ? 'Cửa sổ riêng' : TEN_TT[x.v.tinhTrang]}</span>` +
+    `<span class="the ${oRieng ? 'rieng' : x.v.tinhTrang}">${oRieng ? T('Cửa sổ riêng') : T(TEN_TT[x.v.tinhTrang])}</span>` +
     `<span class="v-phu">${esc(phu)}</span><span class="v-luc">${luc(x.v.sua)}</span>${phang ? dongMay(x, 'v-may') : ''}</button>`;
 }
 // `them`: một dòng nhỏ dưới tên nhóm (đã là HTML), dùng cho dự án nằm ở máy khác.
@@ -57,29 +58,29 @@ const nhom = (ma, lop, ten, dem, than, them = '') => `<details class="nhom ${lop
 function veMucLuc() {
   if (keo) { veLaiSauKeo = true; return; }   // đang kéo một dòng: vẽ lại lúc này sẽ gỡ mất chính dòng đang kéo
   const loc1 = DS.filter(khop);
-  $('so-trang').textContent = DS.length ? `${ML.duAn.reduce((n, d) => n + d.viec.length, 0)} việc, ${DS.length} trang` : '';
+  $('so-trang').textContent = DS.length ? T('{0} việc, {1} trang', ML.duAn.reduce((n, d) => n + d.viec.length, 0), DS.length) : '';
   $('loc').hidden = xem !== 'moi' || ML.duAn.length < 2;
-  $('loc').innerHTML = '<option value="">Mọi dự án</option>' + ML.duAn.map(d => `<option value="${esc(d.duong)}"${loc === d.duong ? ' selected' : ''}>${esc(d.ten + (d.may ? ` (${tenMay(d)})` : ''))}</option>`).join('');
+  $('loc').innerHTML = `<option value="">${T('Mọi dự án')}</option>` + ML.duAn.map(d => `<option value="${esc(d.duong)}"${loc === d.duong ? ' selected' : ''}>${esc(d.ten + (d.may ? ` (${tenMay(d)})` : ''))}</option>`).join('');
   let h = '';
-  if (!DS.length) h = '<p class="rong"><b>Chưa có trang nào.</b><br>Khi AI tạo trang đầu tiên cho một dự án, dự án đó hiện ở đây.</p>';
+  if (!DS.length) h = `<p class="rong"><b>${T('Chưa có trang nào.')}</b><br>${T('Khi AI tạo trang đầu tiên cho một dự án, dự án đó hiện ở đây.')}</p>`;
   else {
     // Việc đang chờ chủ dự án được ghim lên đầu, ở cả hai cách xem.
     const trongLoc = x => xem !== 'moi' || !loc || x.duAn === loc;
     const cho = loc1.filter(x => x.v.tinhTrang === 'cho-ban' && trongLoc(x)).sort((a, b) => b.v.sua - a.v.sua);
-    if (cho.length) h += nhom('ghim', 'ghim', 'Đang chờ bạn', cho.length, `<div class="ds-vong phang">${cho.map(x => nutVong(x, true)).join('')}</div>`);
+    if (cho.length) h += nhom('ghim', 'ghim', T('Đang chờ bạn'), cho.length, `<div class="ds-vong phang">${cho.map(x => nutVong(x, true)).join('')}</div>`);
     if (xem === 'moi') {
       // Các trang đang chờ đã nằm ở nhóm ghim phía trên; phần còn lại xếp theo lúc đổi gần nhất.
       const con = loc1.filter(x => x.v.tinhTrang !== 'cho-ban' && trongLoc(x)).sort((a, b) => b.v.sua - a.v.sua);
       h += `<div class="ds-vong phang">${con.map(x => nutVong(x, true)).join('')}</div>`;
-      if (loc1.length && !cho.length && !con.length) h += '<p class="rong">Dự án này chưa có trang nào khớp.</p>';
+      if (loc1.length && !cho.length && !con.length) h += `<p class="rong">${T('Dự án này chưa có trang nào khớp.')}</p>`;
     } else {
       for (const d of ML.duAn) {
         const viec = d.viec.map(v => ({ v, ds: loc1.filter(x => x.duAn === d.duong && x.viec === v.id).reverse() })).filter(k => k.ds.length).reverse();
         if (!viec.length) continue;
-        h += nhom('da:' + d.duong, 'du-an', d.ten, `${viec.length} việc`, viec.map(k => nhom(`v:${d.duong}|${k.v.id}`, 'viec', k.v.ten, `${k.ds.length} vòng`, `<div class="ds-vong">${k.ds.map(x => nutVong(x, false)).join('')}</div>`)).join(''), dongMay(d, 'n-may'));
+        h += nhom('da:' + d.duong, 'du-an', d.ten, T('{0} việc', viec.length), viec.map(k => nhom(`v:${d.duong}|${k.v.id}`, 'viec', k.v.ten, T('{0} vòng', k.ds.length), `<div class="ds-vong">${k.ds.map(x => nutVong(x, false)).join('')}</div>`)).join(''), dongMay(d, 'n-may'));
       }
     }
-    if (!loc1.length) h += '<p class="rong">Không có việc hay trang nào khớp chữ đang tìm.</p>';
+    if (!loc1.length) h += `<p class="rong">${T('Không có việc hay trang nào khớp chữ đang tìm.')}</p>`;
   }
   $('muc-luc').innerHTML = h;
   document.querySelectorAll('.doi-xem button').forEach(b => b.setAttribute('aria-selected', String(b.dataset.xem === xem)));
@@ -124,12 +125,12 @@ function veO(i) {
   el.hidden = i === 1 && !chia;
   el.classList.toggle('hoat', i === hoat);
   const tenO = el.querySelector('.o-ten');
-  tenO.textContent = x ? `${x.tenViec} · ${x.v.ten}${x.v.loai === 'trang' ? '' : ' (trang lưu, chỉ để đọc)'}${x.may ? ` · ${tenMay(x)}` : ''}` : 'Chưa mở trang nào';
+  tenO.textContent = x ? `${x.tenViec} · ${x.v.ten}${x.v.loai === 'trang' ? '' : T(' (trang lưu, chỉ để đọc)')}${x.may ? ` · ${tenMay(x)}` : ''}` : T('Chưa mở trang nào');
   tenO.title = x ? tenO.textContent + (x.may ? ` · ${x.duongMay}` : '') : '';
   el.querySelectorAll('[data-rieng], [data-dong]').forEach(b => { b.hidden = !x; });
   el.querySelector('.o-dau').draggable = !!x && !HEP.matches;
   const src = x ? duongTrang(x) : '', cu = than.querySelector('iframe');
-  if (!x) than.innerHTML = `<p class="trong">${chia ? 'Bấm một trang trong danh mục để mở ở ô này.' : 'Bấm một trang trong danh mục để đọc.'}</p>`;
+  if (!x) than.innerHTML = `<p class="trong">${chia ? T('Bấm một trang trong danh mục để mở ở ô này.') : T('Bấm một trang trong danh mục để đọc.')}</p>`;
   else if (!cu || cu.dataset.src !== src) {
     // Trang HTML lưu sẵn chạy không có nguồn gốc riêng: nó không gọi được máy chủ của app và không đọc được dữ liệu của cửa sổ này.
     than.innerHTML = `<iframe title="${esc(x.v.ten)}" data-src="${esc(src)}" src="${esc(src)}"${quaTrang(x) ? '' : ' sandbox="allow-scripts"'}></iframe>`;
@@ -151,7 +152,7 @@ function mo(khoa, i = hoat) {
   const r = rieng.get(khoa);
   if (r && conRieng(r)) {   // trang đang ở cửa sổ riêng: đưa cửa sổ đó lên, không mở bản thứ hai
     if (r.w) r.w.focus(); else kenh.postMessage({ goi: khoa });
-    bao('Trang này đang mở ở một cửa sổ riêng.'); return;
+    bao(T('Trang này đang mở ở một cửa sổ riêng.')); return;
   }
   const khac = O.findIndex((o, j) => o.khoa === khoa && j !== i && (j === 0 || chia));
   if (khac >= 0) { datHoat(khac); vaoTrang(); return; }   // trang đã mở ở ô kia: chuyển sang ô đó, không mở hai lần
@@ -164,7 +165,7 @@ function datChia(bat) {
   if (!chia) { if (hoat === 1 && O[1].khoa) O[0].khoa = O[1].khoa; O[1].khoa = null; hoat = 0; }
   else if (!O[1].khoa) hoat = 1;
   $('cac-o').classList.toggle('hai', chia); $('chia').setAttribute('aria-pressed', String(chia));
-  $('chia').textContent = chia ? 'Bỏ chia đôi' : 'Chia đôi';
+  $('chia').textContent = chia ? T('Bỏ chia đôi') : T('Chia đôi');
   veO(0); veO(1); veMucLuc(); nho();
 }
 // Tách trang ra cửa sổ riêng. Trong danh mục nó mang nhãn "Cửa sổ riêng" cho tới khi cửa sổ đó đóng.
@@ -176,7 +177,7 @@ function tachKhoa(khoa) {
   // giờ là trang của chính cửa sổ, nên chữ lệnh trong nó không đưa được cửa sổ sang địa chỉ khác.
   const w = window.open(`/trang.html?duAn=${encodeURIComponent(x.duAn)}&viec=${encodeURIComponent(x.viec)}&vong=${x.v.so}`, 'doclab-' + boDau(`${x.viec}-${x.v.so}`).replace(/[^a-z0-9-]/g, ''), 'popup,width=1180,height=940');
   // Trình duyệt chỉ cho mở cửa sổ ngay sau một lần bấm. Kéo lâu quá vài giây thì nó chặn: đưa ra một nút để bấm.
-  if (!w) { baoNut('Trình duyệt chưa cho mở cửa sổ mới.', 'Bấm vào đây để mở', () => tachKhoa(khoa)); return; }
+  if (!w) { baoNut(T('Trình duyệt chưa cho mở cửa sổ mới.'), T('Bấm vào đây để mở'), () => tachKhoa(khoa)); return; }
   rieng.set(khoa, { w, luc: Date.now() });
   O.forEach((o, i) => { if (o.khoa === khoa) { o.khoa = null; veO(i); } });
   veMucLuc(); nho();
@@ -221,8 +222,8 @@ document.addEventListener('dragstart', e => {
   e.dataTransfer.effectAllowed = 'move';
   e.dataTransfer.setData('application/x-doclab', khoa);   // kiểu riêng: thả nhầm vào app khác thì app đó không nhận gì
   const chu = $('tha').querySelectorAll('.nua span');
-  chu[0].textContent = chia ? 'Thả vào đây: mở ở ô trái' : 'Thả vào đây: mở ở ô này';
-  chu[1].textContent = chia ? 'Thả vào đây: mở ở ô phải' : 'Thả vào đây: chia đôi, mở ở bên phải';
+  chu[0].textContent = chia ? T('Thả vào đây: mở ở ô trái') : T('Thả vào đây: mở ở ô này');
+  chu[1].textContent = chia ? T('Thả vào đây: mở ở ô phải') : T('Thả vào đây: chia đôi, mở ở bên phải');
   setTimeout(() => { if (keo) $('tha').hidden = false; }, 0);   // hiện tấm phủ sau khi lần kéo đã bắt đầu; đổi trang ngay trong dragstart có thể làm hỏng lần kéo
 });
 // Con trỏ còn trong cửa sổ thì dragover đến đều đặn. Rời cửa sổ: một dragleave không có nơi đến, rồi không còn dragover nào nữa.
@@ -263,7 +264,7 @@ document.addEventListener('click', e => {
   else if (d.rieng) tach(+d.rieng);
   else if (d.dong) dong(+d.dong);
   else if (b.id === 'chia') datChia(!chia);
-  else if (b.id === 'an-cot') { const an = $('app').classList.toggle('an-cot'); b.setAttribute('aria-pressed', String(an)); b.textContent = an ? 'Hiện danh mục' : 'Ẩn danh mục'; nho(); }
+  else if (b.id === 'an-cot') { const an = $('app').classList.toggle('an-cot'); b.setAttribute('aria-pressed', String(an)); b.textContent = an ? T('Hiện danh mục') : T('Ẩn danh mục'); nho(); }
 });
 $('tim').addEventListener('input', e => { tim = e.target.value.trim(); veMucLuc(); });
 $('loc').addEventListener('change', e => { loc = e.target.value; veMucLuc(); });
@@ -295,12 +296,28 @@ es.onerror = () => { const vuaDut = luongSong(); ngheLuc = 0; if (vuaDut) napMuc
 setInterval(() => { if (!luongSong() && !document.hidden) napMucLuc(); }, 10000);
 document.addEventListener('visibilitychange', () => { if (!document.hidden && !luongSong()) napMucLuc(); });
 
+/* ───────── cài đặt: ngôn ngữ và giao diện ───────── */
+// Hai ô chọn ở đầu cột danh mục. Lựa chọn lưu trong trình duyệt của thiết bị này (ui/chu.mjs); các trang trong ô và ở cửa sổ riêng
+// nhận sự kiện "storage" và đổi theo. Đổi ngôn ngữ thì vẽ lại chữ của cửa sổ app tại chỗ, không nạp lại trang nào.
+function veChuApp() {
+  apGiaoDien(); dichTinh();
+  $('chia').textContent = chia ? T('Bỏ chia đôi') : T('Chia đôi');
+  $('an-cot').textContent = $('app').classList.contains('an-cot') ? T('Hiện danh mục') : T('Ẩn danh mục');
+  if (!mat) datBao(''); else datBao(LOI_MAT());
+  veMucLuc(); veO(0); veO(1);
+}
+$('chon-nn').value = chonNN(); $('chon-gd').value = chonGD();
+$('chon-nn').addEventListener('change', e => { ghiNho(KHOA_NN, e.target.value); veChuApp(); });
+$('chon-gd').addEventListener('change', e => { ghiNho(KHOA_GD, e.target.value); apGiaoDien(); });
+ngheDoi(loai => { $('chon-nn').value = chonNN(); $('chon-gd').value = chonGD(); if (loai === 'nn') veChuApp(); else apGiaoDien(); });
+apGiaoDien(); dichTinh();
+
 /* ───────── khởi động ───────── */
 (async () => {
   let cu = {}; try { cu = JSON.parse(localStorage.getItem(NHO) || '{}') || {}; } catch { /* bắt đầu sạch */ }
   if (cu.xem === 'moi') xem = 'moi';
   for (const n of cu.gap || []) gap.add(n);
-  if (cu.anCot) { $('app').classList.add('an-cot'); $('an-cot').setAttribute('aria-pressed', 'true'); $('an-cot').textContent = 'Hiện danh mục'; }
+  if (cu.anCot) { $('app').classList.add('an-cot'); $('an-cot').setAttribute('aria-pressed', 'true'); $('an-cot').textContent = T('Hiện danh mục'); }
   kenh.postMessage({ co: 'app' });
   await napMucLuc();
   const q = new URLSearchParams(location.search), co = k => k && tim1(k);

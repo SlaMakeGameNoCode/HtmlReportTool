@@ -10,10 +10,11 @@ const MIME = { '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.png': 'image/png',
 let khuon = null; // the page's parts, read once per process
 async function docKhuon() {
   if (khuon) return khuon;
-  const [html, css, khoi, js] = await Promise.all(['trang.html', 'trang.css', 'khoi.mjs', 'trang.js'].map(f => fsp.readFile(path.join(UI, f), 'utf8')));
-  // One script: the shared block list without its "export" words, then the page script without its import line.
-  const script = khoi.replace(/^export /gm, '') + '\n' + js.replace(/^import .*$/m, '');
-  if (/^(import|export) /m.test(script)) throw new Error('ui/trang.js or ui/khoi.mjs has an import or export this builder does not expect');
+  const [html, css, khoi, chu, js] = await Promise.all(['trang.html', 'trang.css', 'khoi.mjs', 'chu.mjs', 'trang.js'].map(f => fsp.readFile(path.join(UI, f), 'utf8')));
+  // One script: the shared block list and the interface words (language, theme) without their "export" words, then the page
+  // script without its import lines.
+  const script = khoi.replace(/^export /gm, '') + '\n' + chu.replace(/^export /gm, '') + '\n' + js.replace(/^import .*$/gm, '');
+  if (/^(import|export) /m.test(script)) throw new Error('ui/trang.js, ui/khoi.mjs or ui/chu.mjs has an import or export this builder does not expect');
   const LINK = '<link rel="stylesheet" href="trang.css">', SCRIPT = '<script type="module" src="trang.js"></script>', TITLE = '<title>DOC.LAB</title>';
   const ICON = '<link rel="icon" href="icon.svg">\n';   // the copy stands alone as one file: the link to the app's icon stays out of it
   const dau = html.indexOf(LINK), cuoi = html.indexOf(SCRIPT);
