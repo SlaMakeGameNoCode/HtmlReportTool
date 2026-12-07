@@ -59,7 +59,11 @@ function ghi() {
 const hetHan = () => { let doi = false; for (const [id, c] of Object.entries(tt.cho)) if (!(Date.now() - c.luc < CHO_HAN)) { delete tt.cho[id]; doi = true; } if (doi) ghi(); };
 
 /* ───────── who is calling ───────── */
-const lenhTS = () => (process.env.PATH || '').split(path.delimiter).filter(Boolean).map(d => path.join(d, 'tailscale')).find(f => { try { fs.accessSync(f, fs.constants.X_OK); return fs.statSync(f).isFile(); } catch { return false; } });
+// The tailscale command: a file of that name on PATH. Windows: tailscale.exe, on PATH or where its installer puts it (Program Files\
+// Tailscale; a server started from a terminal opened before Tailscale was installed has no such PATH entry yet).
+const WIN = process.platform === 'win32';
+const lenhTS = () => [...(process.env.PATH || '').split(path.delimiter).filter(Boolean).map(d => path.join(d, WIN ? 'tailscale.exe' : 'tailscale')), ...(WIN ? ['ProgramFiles', 'ProgramW6432'].filter(b => process.env[b]).map(b => path.join(process.env[b], 'Tailscale', 'tailscale.exe')) : [])]
+  .find(f => { try { fs.accessSync(f, fs.constants.X_OK); return fs.statSync(f).isFile(); } catch { return false; } });
 const ts = (...a) => new Promise(xong => { const l = lenhTS(); if (!l) return xong(null); execFile(l, a, { timeout: 5000, encoding: 'utf8', windowsHide: true }, (e, ra) => xong(e ? null : String(ra))); });
 const chu = (v, dai, bo) => String(v ?? '').replace(bo, '').slice(0, dai);
 const quen = new Map();   // address → { p: the device there (null: whois does not know the address, or did not answer), het }

@@ -63,14 +63,19 @@ function server(method, p, payload) {
 const viewer = async () => { const s = await server('GET', '/api/status'); return s && s.app === 'DOC.LAB' ? s : null; };
 const pause = ms => new Promise(r => setTimeout(r, ms));
 const detached = (cmd, args, hide = true) => spawn(cmd, args, { detached: true, stdio: 'ignore', windowsHide: hide }).on('error', () => {}).unref();
-// The launcher script (bin/doc-lab) starts the server and opens an app window. It is a Linux shell script: elsewhere
-// open_viewer starts the server itself and opens the page in the default browser. DOCLAB_LAUNCH names another launcher;
-// DOCLAB_BROWSER names the command that opens a URL.
+// The launcher (the doc-lab command) starts the server and opens an app window, as [program, arguments]. Linux: the shell script
+// bin/doc-lab. Windows: the same command written for Node (bin/doc-lab.mjs, or the installed ~/.local/bin/doc-lab.mjs, which carries
+// this machine's folders), run by this very Node. Elsewhere open_viewer starts the server itself and opens the page in the default
+// browser. DOCLAB_LAUNCH names another launcher; DOCLAB_BROWSER names the command that opens a URL.
 function findLauncher() {
-  if (process.env.DOCLAB_LAUNCH) return process.env.DOCLAB_LAUNCH;
+  if (process.env.DOCLAB_LAUNCH) return [process.env.DOCLAB_LAUNCH, []];
+  if (process.platform === 'win32') { const f = [path.join(os.homedir(), '.local', 'bin', 'doc-lab.mjs'), path.join(S.APP_ROOT, 'bin', 'doc-lab.mjs')].find(x => fs.existsSync(x)); return f ? [process.execPath, [f]] : null; }
   if (process.platform !== 'linux') return null;
-  return [path.join(os.homedir(), '.local', 'bin', 'doc-lab'), path.join(S.APP_ROOT, 'bin', 'doc-lab')].find(f => fs.existsSync(f)) || null;
+  const f = [path.join(os.homedir(), '.local', 'bin', 'doc-lab'), path.join(S.APP_ROOT, 'bin', 'doc-lab')].find(x => fs.existsSync(x));
+  return f ? [f, []] : null;
 }
+// Windows: a machine the installer set up as a secondary (máy phụ) has no server and no window of its own.
+const kieuPhu = () => { try { return JSON.parse(fs.readFileSync(path.join(S.DATA, 'cai-dat.json'), 'utf8')).kieu === 'phu'; } catch { return false; } };
 /** The command that opens `url` in the default browser, as [program, arguments]; null when there is none for this URL. No shell
  *  takes part on any system. On Windows that matters: `cmd /c start` reads "&" and "%xx" in an address as its own syntax (the rest
  *  of the address is cut off, and what follows an "&" runs as a command). There the system's own URL handler is started straight,
@@ -173,18 +178,18 @@ export const IMPL = {
     if (args.job) { const meta = await S.readViec(project, args.job); if (args.round != null) { round = S.checkSo(args.round); if (!meta.vong.some(v => v.so === round)) throw new S.DocError(`job "${args.job}" has no round ${round}`, 'NOT_FOUND'); } }
     const p = await phu();
     if (p) return p.moTrang(project, args.job ?? null, round, openInBrowser);   // no window and no server on this machine: the page opens where the main machine shows it
-    // Windows: the app's server and window do not run there yet, only the máy phụ does. So nothing is started on a Windows machine
-    // that has not joined a main machine (a server somebody runs there by hand is used as on any system).
-    if (process.platform === 'win32' && !process.env.DOCLAB_LAUNCH && !(await viewer())) throw new S.DocError('The DOC.LAB window does not run on Windows yet, and this machine has not joined the DOC.LAB of a main machine, so there is nowhere to show the page. It is saved in the project folder. Join this machine first: doc-lab cai-dat noi <tên máy chính> (the pages written here go up then).');
+    // Windows: a machine installed as a secondary that has not joined a main machine yet has no window to show the page in. Nothing
+    // is started there (a server somebody runs there by hand is used as on any system).
+    if (process.platform === 'win32' && !process.env.DOCLAB_LAUNCH && kieuPhu() && !(await viewer())) throw new S.DocError('This machine is set up as a secondary DOC.LAB machine and has not joined the DOC.LAB of a main machine yet, so there is nowhere to show the page. It is saved in the project folder. Join this machine first: doc-lab cai-dat noi <tên máy chính> (the pages written here go up then).');
     await S.rememberProject(project);
     const launcher = findLauncher(), serverFile = path.join(S.APP_ROOT, 'app', 'server.mjs'), page = `http://127.0.0.1:${S.PORT}/`;
-    const byHand = launcher ? `"${launcher}"` : `node "${serverFile}"  (then open ${page} in a browser)`;
+    const byHand = launcher ? (process.platform === 'win32' && !process.env.DOCLAB_LAUNCH ? 'doc-lab' : `"${launcher[0]}"`) : `node "${serverFile}"  (then open ${page} in a browser)`;
     const start = async () => {
       let s = await viewer();
       if (s && s.windows) return s;
       if (Date.now() - launchedAt > 30000) {
         launchedAt = Date.now();
-        if (launcher) detached(launcher, []);
+        if (launcher) detached(launcher[0], launcher[1]);
         else {
           if (!s) { detached(process.execPath, [serverFile]); for (let i = 0; i < 40 && !s; i++) { await pause(250); s = await viewer(); } }
           if (!s) throw new S.DocError(`DOC.LAB did not start on port ${S.PORT}. Ask the owner to run: ${byHand}`);
