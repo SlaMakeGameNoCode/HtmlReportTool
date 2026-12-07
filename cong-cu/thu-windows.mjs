@@ -775,6 +775,15 @@ kiem('cài lại trên máy chính đã cài: không việc nào phải làm, kh
 let k; [k, ms] = await dongHo(() => CW.dl(['--no-open'])); x = await ttC();
 ghiChu(`doc-lab --no-open gọi với đầu ra đọc qua ống (như một phiên AI gọi lệnh): xong sau ${ms} ms`);
 kiem('doc-lab --no-open: bật máy chủ tách khỏi lệnh (lệnh thoát, máy chủ vẫn chạy), in địa chỉ; lệnh không bị giữ lại bởi máy chủ nó vừa bật', k.ma === 0 && k.ra.trim() === `DOC.LAB đang chạy ở ${URL_C}` && x?.app === 'DOC.LAB' && x.pid > 0 && ms < 20000, [k.ma, k.ra + k.loi, x, ms]);
+if (THAT) {
+  // Không phải một phép thử: trình duyệt thật của máy thử (Program Files thật), mở bằng lệnh doc-lab, có nối được cửa sổ app tới máy
+  // chủ không (máy chủ đếm cửa sổ đang nghe luồng sự kiện). Máy thử của GitHub có thể không cho trình duyệt hiện cửa sổ.
+  const tdThat = { GIA_KHONG_MO: '', ProgramFiles: process.env.ProgramFiles || '', 'ProgramFiles(x86)': process.env['ProgramFiles(x86)'] || '', ProgramW6432: process.env.ProgramW6432 || '' };
+  k = await CW.dl([], tdThat); const tdDung = voiTrinhDuyet(CW, '(chrome|msedge|brave)').at(-1)?.tep || 'không thấy';
+  x = await cho(async () => { const t = await ttC(); return t?.windows >= 1 ? t : null; }, 45000, 'cửa sổ app nối tới').catch(() => null);
+  ghiChu(`trình duyệt thật (${tdDung}), mở bằng doc-lab ở chế độ app: ${x ? `cửa sổ app đã nối tới máy chủ (${x.windows} cửa sổ)` : 'không cửa sổ nào nối tới trong 45 giây'}; lệnh trả mã ${k.ma}`);
+  spawnSync(PS, ['-NoProfile', '-NonInteractive', '-EncodedCommand', Buffer.from("Get-CimInstance Win32_Process | Where-Object { $_.CommandLine -like ('*' + $env:DL_HS + '*') } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }", 'utf16le').toString('base64')], { env: { ...process.env, DL_HS: path.join(CW.duLieu, 'trinh-duyet') }, timeout: 60000, windowsHide: true });
+}
 datChrome(); CW.xoaNK(); k = await CW.dl([]); x = voiTrinhDuyet(CW, 'chrome');
 kiem('doc-lab: mở cửa sổ app bằng Chrome ở chế độ app, ở địa chỉ kết thúc bằng DOC.LAB, với hồ sơ riêng trong thư mục dữ liệu; cửa sổ không bị ẩn; không qua shell',
   k.ma === 0 && x.length === 1 && x[0].ham === 'spawn' && x[0].ts[0] === `--app=${URL_C}DOC.LAB` && x[0].ts.includes(`--user-data-dir=${path.join(CW.duLieu, 'trinh-duyet')}`) && x[0].ts.includes('--no-first-run') && x[0].an === false && !CW.soSpawn().some(quaShell), [k.ra + k.loi, CW.soSpawn()]);
