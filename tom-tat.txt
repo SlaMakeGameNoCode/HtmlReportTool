@@ -1,0 +1,8 @@
+node22 · thu-windows: mã thoát 0, 144 giây · ĐẠT: 116 phép thử máy phụ Windows (Windows thật).
+node22 · thu-kho: mã thoát 0, 2 giây · ĐẠT: 69 phép thử phần ghi file.
+node22 · thu-cho-gui: mã thoát 0, 18 giây · ĐẠT: 11 phép thử đánh thức phiên Claude Code.
+do-hook · Git Bash: mã thoát 0; stderr: (trống) · cmd.exe: mã thoát 0; stderr: (trống) · đối chứng (file không có), Git Bash: mã thoát 1
+claude-that · thu-windows: mã thoát 0, 13 giây · ĐẠT: 7 phép thử máy phụ Windows với Claude Code thật.
+node20 · thu-windows: mã thoát 0, 129 giây · ĐẠT: 116 phép thử máy phụ Windows (Windows thật).
+node20 · thu-kho: mã thoát 0, 2 giây · ĐẠT: 69 phép thử phần ghi file.
+đột biến (node20, node v20.20.2) · 4 đột biến, 0 cái không bị bắt (xem dot-bien.node20.log)

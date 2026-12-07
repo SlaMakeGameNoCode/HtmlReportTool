@@ -1,0 +1,30 @@
+A ((goto) 2>nul & "%N%" "%~dp0t.mjs" %*) · cmd /c · thuong: mã 7, ra "node: 2 tham so", lỗi "", file còn: true
+A ((goto) 2>nul & "%N%" "%~dp0t.mjs" %*) · PowerShell · thuong: mã 7, ra "node: 2 tham so", lỗi "", file còn: true
+A ((goto) 2>nul & "%N%" "%~dp0t.mjs" %*) · call từ file .cmd khác · thuong: mã 7, ra "node: 2 tham so\nsau call: 7", lỗi "", file còn: true
+A ((goto) 2>nul & "%N%" "%~dp0t.mjs" %*) · cmd /c · xoa: mã 7, ra "node: 2 tham so", lỗi "", file còn: false
+A ((goto) 2>nul & "%N%" "%~dp0t.mjs" %*) · PowerShell · xoa: mã 7, ra "node: 2 tham so", lỗi "", file còn: false
+A ((goto) 2>nul & "%N%" "%~dp0t.mjs" %*) · call từ file .cmd khác · xoa: mã 7, ra "node: 2 tham so\nsau call: 7", lỗi "", file còn: false
+B ("%N%" "%~dp0t.mjs" %* & exit /b) · cmd /c · thuong: mã 0, ra "node: 2 tham so", lỗi "", file còn: true
+B ("%N%" "%~dp0t.mjs" %* & exit /b) · PowerShell · thuong: mã 0, ra "node: 2 tham so", lỗi "", file còn: true
+B ("%N%" "%~dp0t.mjs" %* & exit /b) · call từ file .cmd khác · thuong: mã 7, ra "node: 2 tham so\nsau call: 7", lỗi "", file còn: true
+B ("%N%" "%~dp0t.mjs" %* & exit /b) · cmd /c · xoa: mã 1, ra "node: 2 tham so", lỗi "The batch file cannot be found.\r\nThe batch file cannot be found.", file còn: false
+B ("%N%" "%~dp0t.mjs" %* & exit /b) · PowerShell · xoa: mã 1, ra "node: 2 tham so", lỗi "The batch file cannot be found.\r\nThe batch file cannot be found.", file còn: false
+B ("%N%" "%~dp0t.mjs" %* & exit /b) · call từ file .cmd khác · xoa: mã 1, ra "node: 2 tham so\nsau call: 1", lỗi "The batch file cannot be found.\r\nThe batch file cannot be found.", file còn: false
+C ("%N%" "%~dp0t.mjs" %* ⏎ exit /b %ERRORLEVEL%) · cmd /c · thuong: mã 7, ra "node: 2 tham so", lỗi "", file còn: true
+C ("%N%" "%~dp0t.mjs" %* ⏎ exit /b %ERRORLEVEL%) · PowerShell · thuong: mã 7, ra "node: 2 tham so", lỗi "", file còn: true
+C ("%N%" "%~dp0t.mjs" %* ⏎ exit /b %ERRORLEVEL%) · call từ file .cmd khác · thuong: mã 7, ra "node: 2 tham so\nsau call: 7", lỗi "", file còn: true
+C ("%N%" "%~dp0t.mjs" %* ⏎ exit /b %ERRORLEVEL%) · cmd /c · xoa: mã 1, ra "node: 2 tham so", lỗi "The batch file cannot be found.", file còn: false
+C ("%N%" "%~dp0t.mjs" %* ⏎ exit /b %ERRORLEVEL%) · PowerShell · xoa: mã 1, ra "node: 2 tham so", lỗi "The batch file cannot be found.", file còn: false
+C ("%N%" "%~dp0t.mjs" %* ⏎ exit /b %ERRORLEVEL%) · call từ file .cmd khác · xoa: mã 1, ra "node: 2 tham so\nsau call: 1", lỗi "The batch file cannot be found.", file còn: false
+D ("%N%" "%~dp0t.mjs" %*) · cmd /c · thuong: mã 7, ra "node: 2 tham so", lỗi "", file còn: true
+D ("%N%" "%~dp0t.mjs" %*) · PowerShell · thuong: mã 7, ra "node: 2 tham so", lỗi "", file còn: true
+D ("%N%" "%~dp0t.mjs" %*) · call từ file .cmd khác · thuong: mã 7, ra "node: 2 tham so\nsau call: 7", lỗi "", file còn: true
+D ("%N%" "%~dp0t.mjs" %*) · cmd /c · xoa: mã 1, ra "node: 2 tham so", lỗi "The batch file cannot be found.", file còn: false
+D ("%N%" "%~dp0t.mjs" %*) · PowerShell · xoa: mã 1, ra "node: 2 tham so", lỗi "The batch file cannot be found.", file còn: false
+D ("%N%" "%~dp0t.mjs" %*) · call từ file .cmd khác · xoa: mã 1, ra "node: 2 tham so\nsau call: 1", lỗi "The batch file cannot be found.", file còn: false
+E ("%N%" "%~dp0t.mjs" %* & call exit /b %%ERRORLEVEL%%) · cmd /c · thuong: mã 7, ra "node: 2 tham so", lỗi "", file còn: true
+E ("%N%" "%~dp0t.mjs" %* & call exit /b %%ERRORLEVEL%%) · PowerShell · thuong: mã 7, ra "node: 2 tham so", lỗi "", file còn: true
+E ("%N%" "%~dp0t.mjs" %* & call exit /b %%ERRORLEVEL%%) · call từ file .cmd khác · thuong: mã 7, ra "node: 2 tham so\nsau call: 7", lỗi "", file còn: true
+E ("%N%" "%~dp0t.mjs" %* & call exit /b %%ERRORLEVEL%%) · cmd /c · xoa: mã 1, ra "node: 2 tham so", lỗi "The batch file cannot be found.\r\nThe batch file cannot be found.", file còn: false
+E ("%N%" "%~dp0t.mjs" %* & call exit /b %%ERRORLEVEL%%) · PowerShell · xoa: mã 1, ra "node: 2 tham so", lỗi "The batch file cannot be found.\r\nThe batch file cannot be found.", file còn: false
+E ("%N%" "%~dp0t.mjs" %* & call exit /b %%ERRORLEVEL%%) · call từ file .cmd khác · xoa: mã 1, ra "node: 2 tham so\nsau call: 1", lỗi "The batch file cannot be found.\r\nThe batch file cannot be found.", file còn: false

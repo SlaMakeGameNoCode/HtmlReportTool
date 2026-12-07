@@ -1,0 +1,7 @@
+commit 90189587da73ea8e3aafd6116dfa82844e668f38
+nhánh thu-windows/may-chinh-3
+hệ Windows_NT 10.0.26100 x64
+git git version 2.56.1.windows.1
+node22: node v22.23.5
+claude-that: node v22.23.5
+node20: node v20.20.2

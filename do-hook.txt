@@ -1,0 +1,4 @@
+lệnh hook: C:/hostedtoolcache/windows/node/22.23.5/x64/node.exe D:/a/HtmlReportTool/HtmlReportTool/app/cho-gui.mjs
+Git Bash: mã thoát 0; stderr: (trống)
+cmd.exe: mã thoát 0; stderr: (trống)
+đối chứng (file không có), Git Bash: mã thoát 1

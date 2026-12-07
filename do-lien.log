@@ -1,0 +1,14 @@
+node22 (node v22.23.5) · xoá một tên thứ hai của chính node.exe đang chạy: được
+node22 (node v22.23.5) · xoá một tên thứ hai của một bản sao node.exe khi không tiến trình nào chạy từ bản sao: được
+node22 (node v22.23.5) · một tiến trình đang chạy từ tên số 2 của bản sao; xoá tên số 3: được
+node22 (node v22.23.5) · xoá chính tên số 2, tên mà tiến trình đó chạy từ: được
+node22 (node v22.23.5) · xoá bản sao, tên cuối cùng còn lại nếu các tên kia đã xoá được: không (EPERM)
+node22 (node v22.23.5) · fs.rmSync cả thư mục trong lúc tiến trình đó còn chạy: không (EPERM); thư mục còn: true
+node22 (node v22.23.5) · sau khi tiến trình đó thoát, fs.rmSync cả thư mục: được; thư mục còn: false
+node20 (node v20.20.2) · xoá một tên thứ hai của chính node.exe đang chạy: không (EPERM)
+node20 (node v20.20.2) · xoá một tên thứ hai của một bản sao node.exe khi không tiến trình nào chạy từ bản sao: được
+node20 (node v20.20.2) · một tiến trình đang chạy từ tên số 2 của bản sao; xoá tên số 3: không (EPERM)
+node20 (node v20.20.2) · xoá chính tên số 2, tên mà tiến trình đó chạy từ: không (EPERM)
+node20 (node v20.20.2) · xoá bản sao, tên cuối cùng còn lại nếu các tên kia đã xoá được: không (EPERM)
+node20 (node v20.20.2) · fs.rmSync cả thư mục trong lúc tiến trình đó còn chạy: không (EPERM); thư mục còn: true
+node20 (node v20.20.2) · sau khi tiến trình đó thoát, fs.rmSync cả thư mục: không (EPERM); thư mục còn: true

@@ -1,0 +1,17 @@
+kho: bỏ cả ba chỗ thử lại khi Windows báo bận, như bản 0.4.2: mã 1, 125 giây · HỎNG 4 trên 116 phép thử máy phụ Windows (Windows thật).
+      · Windows thật, một chương trình khác đang mở file việc và chưa cho thay nó: công cụ thử lại, và ghi xong vòng mới khi file được nhả
+          ↳ [1,"DOC.LAB error: Error: EPERM: operation not permitted, rename 'C:\\Users\\runneradmin\\DataRam\\doc-lab-thu\\windows\\may-win\\nhà thử & co 100% (1)\\dự án của Tèo\\docs\\trang\\viet-khi-file-bi-giu\\viec.json.7060.e28275.tmp' -> 'C:\\Users\\runneradmin\\DataRam\\doc-lab-thu\\windows\\may-win\\nhà thử & co 100% (1)\
+      · Windows thật, một chương trình khác chộp lấy file khoá và chưa cho xoá nó: công cụ thử lại việc nhả khoá, lời gọi vẫn xong và không file khoá nào nằm 
+          ↳ ["giữ được 1 lần trong 1 lời gọi",["1 DOC.LAB error: Error: EBUSY: resource busy or locked, unlink 'C:\\Users\\runneradmin\\DataRam\\doc-lab-thu\\windows\\may-win\\nhà thử & co 100% (1)\\dự án của Tèo\\docs\\trang\\viet-khi-file-bi-giu\\viec.json.loc"],[1,2]]
+      · Windows thật, file khoá của lần ghi trước đang trên đường bị xoá (với Node 20, Windows báo "không được phép" thay cho "đã có"): công cụ chờ như chờ mộ
+          ↳ ["EPERM",1,"DOC.LAB error: Error: EPERM: operation not permitted, open 'C:\\Users\\runneradmin\\DataRam\\doc-lab-thu\\windows\\may-win\\nhà thử & co 100% (1)\\dự án của Tèo\\docs\\trang\\viet-khi-file-bi-giu\\viec.json.lock'\n    at async Object.open (node:internal/fs/promises:637:25)\n    at async withLock (file:///D:
+      · máy chính chạy suốt bộ thử mà không báo lỗi nào của chính nó
+kho: chỉ bỏ thử lại lúc đổi tên file: mã 1, 127 giây · HỎNG 1 trên 116 phép thử máy phụ Windows (Windows thật).
+      · Windows thật, một chương trình khác đang mở file việc và chưa cho thay nó: công cụ thử lại, và ghi xong vòng mới khi file được nhả
+          ↳ [1,"DOC.LAB error: Error: EPERM: operation not permitted, rename 'C:\\Users\\runneradmin\\DataRam\\doc-lab-thu\\windows\\may-win\\nhà thử & co 100% (1)\\dự án của Tèo\\docs\\trang\\viet-khi-file-bi-giu\\viec.json.9368.e530ad.tmp' -> 'C:\\Users\\runneradmin\\DataRam\\doc-lab-thu\\windows\\may-win\\nhà thử & co 100% (1)\
+kho: chỉ bỏ việc coi "không được phép" là khoá đang bị giữ: mã 1, 129 giây · HỎNG 1 trên 116 phép thử máy phụ Windows (Windows thật).
+      · Windows thật, file khoá của lần ghi trước đang trên đường bị xoá (với Node 20, Windows báo "không được phép" thay cho "đã có"): công cụ chờ như chờ mộ
+          ↳ ["EPERM",1,"DOC.LAB error: Error: EPERM: operation not permitted, open 'C:\\Users\\runneradmin\\DataRam\\doc-lab-thu\\windows\\may-win\\nhà thử & co 100% (1)\\dự án của Tèo\\docs\\trang\\viet-khi-file-bi-giu\\viec.json.lock'\n    at async Object.open (node:internal/fs/promises:637:25)\n    at async withLock (file:///D:
+kho: chỉ bỏ thử lại lúc nhả khoá: mã 1, 128 giây · HỎNG 1 trên 116 phép thử máy phụ Windows (Windows thật).
+      · Windows thật, một chương trình khác chộp lấy file khoá và chưa cho xoá nó: công cụ thử lại việc nhả khoá, lời gọi vẫn xong và không file khoá nào nằm 
+          ↳ ["giữ được 1 lần trong 1 lời gọi",["1 DOC.LAB error: Error: EBUSY: resource busy or locked, unlink 'C:\\Users\\runneradmin\\DataRam\\doc-lab-thu\\windows\\may-win\\nhà thử & co 100% (1)\\dự án của Tèo\\docs\\trang\\viet-khi-file-bi-giu\\viec.json.loc"],[1,2,3]]
