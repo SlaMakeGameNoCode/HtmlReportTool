@@ -14,6 +14,7 @@
 import fs from 'node:fs';
 import fsp from 'node:fs/promises';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import * as S from './trang.mjs';
 
 const PHIEN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -82,4 +83,5 @@ async function chay() {
     `Đọc câu trả lời bằng get_answers rồi làm tiếp. File câu trả lời: ${k.v.tepTraLoi}\n`);
   return 2;
 }
-if (process.argv[1] && path.resolve(process.argv[1]) === path.resolve(new URL(import.meta.url).pathname)) chay().then(ma => process.exit(ma), () => process.exit(0));
+// Chạy khi được gọi thẳng (hook), không chạy khi get_answers nạp file này. fileURLToPath: trên Windows địa chỉ file:///C:/... không phải một đường dẫn.
+if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) chay().then(ma => process.exit(ma), () => process.exit(0));
