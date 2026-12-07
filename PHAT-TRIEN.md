@@ -35,6 +35,9 @@ node cong-cu/thu-man-hep.mjs   màn điện thoại 390 px, đi qua đường t�
 node cong-cu/thu-cai-dat.mjs   bộ cài và lệnh doc-lab, trên một máy giả (xem "Bộ cài và những gì nó ghi lên máy"); cần lệnh openssl
 node cong-cu/thu-nhieu-may.mjs một máy chính và vài máy phụ giả trên cùng một máy (xem "Nhiều máy: máy chính và máy phụ"); chạy chừng một phút rưỡi
 node cong-cu/thu-windows.mjs   máy phụ chạy Windows: giả lập khi chạy trên Linux, thật khi chạy trên Windows (xem "Máy phụ chạy Windows")
+node cong-cu/thu-cheo-ban.mjs <thư mục mã của máy chính> <thư mục mã của máy phụ>
+                               hai bản của app với nhau: máy chính chạy mã của thư mục này, một máy phụ Linux cài bằng mã của thư mục
+                               kia. Không nằm trong thu.mjs vì cần mã của một bản khác (lời đầu file có cách lấy)
 node cong-cu/chup.mjs [thư mục ghi ảnh]
                                chụp ảnh giao diện trên một dự án giả, để nhìn lại sau khi sửa; ảnh 8 đến 10 là màn điện thoại,
                                ảnh 11 đến 14 là phương án AI thêm vào sau và phương án của chủ dự án, ở màn rộng và ở 390 px
@@ -44,7 +47,7 @@ node cong-cu/trang-cho-chat.mjs <vong-<n>.json> <file .html>
 
 Các bộ thử lái Chrome (`thu-trang`, `thu-cua-so`, `thu-keo-tha`, `thu-man-hep`, và phần cửa sổ của `thu-nhieu-may`) dùng `WebSocket` có sẵn của Node, tức là cần Node 22 trở lên; app thì viết cho Node 20. Đo ngày 2026-12-06 trên một máy thử của GitHub chạy Node 20: bốn bộ đầu dừng với `WebSocket is not defined`. App chạy thật trên Node 20 thì chưa có lần thử nào đủ cả chín bộ: máy phát triển dùng Node 26. Hai bộ chạy được trên Windows, `thu-kho` và `thu-windows`, thì được chạy với cả Node 20 và Node 22 trên máy thử Windows của GitHub (xem "Máy phụ chạy Windows").
 
-Mọi bộ chạy trên dự án giả trong `~/DataRam/doc-lab-thu/`, cổng 8163 tới 8168 (bộ cài: 8170; bộ nhiều máy: 8171 tới 8179; bộ máy phụ Windows: 8169, 8175 và 8179; lần thử tay cũng dùng cổng 8169, nên không làm trong lúc bộ đó chạy), thư mục dữ liệu riêng. Không thử trên dự án thật và không dùng cổng 8161. Chrome không màn hình lấy ở `~/.t3/tools/chrome-headless-shell/`; máy khác thì đặt biến `DOCLAB_CHROME`.
+Mọi bộ chạy trên dự án giả trong `~/DataRam/doc-lab-thu/`, cổng 8163 tới 8168 (bộ cài: 8170; bộ nhiều máy: 8171 tới 8179; bộ máy phụ Windows: 8169, 8175 và 8179; bộ chéo bản dùng lại 8171, 8172 và 8179; lần thử tay cũng dùng cổng 8169, nên không làm trong lúc bộ máy phụ Windows chạy), thư mục dữ liệu riêng. Không thử trên dự án thật và không dùng cổng 8161. Chrome không màn hình lấy ở `~/.t3/tools/chrome-headless-shell/`; máy khác thì đặt biến `DOCLAB_CHROME`.
 
 Các phép thử thao tác như người dùng (bấm chuột, kéo chuột bôi đen, gõ phím, dán ảnh) rồi đọc file trong dự án giả để xem thứ vừa làm đã lưu đúng chưa. `ui/trang.js` và `ui/app.js` là module nên phép thử không đọc được biến bên trong; nó chỉ nhìn DOM và file.
 
@@ -388,13 +391,167 @@ Biết mà chưa đóng:
 
 Chưa có phép thử cho: hai máy thật; máy phụ chạy macOS (máy phụ chạy Windows có mục riêng bên dưới, kèm danh sách những gì chưa thử ở đó); lời nhắc tường lửa với firewalld thật đang chặn cổng (mới thử với lệnh giả; trên máy thật mới chạy các lệnh hỏi, và chúng nói cổng đang mở); whois của một máy khác đi qua cửa (mới qua cửa với chính máy mình); địa chỉ Tailscale đổi khi cửa đang mở mà không ai chạy lại `nhieu-may`; Tailscale tắt thật ở một máy phụ (mới thử bằng một địa chỉ máy không có), kể cả việc gói tin có rời máy hay không khi đó; lần hỏi whois hết hạn nhớ sau 30 giây; hai công cụ ở máy phụ gửi cùng một việc cùng lúc; file hàng chục MB qua mạng chậm bằng `doc-lab gui`; trần 2.048 MB mặc định của một máy (mới thử với trần đặt vài MB); hai nghìn việc và hai mươi nghìn vòng gửi thật qua cửa (phép thử dựng sẵn thư mục việc và file vòng trống) và cửa sổ của máy chính khi danh mục có từng ấy việc; hạn 120 giây và trần chung 256 kết nối của cửa (trần 8 kết nối một địa chỉ thì có phép thử); `tailscale status --json` thật có hai máy trùng tên, hoặc không nêu mã (mới thử với lệnh giả); `claude mcp add` thật trên một máy phụ Linux (trên máy thử Windows thì đã chạy, với Claude Code thật chưa đăng nhập); trang HTML lưu sẵn của máy khác trong Safari và trên điện thoại thật (mới thử trong Chrome không màn hình); bộ nhớ của máy chủ khi một cửa sổ thôi đọc luồng sự kiện (mới đo tay bằng file của người rà, bộ thử chỉ kiểm tin gộp).
 
-Phần còn riêng của Linux trên đường của máy phụ, để việc đưa sang Windows biết phải đụng vào đâu. `app/phu.mjs`, `app/tools.mjs` và `app/nhieu-may.mjs` là Node thuần. Còn lại:
+## Máy phụ chạy Windows
 
-- `cai-dat.mjs` từ chối mọi hệ khác Linux (mã 3), kể cả lệnh `noi`.
-- Lệnh `doc-lab` là hai file bash: file bộ cài sinh ra ở `~/.local/bin/doc-lab`, và `bin/doc-lab`. Máy chủ MCP được đăng ký bằng dòng lệnh `~/.local/bin/doc-lab mcp`; `doc-lab gui`, `doc-lab status`, `doc-lab goi` và `doc-lab cai-dat` cũng đi qua hai file đó.
-- Bộ cài tìm `claude` và `tailscale` bằng đúng tên đó trong `PATH`, và đòi file có quyền chạy: không biết tới `tailscale.exe` hay `claude.cmd`. Không thấy `tailscale` thì `noi` dừng ở mã 20.
-- Quyền 600 của `may-chinh.json` không có nghĩa trên Windows, và phép xét "file đã đúng chỗ chưa" của nó so đúng số 600: ở đó file sẽ bị ghi lại ở mỗi lần chạy.
-- Lời của các dòng `dừng` nêu lệnh Linux (`sudo tailscale up`), và các đường dẫn bộ cài ghi (`~/.local/bin`, `~/.claude/skills`) theo lối Linux.
+Cách dùng nằm ở mục "Máy phụ chạy Windows" của `README.md`. Mục này ghi phần đó được dựng thế nào ở bản 0.5.0, vì sao, cái gì được thử ở đâu, và cái gì chưa được thử trên một máy Windows thật.
+
+Bản 0.5.0 đưa sang Windows đúng phía gửi: bộ cài với ba lệnh `noi`, `kiem`, `go`; lệnh `doc-lab`; chín công cụ cho AI; `doc-lab gui`. Máy chủ của app, cửa sổ app, mở từ xa và việc làm máy chính chưa chạy ở đó, và macOS vẫn bị từ chối. Mọi nhánh mới đứng sau `WIN` (`process.platform === 'win32'`; trong bộ cài còn nhận biến thử `DOCLAB_THU_HE`). Trên máy Linux, ngoài số bản, chỉ ba điều nhỏ khác đi: file tham số của `doc-lab goi --tep` và file `content_file` có dấu thứ tự byte ở đầu nay đọc được (trước đó bị báo không phải JSON); khi bước đổi tên một file tạm hỏng thì file tạm được xoá chứ không nằm lại; và lời của mã 3 trên hệ điều hành khác, cùng phần `--help` của bộ cài, viết lại cho đúng với việc Windows nay cài được máy phụ.
+
+Các file sau giống bản 0.4.2 từng byte: `app/may.mjs` (cửa), `app/phu.mjs` (phía máy phụ của đường truyền), `app/server.mjs`, `app/nhieu-may.mjs`, `app/mcp.mjs`, `app/xa.mjs`, `bin/doc-lab`, `ui/`. Thứ đi qua cửa vì vậy không đổi, và hai bản làm việc được với nhau. Đo ngày 2026-12-07 bằng `cong-cu/thu-cheo-ban.mjs`: một máy chính chạy mã 0.4.2 với một máy phụ Linux cài bằng bản này, rồi ngược lại, đều đi hết một lượt (xin vào, được nhận, `create_round`, `add_option`, `add_html`, câu trả lời và ảnh dán về đúng từng byte, máy chính tắt rồi `doc-lab gui`, gỡ), 16 phép thử mỗi chiều. Trong đó có một yêu cầu thô mang đường dẫn dự án kiểu `C:\…`, như một máy phụ Windows gửi: máy chính 0.4.2 nhận đúng, gọi dự án bằng tên thư mục cuối và viết đường dẫn file câu trả lời bằng dấu `\` (`duongMay` trong `app/store.mjs`, có từ bản 0.4.0). Sửa thứ gì đi qua cửa thì chạy lại bộ đó với bản đang được dùng thật: máy chính và các máy phụ không được cập nhật cùng một lúc.
+
+### Không shell nào
+
+Điều giữ cho cả phần này: trên Windows, bộ cài và app không bao giờ chạy cmd.exe, PowerShell, hay một file `.cmd`, `.bat`. Chạy một file `.cmd` là chạy cmd.exe, và cmd.exe đọc cả dòng lệnh như một ngôn ngữ riêng: dấu `&`, `%`, `^`, `"` trong một tên máy, một đường dẫn hay một địa chỉ thành lệnh hoặc biến ở đó, và không cách đặt dấu nháy nào đúng cho mọi chương trình mà dòng lệnh ấy được chuyển tiếp tới. Đó là lỗ chèn lệnh quen thuộc của Windows; chính Node, từ các bản 18.20.2 và 20.12.2, từ chối `spawn` một file `.cmd` khi không có `shell: true` vì lỗ đó. Mã ở đây không tìm cách đặt dấu nháy cho đúng: nó không bao giờ dựng một dòng lệnh cho shell.
+
+- Mọi lệnh ngoài chạy qua `chay()` trong `cai-dat.mjs` (`spawnSync`, không `shell`), với chương trình là một file `.exe` gọi bằng đường dẫn đầy đủ.
+- Lệnh `claude` do `npm install -g` cài là một file `claude.cmd`. Bộ cài đọc file đó (`lenhThat`): dòng cuối của nó có dạng `"%dp0%\node_modules\…" %*`, tức nó chỉ gọi một chương trình nằm cạnh, và bộ cài chạy thẳng chương trình ấy (một file `.exe`, hoặc `node` kèm một file `.js`). Đo ngày 2026-12-07 trên máy thử của GitHub: gói `@anthropic-ai/claude-code` ghi `claude.cmd` trỏ tới `node_modules\@anthropic-ai\claude-code\bin\claude.exe`. File không đọc ra theo dạng đó thì không được chạy: việc đăng ký bị bỏ qua, kèm một dòng in lệnh để người dùng tự gõ.
+- Tên máy chính người dùng gõ phải khớp `^[A-Za-z0-9]([A-Za-z0-9.-]{0,252})$` trước khi được dùng vào bất cứ đâu (mã 2). Tên máy do `tailscale status` trả về chỉ được in ra, sau khi lọc còn chữ, số, dấu chấm và gạch (`tuDat`); nó không bao giờ thành tham số của một lệnh.
+- `open_viewer` mở trình duyệt bằng `<SystemRoot>\System32\rundll32.exe url.dll,FileProtocolHandler <địa chỉ>` (`lenhMoUrl` trong `app/tools.mjs`): một chương trình và hai tham số. Bản 0.4.2 có nhánh `cmd /c start "" <địa chỉ>`, nơi một dấu `&` trong địa chỉ cắt dòng lệnh làm hai, mà đường dẫn dự án nằm trong chính địa chỉ đó. Trên Windows hàm chỉ nhận địa chỉ `http`, `https` không có dấu cách, dấu nháy hay ký tự điều khiển: chương trình mở địa chỉ đó mở cả file và chạy cả chương trình, nên một chuỗi không phải địa chỉ web thì không mở gì. Cửa sổ của nó không bị ẩn (`windowsHide: false`): ẩn đi thì trình duyệt nó mở ra cũng ẩn theo.
+- Lệnh `icacls` và `whoami` (mục "File giữ khoá" dưới đây) được gọi bằng đường dẫn đầy đủ trong `System32`: một file cùng tên nằm trong thư mục dự án không bao giờ là thứ được chạy.
+
+Cách khác đã cân: chạy `claude.cmd` qua `cmd.exe /d /s /c` với luật đặt dấu nháy của cmd, như các thư viện kiểu cross-spawn làm. Bỏ, vì dòng lệnh đi tiếp từ cmd sang chương trình thứ hai, mỗi bên đọc dấu nháy một kiểu, và một thư mục nhà có `%` hay `&` là đủ để lệch. Đọc file `.cmd` thì hoặc ra đúng chương trình, hoặc không chạy gì.
+
+Bộ thử giữ điều này bằng một sổ: mọi tiến trình Node của một máy giả ghi lại từng lần nó chạy một tiến trình con (`cong-cu/gia-win.cjs`), và cuối bộ không dòng nào trong sổ được có `shell`, một shell, hay một file lệnh. Thư mục nhà của các máy giả mang tên `nhà thử & co 100% (1)` và `nhà & mkdir BI-CHEN & rem %OS% (2)`, một máy trong mạng tự đặt tên là `x"&mkdir BI-CHEN-TS&"`, và tên máy chính được gõ thử là `may&mkdir BI-CHEN-TEN&x`: cuối bộ, không thư mục `BI-CHEN` nào được có trên đĩa.
+
+### Bộ cài trên Windows
+
+- Chốt ở đầu `cai-dat.mjs`: Linux chạy mọi lệnh; Windows chạy `noi`, cùng `kiem` và `go` khi bản kê ghi `kieu: "phu"`. Lệnh khác dừng với mã 3 trước khi nhìn hay ghi gì, và câu báo kể các lệnh chạy được ở đó. Hệ khác: mã 3 như trước.
+- `cai(true)` ghi đúng những thứ của một máy phụ Linux, trừ lệnh: ba file thay cho một (mục sau). Không mục menu, biểu tượng, luật cửa sổ, dịch vụ. `go` trên Windows không hỏi tới máy chủ của app và không nhắc Funnel.
+- Tìm lệnh ngoài (`tim`): trong PATH, theo đuôi `.exe`; riêng `claude` nhận thêm `.cmd`, `.bat` (để đọc, không để chạy). PATH không có thì nhìn vào chỗ bộ cài riêng của chương trình đó đặt nó: `claude.exe` ở `~\.local\bin` (bộ cài của Claude Code đặt ở đó cả khi PATH chưa có thư mục ấy), `tailscale.exe` ở `Program Files\Tailscale` (một terminal mở từ trước lúc cài Tailscale chưa có PATH mới).
+- Lời của các dòng `dừng` 20 và 21 nêu việc của Windows (link tải bản Windows, cửa sổ Tailscale ở khay hệ thống, `tailscale up` không `sudo`).
+- Mọi dòng in ra một lệnh `doc-lab` đi qua `DL_GOI`: `doc-lab` khi thư mục của lệnh nằm trong PATH; không thì `node "C:/Users/…/.local/bin/doc-lab.mjs"`. Đường dẫn viết bằng dấu `/` trong dấu nháy kép là cách viết cả Git Bash, PowerShell và cmd đều đọc như nhau (`qw`); đường dẫn có `$` hoặc dấu nháy ngược thì nằm trong dấu nháy đơn (hai shell đầu đọc được, cmd thì không). Bộ thử gõ nguyên văn dòng đó vào từng shell.
+- Bộ cài không sửa PATH của người dùng. Thư mục của lệnh chưa nằm trong PATH thì nó in một dòng `lưu ý`: gọi bằng lệnh đầy đủ nào, và người dùng tự thêm thư mục vào PATH ở đâu nếu muốn.
+- Dòng lệnh MCP đã đăng ký được so cả dòng, bỏ qua chữ hoa chữ thường và chiều của dấu gạch (`mcpDung`): đường dẫn Windows có dấu cách (`C:\Program Files\nodejs\node.exe`), nên không tách được dòng ở dấu cách như trên Linux.
+- Ghi file: `doiTen` thử lại chừng hai giây khi Windows báo `EPERM`, `EACCES` hoặc `EBUSY` (một chương trình khác đang mở file đích); `go` xoá với `maxRetries`.
+
+### Lệnh `doc-lab`: ba file trong `~\.local\bin`
+
+- `doc-lab.mjs` mang thiết lập của máy (nơi đặt app, các thư mục dự án được nằm) thành chuỗi của JavaScript, nên một đường dẫn có dấu cách, chữ có dấu, `&` hay `%` vẫn là một chuỗi. Nó đặt `DOCLAB_ROOTS` rồi nạp `bin/doc-lab.mjs` của app. Máy chủ MCP được đăng ký thẳng tới file này: `<node.exe> <doc-lab.mjs> mcp`, một chương trình và hai tham số. Claude Code bật máy chủ MCP không qua shell, và Node không bật được một file `.cmd` theo cách đó: đăng ký bằng `doc-lab.cmd` thì công cụ không bao giờ lên.
+- `doc-lab.cmd`, cho cmd và PowerShell. cmd.exe đọc file `.cmd` theo bảng mã của cửa sổ lệnh, nên file chỉ có chữ ASCII, dòng kết thúc bằng CR LF, và không mang đường dẫn nào của máy ngoài Node đã ghi lúc cài (chỉ khi đường dẫn đó là ASCII thuần). `%~dp0` là thư mục của chính file, cmd.exe tự điền nguyên vẹn. Node được tìm bằng `for %%I in (node.exe) do set "DL_NODE=%%~$PATH:I"`: chỉ trong PATH. Gọi trần `node` thì cmd.exe tìm ở thư mục đang đứng trước, và một file `node.exe` lạ nằm trong thư mục dự án sẽ được chạy thay (bộ thử đặt một file như vậy rồi gọi lệnh từ cmd.exe, PowerShell và Git Bash).
+- `doc-lab`, một file lệnh `sh` cho Git Bash, dòng kết thúc bằng LF.
+- `bin/doc-lab.mjs` trong thư mục app làm phần của `bin/doc-lab` mà một máy phụ cần: `mcp`, `goi`, `cai-dat`, `--help`; lệnh còn lại đi sang `app/nhieu-may.mjs` như trên một máy phụ Linux (`status` hỏi máy chính, `gui` gửi trang, lệnh cần máy chủ được trả lời bằng một câu). Máy chưa nối thì nó nói vậy, với mã 1.
+
+Dòng cuối của `doc-lab.cmd` là `(goto) 2>nul & "%DL_NODE%" "%~dp0doc-lab.mjs" %*`. `(goto) 2>nul` kết thúc việc chạy file như `exit /b`, mà phần còn lại của dòng vẫn chạy: Node là việc cuối cùng cmd.exe làm cho lệnh này. Năm cách viết dòng cuối đã được đo trên máy thử (cmd.exe của Windows Server 2025, ngày 2026-12-07), với một file Node thoát bằng mã 7, gọi theo ba kiểu (`cmd /c`, PowerShell, `call` từ một file `.cmd` khác), và một lượt file tự xoá chính nó lúc đang chạy, như khi `doc-lab cai-dat go` xoá `doc-lab.cmd`:
+
+| Dòng cuối | Mã thoát của Node tới người gọi | File tự xoá lúc đang chạy |
+|---|---|---|
+| `(goto) 2>nul & node …` | qua nguyên vẹn ở cả ba kiểu gọi | kết thúc gọn, đúng mã của Node |
+| `node … & exit /b` | mất ở `cmd /c` và PowerShell (0 thay cho 7) | "The batch file cannot be found." hai lần, mã 1 |
+| `node …`, rồi `exit /b %ERRORLEVEL%` ở dòng sau | qua | "The batch file cannot be found.", mã 1 |
+| chỉ `node …` | qua | "The batch file cannot be found.", mã 1 |
+| `node … & call exit /b %%ERRORLEVEL%%` | qua | lời đó hai lần, mã 1 |
+
+Lời báo đó có vì cmd.exe đọc file `.cmd` từng dòng một và quay lại file sau mỗi lệnh.
+
+Hai điều `doc-lab goi` cần trên Windows: trong PowerShell và cmd, một đoạn JSON gõ trên dòng lệnh không tới Node nguyên vẹn (Windows PowerShell bỏ các dấu nháy kép nằm trong tham số khi gọi một chương trình ngoài, cmd thì không có dấu nháy đơn), nên tham số đi qua `--tep <file>` (`app/cli.mjs`; dấu thứ tự byte ở đầu file, thứ các trình soạn của Windows ghi, được bỏ đi). Trong Git Bash thì JSON gõ thẳng được, và công cụ nhận đường dẫn viết kiểu Git Bash (`/c/Users/…`, `duongHe` trong `app/store.mjs`): Git Bash tự đổi một tham số là đường dẫn như vậy, nhưng không đổi một đường dẫn nằm trong chuỗi JSON.
+
+### File giữ khoá
+
+Quyền 600 không có nghĩa trên Windows: thứ quyết định ai đọc được `may-chinh.json` là danh sách quyền của file, và một file mới nhận danh sách đó từ thư mục chứa nó. Trong thư mục nhà, danh sách đó chỉ có người dùng, SYSTEM và nhóm Administrators; một thư mục dữ liệu đặt ở chỗ khác (`DOCLAB_DATA`) có thể cho mọi người dùng của máy đọc. Bộ cài không đoán (`ghiKin`, `nguoiKhac` trong `cai-dat.mjs`):
+
+1. Nó tạo file tạm còn rỗng, rồi đọc danh sách quyền của file đó bằng `icacls <file> /save <file khác>`: lệnh ấy ghi danh sách ra dạng SDDL, một dạng không phụ thuộc ngôn ngữ của Windows. Mã (SID) của người đang chạy lấy từ `whoami /user /fo csv /nh`.
+2. Mọi mục cho phép trong danh sách phải thuộc về người dùng đó, SYSTEM (`SY`), Administrators (`BA`) hoặc chủ file (`OW`). Người dùng là tài khoản Administrator có sẵn của máy (SID kết thúc bằng `-500`) thì được viết là `LA`. Mục cấm không tính. File không có danh sách quyền nào (`NO_ACCESS_CONTROL`) là ai cũng vào được.
+3. Có ai khác thì file được cho một danh sách riêng, không thừa hưởng: `icacls <file> /inheritance:r /grant:r *<SID>:F *S-1-5-18:F *S-1-5-32-544:F`, rồi danh sách được đọc lại. Vẫn còn người khác thì bộ cài báo lỗi và khoá không được ghi ra đĩa.
+4. Chỉ khi đó khoá mới được ghi vào file tạm, và file được đổi tên vào chỗ. Khoá không bao giờ nằm trong một file người khác đọc được, dù chỉ một lúc.
+5. Không đọc được danh sách (lệnh hỏng, SDDL không đọc ra trọn vẹn) thì không coi là "không ai khác": file vẫn được ghi, và dòng kết quả nói rõ là không xem được danh sách quyền.
+
+Lần chạy sau, phép xét "đã có" đọc lại danh sách quyền của file đang có; file đã chốt thì không bị ghi lại. Administrators và SYSTEM đọc được mọi file của máy, như root trên Linux: chốt chặt hơn thế không thêm được gì.
+
+Cách khác đã cân: tin thư mục nhà và không xem gì (sai khi thư mục dữ liệu nằm chỗ khác); luôn chốt riêng (đổi quyền của một file mà Windows đã giữ đúng, ở mọi máy); đọc chữ `icacls` in ra màn hình (tên nhóm đổi theo ngôn ngữ của Windows); hỏi bằng PowerShell (trái điều "không shell nào").
+
+Trên máy thử của GitHub, người chạy là tài khoản Administrator có sẵn. Thư mục nhà giả có `D:(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)(A;OICI;FA;;;LA)`: bộ cài không chốt gì và không báo gì. Thư mục dữ liệu được phép thử mở thêm cho nhóm Users (`(A;OICI;FR;;;BU)`): file giữ khoá sau khi cài có `D:PAI(A;;FA;;;BA)(A;;FA;;;SY)(A;;FA;;;LA)`, và bản kê nằm cạnh vẫn theo thư mục.
+
+### Đường dẫn dự án
+
+Trên Windows một thư mục có nhiều cách viết, mà đường dẫn dự án là tên của dự án ở máy chính: hai cách viết sẽ thành hai dự án ở đó. `checkProject` trong `app/store.mjs` đưa đường dẫn về một cách viết, cách hệ thống tự viết nó (`fs.realpathSync.native`: chữ hoa chữ thường như trên đĩa, tên dài, lối tắt đã lần theo), và phép xét "nằm trong thư mục được phép" (`within`) so hai bên sau cùng phép đổi đó, không kể chữ hoa chữ thường. Đo trên máy thử, cùng một thư mục dự án:
+
+- viết toàn chữ thường, toàn chữ hoa, bằng dấu `/`, có dấu `\` ở cuối, chữ ổ đĩa viết thường, kiểu Git Bash (`/c/…`), tên ngắn 8.3 (`C:\Users\RUNNER~1\…`): một dự án, một đường dẫn;
+- một ổ đĩa đặt bằng `subst` cho thư mục nhà: vẫn là đường dẫn thật của dự án;
+- đường dẫn dài hơn 260 ký tự: trang được ghi, lên máy chính và đọc lại được;
+- đường dẫn mạng (`\\máy\thư-mục\…`) là một nơi khác với đường dẫn ổ đĩa của cùng thư mục đó: ngoài các thư mục được phép thì bị từ chối kèm lý do, được khai bằng `--thu-muc` thì dùng được và giữ dạng đó;
+- một chữ ổ đĩa gán cho một thư mục chia sẻ qua mạng (`net use`): hệ thống gọi nó bằng đường dẫn mạng, nên dự án ở đó mang đường dẫn mạng ở máy chính, và ổ đó phải được khai bằng `--thu-muc`. Mới đo với một thư mục chia sẻ của chính máy thử (`\\localhost\C$\…`), chưa đo với một ổ mạng thật.
+
+Phía máy chính không đổi gì: đường dẫn kiểu Windows với nó là một cái nhãn, như mọi đường dẫn của máy phụ.
+
+### Ghi file khi Windows báo bận
+
+Windows không cho thay hay xoá một file trong lúc một chương trình khác đang mở nó mà không chia sẻ quyền đó: một trình diệt virus đang quét file vừa ghi, một trình lập chỉ mục, một trình soạn. Lời từ chối là `EPERM`, `EACCES` hoặc `EBUSY`, và hết sau một lúc. Kho (`app/store.mjs`) thử lại ở ba chỗ, chỉ trên Windows; ở hệ khác mỗi bước vẫn làm đúng một lần như trước:
+
+- Đổi tên file tạm thành file thật (`writeFileAtomic`): thử lại chừng hai giây (`kienTri`).
+- Xoá file khoá khi ghi xong (`withLock`): cũng vậy. Không nhả được khoá thì lời gọi hỏng, và mọi lần ghi sau vào file đó phải chờ 15 giây cho khoá thành khoá cũ.
+- Tạo file khoá (`withLock`): khi file khoá của lần ghi trước đang trên đường bị xoá, Windows báo "không được phép" thay cho "đã có". Lời đó được coi như một khoá đang bị giữ, tức là chờ; kéo dài quá năm giây thì đó không phải một khoá mà là một thư mục không ghi được, và lỗi được đưa ra. Tình huống này chỉ có với Node 20: ở đó tên của một file đã xoá còn nằm lại cho tới khi mọi chương trình đóng file, và tạo một file cùng tên trong lúc ấy bị từ chối với `EPERM`; với Node 22 tên file mất ngay (đo trên máy thử với Node 20.20.2 và 22.23.5; bộ thử ghi lại điều này ở mỗi lần chạy).
+
+Mỗi chỗ có một phép thử dựng đúng tình huống của nó trên Windows thật, không trông vào may rủi (cuối mục 10 của `cong-cu/thu-windows.mjs`): PowerShell của bộ thử mở file việc với quyền chia sẻ "chỉ cho đọc" và giữ 1,2 giây trong lúc công cụ ghi một vòng mới; nó chộp file khoá ngay khi file xuất hiện và giữ 0,4 giây; và bộ thử tự để một file khoá ở tình trạng "đang trên đường bị xoá". Bỏ riêng từng chỗ thử lại thì đúng phép thử của chỗ đó hỏng (lượt đột biến với Node 20; chỗ thứ ba không dựng được với Node 22).
+
+Phép thử "tám tiến trình cùng ghi" của mục 10 thì không đủ để giữ ba chỗ đó, và được giữ lại vì nó thử điều khác (không lời gọi nào hỏng, không file nào ghi dở, số vòng nối tiếp nhau). Đo ngày 2026-12-07 trên máy thử, 112 lời gọi `create_round` cho mỗi kiểu, 14 tiến trình cùng lúc, không có chương trình nào khác giữ file:
+
+| Mã của kho | Node 22.23.5 | Node 20.20.2 |
+|---|---|---|
+| đủ ba chỗ thử lại | 112 xong | 112 xong |
+| bỏ riêng một chỗ, lần lượt từng chỗ | 112 xong ở cả ba lần | 112 xong ở cả ba lần |
+| bỏ cả ba, như bản 0.4.2 | 110 xong, 2 hỏng | 110 xong, 2 hỏng |
+
+Cả bốn lời gọi hỏng đều là `EPERM: operation not permitted, rename`: một tiến trình thay file đúng lúc tiến trình khác đang đọc nó. Chuyện đó hiếm (chừng 2 trên 100 lời gọi dưới tải này), nên một lượt chạy không thấy nó không nói lên gì: trong hai lượt đột biến đầu tiên trên máy thử, việc bỏ cả ba chỗ thử lại làm phép thử "tám tiến trình" hỏng ở một lượt và đạt ở lượt kia.
+
+Bộ cài có phần của nó: `doiTen` trong `cai-dat.mjs` thử lại cùng kiểu khi thay một file của bản cài, và `go` xoá với `maxRetries`. Hai chỗ đó cũng có phép thử dựng tình huống bị giữ (mục 14 của bộ thử: file `doc-lab.mjs` đang bị một chương trình khác mở lúc `noi` cần thay nó, rồi lúc `go` cần xoá nó).
+
+### Chữ và dấu xuống dòng
+
+`.gitattributes` đặt `* text=auto eol=lf`: Git for Windows mặc định đổi LF thành CR LF lúc tải về, mà `bin/doc-lab` là file lệnh bash, và các file mẫu của bộ thử được so từng byte. Hai file bộ cài sinh ra cho Windows mang dấu xuống dòng của chính chúng, không theo file nguồn: `doc-lab.cmd` CR LF, `doc-lab` LF. File JSON có dấu thứ tự byte ở đầu (`--tep`, `content_file`) đọc được.
+
+### Thử ở đâu
+
+`cong-cu/thu-windows.mjs` chạy theo hai kiểu, tuỳ máy đang chạy nó (lời đầu file nói kỹ hơn):
+
+- Trên Linux ("giả lập"), trong `node cong-cu/thu.mjs`: bộ cài chạy với `DOCLAB_THU_HE=win32`, tức đi đúng các nhánh của Windows, còn lệnh ngoài là file lệnh giả mang tên Windows (`tailscale.exe`, `icacls.exe`, `whoami.exe`, `claude.cmd`). Kiểu này thử phần quyết định của bộ cài: chốt đầu file, ba file của lệnh và nội dung của chúng, dòng lệnh đăng ký, việc đọc `claude.cmd`, việc đọc danh sách quyền theo từng tình huống (lệnh `icacls` giả trả danh sách do phép thử đặt), các dòng `dừng`, `go`. Nó không thử được cmd.exe, PowerShell, danh sách quyền thật, đường dẫn Windows và `rundll32`. Ở kiểu này bộ có 65 phép thử và chạy chừng 11 giây.
+- Trên Windows ("Windows thật"): mọi thứ là thật trừ hai lệnh `tailscale` và `claude`. Thật: Node, cmd.exe, Windows PowerShell 5.1, PowerShell 7, Git Bash, `icacls`, `whoami`, `rundll32`, registry, hệ thống file NTFS. Máy chính cũng chạy trên chính máy đó, bằng mã của app không sửa gì; các địa chỉ `127.0.0.x` đóng vai địa chỉ Tailscale. Một lệnh giả là một tên thứ hai (hard link) của một bản sao `node.exe`, mang tên lệnh đó (`tailscale.exe`, `claude.exe`, và cả `cmd.exe`, `powershell.exe`, `pwsh.exe` đặt trước trong PATH để bắt lần nào bộ cài chạy một shell); `cong-cu/gia-win.cjs`, nạp trước qua `NODE_OPTIONS`, chuyển lời gọi sang `cong-cu/lenh-gia.mjs`. Gọi thêm `--claude <file lệnh claude thật>` thì bộ chỉ thử việc đăng ký MCP với Claude Code thật.
+
+Máy Windows duy nhất bộ này từng chạy là máy thử của GitHub (`windows-latest`: Windows Server 2025, x64). Cách dùng nó:
+
+- Một workflow chạy khi có người đẩy lên một nhánh `thu-windows/...`. File workflow và mấy file phụ của nó chỉ nằm trên các nhánh đó, trong thư mục `.github`; nhánh làm việc không có thư mục ấy. Xem bằng `git show origin/thu-windows/may-phu:.github/workflows/thu-windows.yml`. Muốn chạy lại: dựng một commit thêm thư mục `.github` của nhánh đó lên trên commit cần thử, rồi đẩy đè lên một nhánh `thu-windows/...`.
+- Workflow chạy `thu-windows` và `thu-kho` với Node 22 rồi Node 20, cài Claude Code thật bằng `npm install -g @anthropic-ai/claude-code` (không đăng nhập) và chạy `thu-windows --claude`, làm vài phép đo (các file `do-*.cjs` trong `.github`: cách kết thúc một file `.cmd`, việc xoá một tên thứ hai của `node.exe`, nhiều tiến trình cùng ghi), rồi chạy lượt đột biến (`dot-bien.cjs`). Kết quả về nhánh `ket-qua-windows`, bị đẩy đè ở mỗi lần chạy: `may.txt` ghi commit đã thử, `tom-tat.txt` mỗi bộ một dòng, và nhật ký của từng bộ. Nhật ký chỉ có dữ liệu giả của bộ thử và đường dẫn trên máy của GitHub.
+
+Lần chạy ngày 2026-12-07 trên máy thử (Windows Server 2025, Git for Windows 2.56.1), với mã của bản 0.5.0:
+
+- `thu-windows`: 86 phép thử, đạt với Node 22.23.5 và với Node 20.20.2. Mỗi lượt chừng một phút, hơn nửa thời gian là việc gọi lệnh qua từng shell (bộ thử ghi số giây của từng phần ở cuối nhật ký).
+- `thu-kho`: 68 phép thử, đạt với cả hai bản Node.
+- `thu-windows --claude`: 6 phép thử, đạt. Gói npm của Claude Code đặt một file `claude.cmd`; bộ cài đọc nó ra `claude.exe` của gói và chạy thẳng file đó. `claude mcp get doc-lab` trả lời `Status: √ Connected`, với `Command` là `node.exe` và `Args` là file `doc-lab.mjs` kèm `mcp`: Claude Code thật tự bật được máy chủ MCP bằng dòng lệnh bộ cài đã đăng ký.
+
+Các bộ còn lại (`thu-may-chu`, bốn bộ lái Chrome, `thu-cai-dat`, `thu-nhieu-may`) chưa chạy trên Windows: chúng thử máy chủ của app, cửa sổ app và bản cài đầy đủ, là những thứ chưa chạy ở đó.
+
+Phép thử cuối của bộ hỏi Windows xem còn tiến trình nào chạy từ thư mục thử: không còn, tức bộ cài, lệnh `doc-lab`, công cụ và máy chủ MCP đều đã thoát, không để lại gì chạy ngầm. Một điều bộ thử đo được mà không tính là phép thử (dòng `(ghi: …)` trong nhật ký): trình duyệt mặc định của máy thử, mở qua `rundll32` với đúng chương trình và tham số app dùng, gọi tới đúng địa chỉ, nguyên vẹn cả `&` và `%26`.
+
+Hai lỗi mà chỉ máy Windows thật mới cho thấy, cả hai ở lần chạy đầu trên máy thử: dòng cuối `node … & exit /b` của `doc-lab.cmd` làm mất mã thoát của Node, và lệnh `go` gọi qua `doc-lab.cmd` kết thúc bằng "The batch file cannot be found." (bảng ở trên). Bản giả lập trên Linux không thấy được lỗi nào trong hai lỗi đó.
+
+Bộ thử này được thử lại bằng đột biến, cùng ngày, theo cách đã dùng cho bộ nhiều máy: sửa một chỗ của mã cho sai đi, chạy bộ thử, xem phép thử nào hỏng.
+
+- Trên Linux (kiểu giả lập): 31 đột biến của bộ cài và của app, cả 31 đều làm hỏng ít nhất một phép thử. Chúng phủ chốt đầu file (2), dòng lệnh đăng ký MCP và cách so nó (2), việc chạy qua shell và chạy thẳng `claude.cmd` (2), nội dung `doc-lab.cmd` (2), dòng lưu ý về PATH và cách viết các lệnh in ra (4), file giữ khoá và việc đọc danh sách quyền (8), `go` (1), nơi tìm `tailscale.exe` và `claude.exe` (2), tên máy tự đặt và tên máy chính (2), lệnh mở địa chỉ (2), dấu thứ tự byte (1), `bin/doc-lab.mjs` (2), thư mục dự án ghi trong `doc-lab.mjs` (1).
+- Trên máy thử Windows, với Node 22: 18 đột biến, cả 18 bị bắt. Chúng là những điều chỉ Windows thật mới thử được: đường dẫn dự án không được đưa về một cách viết, không hiểu đường dẫn kiểu Git Bash, ba chỗ thử lại của kho (bỏ cả ba, bỏ riêng việc đổi tên, bỏ riêng việc nhả khoá), hai chỗ thử lại của bộ cài (thay file, xoá file), mở địa chỉ bằng `cmd /c start`, ba cách viết sai `doc-lab.cmd` (thoát ở dòng riêng, `exit /b` cùng dòng, gọi `node` bằng tên trần), ghi file giữ khoá như trên Linux, không nhận ra `LA`, chạy thẳng `claude.cmd`, đăng ký MCP bằng `doc-lab.cmd`, lệnh in ra nằm trong dấu nháy đơn, `open_viewer` bật máy chủ trên máy chưa nối, và lệnh `doc-lab gui` để lại một tiến trình chạy ngầm.
+- Với Node 20: bốn đột biến của kho, cả bốn bị bắt, kể cả việc bỏ riêng chỗ coi "không được phép" là khoá đang bị giữ (chỗ đó không dựng được với Node 22).
+
+Hai lượt đột biến đầu trên máy thử lộ ra chỗ yếu của chính bộ thử, đã sửa. Bỏ các chỗ thử lại của kho thì phép thử "tám tiến trình cùng ghi" chỉ hỏng khi gặp may: một lượt hỏng, lượt sau đạt. Ba phép thử dựng tình huống "file đang bị giữ" được thêm vì vậy. Và với Node 20, thư mục thử không dọn được ở cuối bộ: lệnh giả khi đó là tên thứ hai của chính `node.exe` đang chạy bộ thử, mà Node 20 không xoá được một tên của file chương trình đang chạy (đo: `EPERM`; Node 22 xoá được, miễn là file còn một tên khác). Nay lệnh giả là tên thứ hai của một bản sao `node.exe` nằm trong thư mục thử.
+
+### Chưa được thử trên một máy Windows thật
+
+Mọi kết quả ở trên là của máy thử của GitHub. Chưa có lần nào chạy trên một máy Windows của một người dùng. Cụ thể:
+
+- Tailscale thật trên Windows. Lệnh `tailscale` trong bộ thử là lệnh giả viết theo câu trả lời của Tailscale trên Linux. Chưa kiểm: `tailscale.exe status --json` trên Windows có đủ các trường bộ cài đọc (`Self`, `Peer`, `TailscaleIPs`, `DNSName`, `ID`, `BackendState`); `tailscale.exe` nằm ở `Program Files\Tailscale`; một kết nối đi từ địa chỉ Tailscale của máy (`localAddress`) tới được máy chính; và Tailscale tắt thì lời gọi hỏng ngay tại máy (`EADDRNOTAVAIL`) như trên Linux. Điều cuối là một chốt an toàn (xem "Cửa"): nó cần được đo trên Windows thật trước khi tin.
+- Một máy thứ hai: từ một máy Windows thật, qua mạng Tailscale thật, tới một máy chính Linux thật. Trên máy thử, máy chính và máy phụ là hai tiến trình của một máy.
+- Claude Code thật trong một phiên thật. Đã thử với Claude Code thật chưa đăng nhập: `claude mcp add` nhận dòng lệnh, `claude mcp get` tự bật máy chủ MCP và báo "Connected", `claude mcp remove` gỡ được. Chưa thử: một phiên đã đăng nhập gọi công cụ và đọc skill ở `~\.claude\skills`; Claude Code cài bằng bộ cài riêng của nó (`claude.exe` ở `~\.local\bin`, mới thử với một file giả đặt ở đó); một hồ sơ thứ hai qua `CLAUDE_CONFIG_DIR` với Claude Code thật.
+- Một tài khoản thường. Người chạy trên máy thử là tài khoản Administrator có sẵn, nên danh sách quyền ở đó viết `LA`; nhánh "người dùng thường, viết bằng SID" mới được thử với lệnh `icacls` giả. Chưa thử Windows 10 và 11 bản cho người dùng, Windows không phải tiếng Anh, và máy ARM.
+- Chương trình diệt virus đang quét, OneDrive hay một trình đồng bộ đang giữ file: phần thử lại khi Windows báo bận mới được đo dưới tải của nhiều tiến trình cùng ghi, không phải với các chương trình đó.
+- Chữ tiếng Việt bộ cài in ra trong cửa sổ cmd.exe và PowerShell của một máy thật (bộ thử đọc chữ qua đường ống, nơi nó là UTF-8).
+- Node cài bằng một trình quản lý phiên bản. Bộ cài ghi đường dẫn `node.exe` như PATH lúc cài đang có; trình nào đặt Node sau một đường dẫn riêng của từng cửa sổ lệnh (fnm) thì đường dẫn đó mất khi cửa sổ đóng, và dòng lệnh MCP đã đăng ký thôi chạy. `doc-lab cai-dat kiem` khi đó báo thiếu, và chạy lại `noi` đăng ký lại bằng đường dẫn mới. Chưa thử với trình nào.
+- Ổ mạng thật, và WSL (một phiên trong WSL là một máy Linux với bộ cài).
+
+### Biết mà chưa làm
+
+- Máy chính trên Windows. Cửa tìm lệnh Tailscale là một file tên đúng là `tailscale` trong PATH (`lenhTS` trong `app/may.mjs`), không biết tới `tailscale.exe`; bộ thử trên Windows đặt một file rỗng tên `tailscale` cạnh `tailscale.exe` để máy chính của nó chạy được. Cùng với máy chủ của app, cửa sổ app và mở từ xa, đó là việc của bản sau.
+- `open_viewer` trên một máy Windows chưa nối với máy chính từ chối với một câu nói rõ, thay vì thử bật một máy chủ không có lệnh để bật.
+- Lệnh `doc-lab` cho PowerShell dưới dạng file `.ps1`: PowerShell dùng `doc-lab.cmd`. Gọi `doc-lab.cmd` từ PowerShell khi thư mục nhà có một cụm `%TÊN%` trùng tên một biến môi trường thì cmd.exe điền biến đó vào đường dẫn; gọi từ cmd.exe bằng `"%USERPROFILE%\…"` thì chạy được (đo với thư mục nhà có `%OS%`).
+- Lệnh in ra cho người dùng tự gõ, khi đường dẫn có dấu nháy đơn, `$` hoặc dấu nháy ngược: viết cho Git Bash và PowerShell, cmd.exe không đọc được.
+- Thêm thư mục của lệnh vào PATH: bộ cài chỉ nói cách làm.
+- Trên Linux, dự án mặc định của máy chủ MCP là thư mục đang đứng như hệ thống báo, chưa đưa về một cách viết: trên một máy mà `/home` là lối tắt tới `/var/home`, hai cách viết là hai dự án. Có từ trước bản này, không đổi ở đây.
 
 ## Skill quy trình
 
@@ -405,3 +562,5 @@ Thử skill bằng agent mới, mỗi agent một tình huống, trên dự án 
 ## Git
 
 Remote `origin` là repo công khai `SlaMakeGameNoCode/HtmlReportTool` trên GitHub, đi qua bí danh SSH `github-htmlreporttool` (khoá deploy riêng của repo này trong `~/.ssh/config`). Thư mục `docs/` nằm trong `.gitignore`: nó chứa các trang trao đổi có lời và ảnh của chủ dự án, chưa đưa lên repo công khai cho tới khi chủ dự án quyết. Stage theo đường dẫn, không `git add -A`.
+
+Hai loại nhánh trên `origin` chỉ phục vụ việc thử trên Windows, và không bao giờ được gộp vào nhánh nào: `thu-windows/...` là mã cần thử cộng một commit thêm thư mục `.github` (workflow của máy thử), và `ket-qua-windows` là nhật ký của lần chạy gần nhất, bị đẩy đè mỗi lần. Xem "Máy phụ chạy Windows", đoạn "Thử ở đâu".
