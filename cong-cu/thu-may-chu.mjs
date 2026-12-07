@@ -61,6 +61,9 @@ kiem('Origin "null" (trang lưu chạy trong khung) bị từ chối', (await th
 kiem('yêu cầu từ trang web khác (Sec-Fetch-Site) bị từ chối', (await tho('/', { 'Sec-Fetch-Site': 'cross-site' })).ma === 403);
 kiem('gọi API thiếu tiêu đề riêng bị từ chối', (await tho('/api/muc-luc')).ma === 403);
 kiem('trang của app tải được không cần tiêu đề riêng', (await tho('/')).ma === 200 && (await tho('/trang.js')).ma === 200);
+// Cửa sổ app mở ở địa chỉ kết thúc bằng tên app (bin/doc-lab): đó phải là cùng một trang với địa chỉ gốc. Chỉ đúng tên đó được nhận.
+const goc1 = await tho('/'), ten1 = await tho('/DOC.LAB');
+kiem('trang của app trả lời ở địa chỉ gốc và ở địa chỉ kết thúc bằng DOC.LAB: cùng nội dung, cùng chốt; tên gần giống thì không có', ten1.ma === 200 && ten1.than === goc1.than && ten1.than.includes('<title>DOC.LAB</title>') && ten1.dau['content-security-policy'] === goc1.dau['content-security-policy'] && (await tho('/DOC.LAB/')).ma === 404 && (await tho('/doc.lab')).ma === 404 && (await tho('/DOC.LABx')).ma === 404, [ten1.ma, ten1.than.length, goc1.than.length]);
 kiem('không lấy được file ngoài thư mục ui', (await tho('/..%2Fapp%2Fserver.mjs')).ma === 404 && (await tho('/%2e%2e/app/server.mjs')).ma === 404);
 const tep = p => tho(`/api/file?duAn=${encodeURIComponent(mt.duAn)}&path=${encodeURIComponent(p)}`);
 fs.writeFileSync(path.join(mt.duAn, 'bi-mat.txt'), 'x'); fs.mkdirSync(path.join(thuMuc, '.an'), { recursive: true }); fs.writeFileSync(path.join(thuMuc, '.an/x.txt'), 'x');
@@ -211,7 +214,7 @@ fetch(mt.url + 'api/events?vai=app', { signal: acPA.signal }).then(async y => { 
 await cho(() => suKien.join('').includes('event: hello'), 4000, 'lời chào của luồng sự kiện').catch(() => {});
 await nghi(400);   // máy chủ bắt đầu theo dõi thư mục của dự án ngay sau khi có cửa sổ nối
 j = await (await api(mt, 'api/status')).json();
-kiem('máy chủ và công cụ cùng báo bản 0.4.0', j.version === '0.4.0' && (await goi(mt, 'status')).kq.version === '0.4.0', j.version);
+kiem('máy chủ và công cụ cùng báo bản 0.4.1', j.version === '0.4.1' && (await goi(mt, 'status')).kq.version === '0.4.1', j.version);
 r = await goi(mt, 'add_option', { project: duAnPA, job: viecPA, tab: 'mau-nen', option: { ...PA_MOI, moi: 1, la2: 'thừa' } });
 kiem('add_option nối một phương án vào câu hỏi: trả vòng, tab, tên hiển thị của phương án, và lời dặn báo cho chủ dự án', r.ma === 0 && r.kq.round === 1 && r.kq.tab === 'mau-nen' && r.kq.option === 'Phương án C: Địa chỉ cố định qua Tailscale' && r.kq.options === 3 && /Tell the owner in chat/.test(r.kq.next), r.loi || r.kq);
 let ndPA = trangPA();

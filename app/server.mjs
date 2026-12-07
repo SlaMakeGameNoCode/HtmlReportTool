@@ -196,6 +196,10 @@ async function api(req, res, url, xa) {
 }
 
 const CSP_UI = "default-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; connect-src 'self'; frame-src 'self'; frame-ancestors 'self'; base-uri 'none'; form-action 'none'";
+// The app page answers at "/" and at "/DOC.LAB". The launcher opens the app window at the second (bin/doc-lab): a browser of
+// the Chromium family names an app window after its address before the page has a title ("127.0.0.1_/DOC.LAB"), and the
+// desktop files a window under an app by the name it has when it first shows (the window rule in cai-dat.mjs).
+const TRANG_APP = new Set(['/', '/DOC.LAB']);
 const server = http.createServer(async (req, res) => {
   const xa = tuXa(req);   // from far away (through the tunnel, or made to look like it): its own rules, and no reason given when refused
   if (xa) res.setHeader('Referrer-Policy', 'no-referrer');
@@ -211,7 +215,7 @@ const server = http.createServer(async (req, res) => {
   try {
     if (url.pathname.startsWith('/api/')) { if (url.pathname !== '/api/status') lastUse = Date.now(); return await api(req, res, url, xa); }
     if (req.method !== 'GET') return send(res, 405, 'method not allowed');
-    const rel = url.pathname === '/' ? 'index.html' : decodeURIComponent(url.pathname.slice(1));
+    const rel = TRANG_APP.has(url.pathname) ? 'index.html' : decodeURIComponent(url.pathname.slice(1));
     const abs = path.resolve(UI, rel);
     if (abs !== UI && !abs.startsWith(UI + path.sep)) return send(res, 404, 'not found');
     return await serveFile(res, abs, { 'Content-Security-Policy': CSP_UI });

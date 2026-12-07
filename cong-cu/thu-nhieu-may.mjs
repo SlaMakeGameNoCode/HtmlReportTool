@@ -17,7 +17,7 @@ import { GOC, MAU, PNG, THU, api, batMayChu, chay, cho, docJSON, goi, mayGia, mo
 const { kiem, ket } = soThu('nhiều máy');
 const goc = path.join(THU, 'nhieu-may'), CONG = 8171, CUA = 8172, IP = '127.0.0.2', IP_A = '127.0.0.3', IP_B = '127.0.0.4', IP_LA = '127.0.0.9';
 const MAY_A = { id: 'nMayA11CNTRL', ten: 'may-a', os: 'windows', taiKhoan: 'chu@thu.example' }, MAY_B = { id: 'nMayB22CNTRL', ten: 'may-b', os: 'linux', taiKhoan: 'nguoi-khac@thu.example' };
-const CHINH = { id: 'nChinh00CNTRL', ten: 'may-chinh', os: 'linux', ip: IP }, CAI = path.join(GOC, 'cai-dat.mjs'), BAN = '0.4.0';
+const CHINH = { id: 'nChinh00CNTRL', ten: 'may-chinh', os: 'linux', ip: IP }, CAI = path.join(GOC, 'cai-dat.mjs'), BAN = '0.4.1';
 const LENH_GIA = ['tailscale', 'claude', 'systemctl', 'loginctl', 'kwriteconfig6', 'qdbus-qt6', 'kbuildsycoca6', 'update-desktop-database', 'flatpak', 'xdg-open', 'sudo', 'firewall-cmd'];
 fs.rmSync(goc, { recursive: true, force: true });
 const byte = f => { try { return fs.readFileSync(f); } catch { return Buffer.alloc(0); } }, doc = f => byte(f).toString('utf8'), jp = chu => { try { return JSON.parse(chu) ?? {}; } catch { return {}; } };
@@ -144,7 +144,7 @@ const anhNoi = `${fs.statSync(A.tepNoi).ino}:${fs.statSync(A.tepNoi).mtimeMs}`;
 r = await A.cai(['noi', 'may-chinh']);
 kiem('noi chạy lại trên máy đã nối xong: mọi việc "đã có", file nối không bị ghi lại', r.ma === 0 && !coDong(r, /^(xong|lỗi|dừng|sẽ làm):/) && dong(r).filter(d => d.startsWith('đã có: ')).length === 7 && coDong(r, /^đã có: các trang đã viết ở máy này đều đã ở máy chính \(1 việc\)$/) && `${fs.statSync(A.tepNoi).ino}:${fs.statSync(A.tepNoi).mtimeMs}` === anhNoi, r.ra + r.loi);
 r = await A.cai(['kiem']);
-kiem('kiem trên máy phụ đã được nhận: mã 0, lưu ý nói máy chính trả lời và đã nhận máy này', r.ma === 0 && coDong(r, /^lưu ý: máy chính "may-chinh" trả lời và đã nhận máy này$/) && coDong(r, /^đã có: công cụ trả lời, và báo đúng bản 0\.4\.0$/), r.ra + r.loi);
+kiem('kiem trên máy phụ đã được nhận: mã 0, lưu ý nói máy chính trả lời và đã nhận máy này', r.ma === 0 && coDong(r, /^lưu ý: máy chính "may-chinh" trả lời và đã nhận máy này$/) && dong(r).includes(`đã có: công cụ trả lời, và báo đúng bản ${BAN}`), r.ra + r.loi);
 
 /* 4) Một vòng trọn: AI ở máy phụ viết trang, chủ dự án đọc và trả lời ở máy chính, AI ở máy phụ đọc câu trả lời */
 const enc = encodeURIComponent, dj = f => jp(doc(f));

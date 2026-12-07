@@ -15,9 +15,10 @@ async function docKhuon() {
   const script = khoi.replace(/^export /gm, '') + '\n' + js.replace(/^import .*$/m, '');
   if (/^(import|export) /m.test(script)) throw new Error('ui/trang.js or ui/khoi.mjs has an import or export this builder does not expect');
   const LINK = '<link rel="stylesheet" href="trang.css">', SCRIPT = '<script type="module" src="trang.js"></script>', TITLE = '<title>DOC.LAB</title>';
+  const ICON = '<link rel="icon" href="icon.svg">\n';   // the copy stands alone as one file: the link to the app's icon stays out of it
   const dau = html.indexOf(LINK), cuoi = html.indexOf(SCRIPT);
   if (dau < 0 || cuoi < 0 || !html.slice(0, dau).includes(TITLE)) throw new Error('ui/trang.html: the title, the stylesheet link or the script tag was not found');
-  return (khuon = { truoc: html.slice(0, dau).split(TITLE), giua: html.slice(dau + LINK.length, cuoi), sau: html.slice(cuoi + SCRIPT.length), css, script });
+  return (khuon = { truoc: html.slice(0, dau).replace(ICON, '').split(TITLE), giua: html.slice(dau + LINK.length, cuoi), sau: html.slice(cuoi + SCRIPT.length), css, script });
 }
 
 export async function dungTinh(project, viec, so) {

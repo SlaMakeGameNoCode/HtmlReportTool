@@ -21,6 +21,7 @@ try {
 
   /* 1) Trang dựng đúng; cột ghi chú chưa hiện */
   kiem('tên việc và tên vòng ở đầu trang', await t.js("document.getElementById('ten-trang').textContent") === 'Chọn màu nền · Vòng 1: trang mẫu để thử');
+  kiem('trang mở ở cửa sổ riêng mang biểu tượng của app, và máy chủ đưa được file biểu tượng', await t.js("document.querySelector('link[rel=icon]')?.href") === mt.url + 'icon.svg' && (await fetch(mt.url + 'icon.svg')).headers.get('content-type') === 'image/svg+xml');
   kiem('dòng tình trạng đếm 0 trên 3 câu', (await t.js("document.getElementById('tt').textContent")).startsWith('Đã chọn 0 trên 3 câu'));
   kiem('tab chưa có ghi chú thì tờ giấy hẹp, không có cột bên phải', (await khung(t, '.to:not([hidden])')).w <= 900 && !(await t.js(`${TO}.classList.contains('co-le')`)));
 
@@ -116,6 +117,7 @@ try {
   await cho(() => fs.readFileSync(path.join(thuMuc, 'vong-1.html'), 'utf8').includes('abc xyz thêm') === false && fs.readFileSync(path.join(thuMuc, 'vong-1.html'), 'utf8').includes('đổi thành con chó'), 4000, 'bản lưu mới').catch(() => {});
   const b = await cr.moTrang('file://' + path.join(thuMuc, 'vong-1.html')); await b.co("document.querySelectorAll('.to').length === 4");
   kiem('bản lưu: báo là bản để đọc, có ghi chú và lựa chọn, ảnh nằm sẵn trong file', await b.js("document.documentElement.classList.contains('chi-xem') && document.getElementById('chu-doc').textContent.includes('bản lưu') && document.querySelectorAll('.ghi').length === 2 && document.querySelectorAll('.pa.chon').length === 2 && document.querySelector('.ghi .anh img').src.startsWith('data:image/jpeg') && document.querySelector('.ghi .anh img').naturalWidth === 40"));
+  kiem('bản lưu là một file đứng riêng: không mang đường dẫn tới file biểu tượng của app', await b.js("document.querySelector('link[rel=icon]')") === null && !fs.readFileSync(path.join(thuMuc, 'vong-1.html'), 'utf8').includes('icon.svg'));
   await b.bam('[data-tab="1"]');
   kiem('bản lưu: chuyển tab được, không có nút chọn', await b.js(`${TO}.dataset.to === 'mau-nen' && getComputedStyle(document.querySelector('[data-to="mau-nen"] [data-chon]')).display === 'none'`));
   await b.rong(400);

@@ -16,7 +16,9 @@ const co = (t, dk, ms) => t.co(dk, null, ms).then(() => true, () => false);
 let ok = 0;
 try {
   /* 1) App mở khi chưa có trang nào; AI tạo trang thì danh mục tự có */
-  const t = await cr.moTrang(mt.url, 1680, 1000);
+  // Cửa sổ này mở ở địa chỉ mà lệnh doc-lab mở cửa sổ app (kết thúc bằng tên app); các cửa sổ mở thêm về sau trong bộ này dùng địa chỉ gốc.
+  const t = await cr.moTrang(mt.url + 'DOC.LAB', 1680, 1000);
+  kiem('cửa sổ app mở ở địa chỉ kết thúc bằng DOC.LAB: trang của app nạp đủ kiểu chữ và mã từ đó, tiêu đề là DOC.LAB', await co(t, "location.pathname === '/DOC.LAB' && document.title === 'DOC.LAB' && [...document.styleSheets].some(s => s.href && s.href.endsWith('/style.css') && s.cssRules.length > 10)") && await t.js("[document.querySelector('link[rel=icon]').href, document.querySelector('script[src]').src].join()") === [mt.url + 'icon.svg', mt.url + 'app.js'].join());
   kiem('chưa có gì: danh mục nói rõ là chưa có trang', await co(t, "document.getElementById('muc-luc').textContent.includes('Chưa có trang nào')"));
   await goi(mt, 'create_round', { project: mt.duAn, job_title: 'Chọn màu nền', content: MAU() });
   await goi(mt, 'create_round', { project: mt.duAn, job: 'chon-mau-nen', title: 'Vòng 2: còn một câu', content: MAU() });

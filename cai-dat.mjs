@@ -162,6 +162,8 @@ WantedBy=default.target
 `;
 // Luật cửa sổ của KWin: Chrome bản Flatpak đặt mọi cửa sổ của nó dưới tên com.google.Chrome, kể cả cửa sổ app, nên cửa sổ
 // DOC.LAB bị gộp vào biểu tượng Chrome. Luật này ép cửa sổ có tiêu đề kết thúc bằng DOC.LAB dùng mục doc-lab của menu.
+// Luật phải khớp ngay từ tên đầu tiên của cửa sổ: thanh tác vụ xếp cửa sổ vào một app lúc nó vừa hiện ra và không xếp lại.
+// Tên đầu tiên đó do Chrome lấy từ địa chỉ, nên bin/doc-lab mở cửa sổ ở địa chỉ kết thúc bằng DOC.LAB (PHAT-TRIEN.md).
 const NHOM = 'doc-lab-cua-so';
 const LUAT = { Description: 'DOC.LAB: biểu tượng riêng trên thanh tác vụ (cửa sổ app của Chrome có tiêu đề kết thúc bằng DOC.LAB)', desktopfile: 'doc-lab', desktopfilerule: '2', title: 'DOC\\.LAB$', titlematch: '3', wmclass: 'com\\.google\\.[Cc]hrome', wmclasscomplete: 'false', wmclassmatch: '3' };
 

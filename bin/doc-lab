@@ -267,7 +267,7 @@ co_node
 bat_may_chu
 echo "DOC.LAB đang chạy ở $URL"
 
-MO="$URL"
+THAM=""
 case "${1:-}" in
   --no-open) exit 0 ;;
   "") ;;
@@ -277,14 +277,27 @@ case "${1:-}" in
     # Báo cho máy chủ biết dự án này (nó ghi vào danh sách dự án đã mở); cửa sổ nào đang mở cũng chuyển sang dự án đó.
     "$NODE" -e 'fetch(process.argv[1] + "api/mo", { method: "POST", headers: { "X-DocLab": "1", "Content-Type": "application/json" }, body: JSON.stringify({ duAn: process.argv[2] }), signal: AbortSignal.timeout(3000) }).then(async (r) => { if (!r.ok) { console.error((await r.json().catch(() => ({}))).error || "máy chủ trả mã " + r.status); process.exit(1); } }, (e) => { console.error(String(e)); process.exit(1); });' "$URL" "$P" \
       || { echo "DOC.LAB không mở được dự án $P (lý do ở dòng trên)." >&2; exit 1; }
-    MO="${URL}?duAn=$("$NODE" -e 'process.stdout.write(encodeURIComponent(process.argv[1]))' "$P")" ;;
+    THAM="?duAn=$("$NODE" -e 'process.stdout.write(encodeURIComponent(process.argv[1]))' "$P")" ;;
 esac
+MO="${URL}${THAM}"
+# Cửa sổ app mở ở địa chỉ kết thúc bằng tên app. Trình duyệt họ Chromium đặt tên cho cửa sổ app theo địa chỉ trước khi trang
+# có tiêu đề ("127.0.0.1_/DOC.LAB"), và thanh tác vụ xếp một cửa sổ vào app nào là theo tên nó mang lúc vừa hiện ra; về sau
+# tên đổi thì thanh tác vụ không xếp lại. Tên đầu tiên đó phải khớp luật cửa sổ của bộ cài (cai-dat.mjs), không thì cửa sổ
+# nằm lẫn trong biểu tượng của trình duyệt và biểu tượng DOC.LAB biến khỏi thanh tác vụ (PHAT-TRIEN.md, mục "Bộ cài").
+# Máy chủ đang chạy là bản chưa có địa chỉ đó (vừa cập nhật app mà chưa khởi động lại nó) thì mở ở địa chỉ gốc như trước.
+biet_ten_app() {
+  if command -v curl >/dev/null 2>&1; then curl -fs --max-time 2 -o /dev/null "${URL}DOC.LAB" 2>/dev/null
+  else "$NODE" -e 'fetch(process.argv[1], { signal: AbortSignal.timeout(2000) }).then((r) => process.exit(r.ok ? 0 : 1), () => process.exit(1));' "${URL}DOC.LAB" 2>/dev/null
+  fi
+}
+MO_APP="$MO"
+biet_ten_app && MO_APP="${URL}DOC.LAB${THAM}"
 
 # Hồ sơ Chrome này chỉ chạy app DOC.LAB, nên bỏ chốt chặn cửa sổ bật lên: kéo một trang ra ngoài rồi thả phải mở được cửa sổ
 # riêng dù lần kéo lâu hơn vài giây. Trang HTML lưu sẵn chạy trong khung bị chốt nên vẫn không mở được cửa sổ nào.
 if command -v flatpak >/dev/null 2>&1 && flatpak info com.google.Chrome >/dev/null 2>&1; then
   mkdir -p "$CHROME_DATA/doc-lab-app"
-  setsid -f flatpak run com.google.Chrome --app="$MO" --user-data-dir="$CHROME_DATA/doc-lab-app" \
+  setsid -f flatpak run com.google.Chrome --app="$MO_APP" --user-data-dir="$CHROME_DATA/doc-lab-app" \
     --class=DOC.LAB --no-first-run --no-default-browser-check --window-size=1680,1000 --disable-popup-blocking \
     >>"$DATA/app.log" 2>&1 </dev/null
   exit 0
@@ -293,7 +306,7 @@ fi
 for TRINH_DUYET in google-chrome-stable google-chrome chromium chromium-browser microsoft-edge-stable brave-browser; do
   command -v "$TRINH_DUYET" >/dev/null 2>&1 || continue
   mkdir -p "$DATA/trinh-duyet"
-  setsid -f "$TRINH_DUYET" --app="$MO" --user-data-dir="$DATA/trinh-duyet" \
+  setsid -f "$TRINH_DUYET" --app="$MO_APP" --user-data-dir="$DATA/trinh-duyet" \
     --class=DOC.LAB --no-first-run --no-default-browser-check --window-size=1680,1000 --disable-popup-blocking \
     >>"$DATA/app.log" 2>&1 </dev/null
   exit 0
