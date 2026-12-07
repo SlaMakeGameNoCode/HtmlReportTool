@@ -6,7 +6,7 @@ import { KHOA_GD, KHOA_NN, T, apGiaoDien, chonGD, chonNN, dichTinh, ghiNho, nghe
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const api = duong => fetch(duong, { headers: { 'X-DocLab': '1' } }).then(async r => { const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(j.error || T('máy chủ trả mã {0}', r.status)); return j; });
-const TEN_TT = { 'cho-ban': 'Chờ bạn', 'cho-ai': 'Chờ AI', cu: 'Đã đóng', xem: 'Trang lưu' };   // chữ gốc; hiện qua T()
+const TEN_TT = { 'cho-ban': 'Chờ bạn', 'cho-ai': 'Chờ AI', cu: 'Đã đóng', xem: 'Trang lưu', xong: 'Đã xong' };   // chữ gốc; hiện qua T()
 const NHO = 'doclab:cua-so';
 const boDau = s => String(s).normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/đ/g, 'd').replace(/Đ/g, 'D').toLowerCase();
 const luc = ms => { if (!ms) return ''; const d = new Date(ms), z = n => String(n).padStart(2, '0'); return `${z(d.getDate())}/${z(d.getMonth() + 1)} ${z(d.getHours())}:${z(d.getMinutes())}`; };
@@ -128,6 +128,9 @@ function veO(i) {
   tenO.textContent = x ? `${x.tenViec} · ${x.v.ten}${x.v.loai === 'trang' ? '' : T(' (trang lưu, chỉ để đọc)')}${x.may ? ` · ${tenMay(x)}` : ''}` : T('Chưa mở trang nào');
   tenO.title = x ? tenO.textContent + (x.may ? ` · ${x.duongMay}` : '') : '';
   el.querySelectorAll('[data-rieng], [data-dong]').forEach(b => { b.hidden = !x; });
+  // Nút đánh dấu đã xong: dùng cho mọi trang, cả trang HTML lưu sẵn (trang đó không có đầu trang của DOC.LAB).
+  const nx = el.querySelector('[data-xong]'), xg = !!x && x.v.tinhTrang === 'xong';
+  nx.hidden = !x; nx.setAttribute('aria-pressed', String(xg)); nx.textContent = xg ? T('✓ Đã xong') : T('Đánh dấu đã xong');
   el.querySelector('.o-dau').draggable = !!x && !HEP.matches;
   const src = x ? duongTrang(x) : '', cu = than.querySelector('iframe');
   if (!x) than.innerHTML = `<p class="trong">${chia ? T('Bấm một trang trong danh mục để mở ở ô này.') : T('Bấm một trang trong danh mục để đọc.')}</p>`;
@@ -183,6 +186,17 @@ function tachKhoa(khoa) {
   veMucLuc(); nho();
 }
 const tach = i => tachKhoa(O[i].khoa);
+// Đánh dấu trang của một ô là đã xong, hoặc bỏ dấu. Máy chủ ghi dấu thành một file cạnh vòng đó; danh mục đọc lại ngay.
+async function doiXong(i, nut) {
+  const x = O[i].khoa && tim1(O[i].khoa);
+  if (!x) return;
+  nut.disabled = true;
+  try {
+    const r = await fetch(`/api/xong?duAn=${encodeURIComponent(x.duAn)}&viec=${encodeURIComponent(x.viec)}&vong=${x.v.so}`, { method: 'POST', headers: { 'X-DocLab': '1', 'Content-Type': 'application/json' }, body: JSON.stringify({ xong: x.v.tinhTrang !== 'xong' }) });
+    if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || T('máy chủ trả mã {0}', r.status));
+    await napMucLuc();
+  } catch (e) { bao(e.message); } finally { nut.disabled = false; }
+}
 setInterval(() => {
   let doi = false;
   for (const [k, r] of rieng) if (!conRieng(r)) { rieng.delete(k); doi = true; }
@@ -263,6 +277,7 @@ document.addEventListener('click', e => {
   else if (b.classList.contains('ve-ml')) veDanhMuc();
   else if (d.rieng) tach(+d.rieng);
   else if (d.dong) dong(+d.dong);
+  else if (d.xong) doiXong(+d.xong, b);
   else if (b.id === 'chia') datChia(!chia);
   else if (b.id === 'an-cot') { const an = $('app').classList.toggle('an-cot'); b.setAttribute('aria-pressed', String(an)); b.textContent = an ? T('Hiện danh mục') : T('Ẩn danh mục'); nho(); }
 });

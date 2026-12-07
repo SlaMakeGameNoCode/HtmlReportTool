@@ -209,6 +209,14 @@ export const EN = {
   'Trang này đang mở ở một cửa sổ riêng.': 'This page is open in its own window.',
   'Trình duyệt chưa cho mở cửa sổ mới.': 'The browser did not allow a new window.',
   'Bấm vào đây để mở': 'Click here to open it',
+  // Đã xong, gửi vào thread
+  'Đã xong': 'Done',
+  '✓ Đã xong': '✓ Done',
+  'Đánh dấu đã xong': 'Mark as done',
+  'Đang gửi lời nhắn vào thread chat của AI…': 'Posting the message into the AI’s chat thread…',
+  'Đã gửi lời nhắn vào thread chat của AI. Không cần dán gì.': 'The message was posted into the AI’s chat thread. Nothing to paste.',
+  'Chưa gửi được vào thread chat ({0}). Chép lời nhắn rồi dán vào chat.': 'Could not post into the chat thread ({0}). Copy the message and paste it into the chat.',
+  'Câu trả lời chưa lưu xong nên chưa gửi vào thread chat. Chép lời nhắn rồi dán vào chat.': 'Your answers are not saved yet, so nothing was posted into the chat thread. Copy the message and paste it into the chat.',
   // Cài đặt
   'Cài đặt': 'Settings',
   'Ngôn ngữ': 'Language',

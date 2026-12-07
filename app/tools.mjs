@@ -87,7 +87,7 @@ function openInBrowser(url) {
   if (l) detached(l[0], l[1], process.platform !== 'win32' || !!process.env.DOCLAB_BROWSER);   // the handler shows the browser the way it was itself started: never hidden
 }
 let opening = null, launchedAt = 0; // open_viewer: one launch at a time, and none while a window launched moments ago has not connected yet
-const STATUS = { 'cho-ban': 'waiting for the owner', 'cho-ai': 'sent by the owner', cu: 'closed', xem: 'read-only' };
+const STATUS = { 'cho-ban': 'waiting for the owner', 'cho-ai': 'sent by the owner', cu: 'closed', xem: 'read-only', xong: 'marked done by the owner' };
 const iso = ms => (ms ? new Date(ms).toISOString() : null);
 const roundOut = v => ({ round: v.so, title: v.ten, kind: v.loai === 'trang' ? 'page' : 'html', status: STATUS[v.tinhTrang], ...(v.loai === 'trang' ? { questions: v.soCau, chosen: v.daChon, notes: v.soGhi } : {}), changedAt: iso(v.sua) });
 async function pageOf(args, project) {

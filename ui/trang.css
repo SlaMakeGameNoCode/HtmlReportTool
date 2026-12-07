@@ -221,7 +221,8 @@ body.co-thanh{display:flex;flex-direction:column;height:100vh;height:100dvh;padd
 .thanh-luu{flex:none;padding:6px 12px;font-size:13px;line-height:1.4;color:var(--muc);background:var(--da-nen);border-bottom:1px solid var(--da-vien);overflow-wrap:anywhere}
 .khung-luu.duoi-thanh{position:static;flex:1;min-height:0;height:auto}
 /* Trang nằm trong một ô của cửa sổ app: tên trang đã ghi ở đầu ô, không nhắc lại */
-html.trong-khung #ten-trang{display:none}
+html.trong-khung #ten-trang,html.trong-khung #xong{display:none}
+#xong[aria-pressed="true"]{background:var(--dau);border-color:var(--dau);color:var(--tren-but)}
 html.trong-khung .tt{flex:1 1 260px}
 
 /* Màn hẹp (điện thoại): trang.js đặt lớp man-hep lên <html> khi cả màn rộng dưới 720 px. Đầu trang không dính: các tab xếp thành

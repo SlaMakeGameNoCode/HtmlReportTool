@@ -449,10 +449,38 @@ function gui() {
   S.gui = Date.now(); suaSauGui = false; luu(true);
   const thieu = DL.filter(t => t.pa && S.chon[t.id] == null).map(t => t.nhan);   // câu chọn phương án tự thêm cũng là câu đã chọn
   const chuaThay = DL.filter(coMoi).map(t => t.nhan);   // AI vừa thêm phương án mà thẻ của nó chưa hiện ra trước mắt người đọc
-  $('bao-chep').textContent = T('Dán lời nhắn vào chat để AI đọc câu trả lời.') + (thieu.length ? T(' Còn câu chưa chọn: {0}.', thieu.join(', ')) : '') +
+  const nhac = (thieu.length ? T(' Còn câu chưa chọn: {0}.', thieu.join(', ')) : '') +
     (chuaThay.length ? T(' AI mới thêm phương án mà bạn chưa xem ở {0}.', chuaThay.join(', ')) : '') +
     (dangViet.length ? T(' Phương án bạn đang viết ở {0} chưa có tên nên chưa được lưu.', dangViet.join(', ')) : '');
+  $('bao-chep').textContent = T('Dán lời nhắn vào chat để AI đọc câu trả lời.') + nhac;
   $('sau-gui').scrollIntoView({ block: 'nearest' });
+  guiThread(nhac);
+}
+// Trang do AI viết trong một thread của T3 Code (vòng mang mã thread, R.vong.t3): máy chủ tự gửi lời nhắn vào đúng thread đó, chủ
+// dự án không phải chép và dán. Gửi sau khi câu trả lời đã lưu xong, để AI đọc đúng bản mới. Không gửi được thì lời báo nói lý do,
+// và nút "Chép lời nhắn cho AI" vẫn ở đó như trước. Trang của máy khác không có mã thread: AI ở máy đó, thread ở máy đó.
+async function guiThread(nhac) {
+  if (TINH || R.may || !R.vong.t3) return;
+  const bc = $('bao-chep');
+  for (let i = 0; i < 80 && (dangLuu || canLuu); i++) await new Promise(x => setTimeout(x, 100));
+  if (loiLuu || lech || dangLuu || canLuu) { bc.textContent = T('Câu trả lời chưa lưu xong nên chưa gửi vào thread chat. Chép lời nhắn rồi dán vào chat.') + nhac; return; }
+  bc.textContent = T('Đang gửi lời nhắn vào thread chat của AI…') + nhac;
+  try {
+    await api('/api/gui-ai?' + thamSo(), { method: 'POST', body: JSON.stringify({ nn: NN() }) });
+    bc.textContent = T('Đã gửi lời nhắn vào thread chat của AI. Không cần dán gì.') + nhac;
+  } catch (e) { bc.textContent = T('Chưa gửi được vào thread chat ({0}). Chép lời nhắn rồi dán vào chat.', e.message) + nhac; }
+}
+/* ───────── đánh dấu đã xong ───────── */
+// Dấu của chủ dự án: vòng này xong, không còn nằm trong "Đang chờ bạn". Trang vẫn đọc và trả lời được; bỏ dấu thì vòng trở lại như cũ.
+// Trong cửa sổ app nút nằm ở đầu ô (ui/app.js); trang mở ở cửa sổ riêng thì nút nằm ở đầu trang.
+function veXong() {
+  const b = $('xong'); if (!b || TINH) return;
+  b.hidden = false; b.setAttribute('aria-pressed', String(!!R.xong));
+  b.textContent = R.xong ? T('✓ Đã xong') : T('Đánh dấu đã xong');
+}
+async function doiXong() {
+  try { const r = await api('/api/xong?' + thamSo(), { method: 'POST', body: JSON.stringify({ xong: !R.xong }) }); R.xong = r.xong; veXong(); baoCuaSoMe(); }
+  catch (e) { loiLuu = e.message; veTrangThai(); }
 }
 function chepChu(chu, xong) {
   const tay = () => {
@@ -591,6 +619,7 @@ function khiBam(e) {
   if (d.tab) moTab(+d.tab);
   else if (d.di) moTab(tab + (+d.di), true);
   else if (b.id === 'nap-lai') location.reload();
+  else if (b.id === 'xong') doiXong();
   else if (khoa) return;
   else if (d.chon) { const k = d.chon === 'rieng' ? 'rieng' : +d.chon; if (S.chon[id] === k) delete S.chon[id]; else S.chon[id] = k; luu(); toChon(timTab(id)); veMucLuc(); }
   else if (d.pr === 'them' || d.pr === 'sua') moRieng(id);
@@ -722,6 +751,7 @@ function khiDoi(d) {
   if (khoa || !d || d.duAn !== NOI.duAn) return;
   // "*": rất nhiều file của dự án vừa đổi cùng lúc, máy chủ báo gộp một lần thay vì báo từng file.
   if (d.tep === '*' || d.tep === `${NOI.viec}/vong-${NOI.vong}.json` || d.tep === `${NOI.viec}/viec.json`) xemLai();
+  if (d.tep === '*' || d.tep === `${NOI.viec}/vong-${NOI.vong}.xong.json`) api('/api/vong?' + thamSo()).then(m => { R.xong = m.xong || null; veXong(); }, () => {});
 }
 // Cửa sổ app giữ một đường nối sự kiện tới máy chủ và phát lại cho mọi trang qua kênh 'doclab'. Trang chỉ tự nối khi không có
 // cửa sổ app nào: trình duyệt cho mỗi máy chủ 6 đường nối, mỗi trang giữ một đường thì mở vài trang là nghẽn.
@@ -792,7 +822,7 @@ async function khoiDong() {
 }
 // Chữ của DOC.LAB ở đầu trang, vẽ lại được khi đổi ngôn ngữ.
 function veDau() {
-  dichTinh();
+  dichTinh(); veXong();
   if (TINH) $('chu-doc').textContent = T('Đây là bản lưu của vòng {0}, ghi lúc {1}. Muốn trả lời thì mở việc này trong DOC.LAB.', R.vong.so, R.luc);
   else if (khoa) $('chu-doc').textContent = T('Vòng này đã đóng vì việc đã có vòng mới hơn (vòng {0}). Trang chỉ để đọc.', R.moiNhat);
   if (R.may) {   // dự án nằm ở một máy khác của chủ dự án: nêu tên máy đó và đường dẫn của dự án ở đó

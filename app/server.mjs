@@ -15,7 +15,9 @@ import http from 'node:http';
 import fs from 'node:fs';
 import fsp from 'node:fs/promises';
 import path from 'node:path';
+import os from 'node:os';
 import { pipeline } from 'node:stream';
+import { execFile } from 'node:child_process';
 import * as S from './trang.mjs';
 import './tinh.mjs';
 
@@ -167,6 +169,33 @@ const KHUNG_DA_GO = "sandbox; default-src 'none'; style-src 'unsafe-inline'; img
 // the catalog shows, and one that could not be written, or was lost, must not let a removed machine's page run.
 const daGo = async (p, m) => !!m && (!!m.daGo || !(await may()).dangNhan(p));
 const vongCua = async (p, viec, vong) => { const r = await S.readVong(p, viec, vong); if (await daGo(p, r.may)) r.may.daGo = true; return r; };
+// "Gửi cho AI" posts the message into the T3 Code thread the AI wrote the round in (S.readVong gives it as vong.t3). The message
+// is made here from the round's own data, never taken from the request, and goes through the `t3` command of this machine:
+// the one T3 Code named for this server (T3CODE_CLI_PATH), else `t3` on PATH, else ~/.t3/bin/t3. No shell: the program is
+// started with its arguments as they are. One message a round every 10 seconds, so a double press does not post twice.
+const T3_TEN = process.platform === 'win32' ? 't3.exe' : 't3';
+const timT3 = () => [process.env.T3CODE_CLI_PATH, ...(process.env.PATH || '').split(path.delimiter).filter(Boolean).map(d => path.join(d, T3_TEN)), path.join(os.homedir(), '.t3', 'bin', T3_TEN)]
+  .find(f => f && path.isAbsolute(f) && fs.existsSync(f)) || null;
+const guiLuc = new Map();   // "<project>|<job>|<round>" → when the last message went out
+async function guiVaoThread(project, viec, so, nn) {
+  const r = await S.readVong(project, viec, so);
+  if (r.vong.loai !== 'trang' || r.may) throw new S.DocError('this page has no T3 Code thread to post into', 'BAD');
+  if (!S.laThreadT3(r.vong.t3)) throw new S.DocError('the AI did not write this page from a T3 Code thread', 'NOT_FOUND');
+  const t3 = timT3();
+  if (!t3) throw new S.DocError('the t3 command of T3 Code is not on this machine', 'NOT_FOUND');
+  const khoa = `${project}|${r.viec.id}|${r.vong.so}`;
+  if (Date.now() - (guiLuc.get(khoa) || 0) < 10000) return { ok: true, daGui: true };
+  guiLuc.set(khoa, Date.now());
+  const tep = `${project}/${r.tepTraLoi}`;
+  const chu = nn === 'en' ? `I finished answering on DOC.LAB: job “${r.viec.ten}”, round ${r.vong.so}. Answers file: ${tep}` : `Tôi trả lời xong trên DOC.LAB: việc “${r.viec.ten}”, vòng ${r.vong.so}. File câu trả lời: ${tep}`;
+  await new Promise((xong, hong) => execFile(t3, ['thread', 'send', r.vong.t3, chu], { timeout: 20000, windowsHide: true }, (e, _out, err) => {
+    if (!e) return xong();
+    guiLuc.delete(khoa);
+    hong(new S.DocError(`T3 Code did not take the message (${String(err || e.message).trim().split('\n').pop().slice(0, 200)})`, 'BAD'));
+  }));
+  log(`sent the "answered" message of ${r.viec.id} round ${r.vong.so} into its T3 Code thread`);
+  return { ok: true };
+}
 async function api(req, res, url, xa) {
   const q = Object.fromEntries(url.searchParams), route = `${req.method} ${url.pathname}`;
   switch (route) {
@@ -186,6 +215,9 @@ async function api(req, res, url, xa) {
     case 'POST /api/mo': { const b = await json(req), p = duAnCoTrang(b.duAn); await S.rememberProject(p); await dongBoDuAn(); emit('mo', { duAn: p, viec: b.viec ?? null, vong: b.vong ?? null }); return send(res, 200, { ok: true, windows: soApp() }); }
     case 'GET /api/vong': return send(res, 200, await vongCua(duAnCoTrang(q.duAn), q.viec, q.vong));
     case 'PUT /api/tra-loi': { const b = await json(req); return send(res, 200, await S.saveTraLoi(duAnCoTrang(q.duAn), q.viec, q.vong, b.traLoi, b.rev, typeof b.tao === 'string' ? b.tao : undefined)); }
+    // The owner marks a round done, or takes the mark off: { xong: true | false }.
+    case 'POST /api/xong': { const b = await json(req); return send(res, 200, await S.datXong(duAnCoTrang(q.duAn), q.viec, q.vong, b.xong === true)); }
+    case 'POST /api/gui-ai': { const b = await json(req); return send(res, 200, await guiVaoThread(duAnCoTrang(q.duAn), q.viec, q.vong, b.nn === 'en' ? 'en' : 'vi')); }
     case 'POST /api/anh': return send(res, 200, await S.saveAnh(duAnCoTrang(q.duAn), q.viec, await readBody(req, 12 << 20)));
     // A picture of a page, shown inside the app's page. Never run as a page of its own.
     case 'GET /api/file': return serveFile(res, S.shownFile(duAnCoTrang(q.duAn), q.path), { 'Content-Security-Policy': "sandbox; default-src 'none'; style-src 'unsafe-inline'; img-src data:", 'Cross-Origin-Resource-Policy': 'same-origin' }, req.headers.range);
