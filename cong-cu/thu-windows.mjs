@@ -1,5 +1,7 @@
 // Thử máy phụ chạy Windows: bộ cài (noi, kiem, go), lệnh doc-lab của Windows (doc-lab.mjs, doc-lab.cmd, doc-lab), công cụ cho AI và
-// doc-lab gui, cùng với mã thật của máy chính (máy chủ của app ở cổng 8169, cửa cho máy khác ở 127.0.0.2:8175).
+// doc-lab gui, cùng với mã thật của máy chính (máy chủ của app ở cổng 8169, cửa cho máy khác ở 127.0.0.2:8175). Mục 18 thử một máy
+// chính chạy Windows: bộ cài bản đầy đủ, cửa sổ app, máy chủ được giữ chạy, mở từ xa, cửa của nó (máy chủ ở cổng 8179, cửa ở
+// 127.0.0.14:8175), và một máy phụ Windows nối vào nó.
 //   node cong-cu/thu-windows.mjs
 // Bộ này chạy theo hai kiểu, tuỳ hệ điều hành của máy đang chạy nó:
 //   Windows ("Windows thật", là máy thử của GitHub): bộ cài và app chạy đúng như trên một máy Windows. Thật: Node, cmd.exe,
