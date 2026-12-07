@@ -262,8 +262,17 @@ if (CLAUDE_THAT) {
   kiem('Claude Code thật tự chạy dòng lệnh đã đăng ký (node.exe, file doc-lab.mjs, mcp) và nối được với máy chủ MCP của DOC.LAB: claude mcp get báo đã nối', hoi.status === 0 && /Connected/i.test(hoi.stdout) && !/Failed/i.test(hoi.stdout), [hoi.status, hoi.stdout, hoi.stderr]);
   R.xoaNK(); r = await R.cai(['kiem']);
   kiem('kiem với Claude Code thật: bộ cài đọc câu trả lời của claude mcp get và nhận ra đúng dòng lệnh mình đã đăng ký', coDong(r, `đã có: máy chủ MCP doc-lab cho Claude Code, hồ sơ ${R.gon(hoSo)}`) && !coDong(r, /^(thiếu|lỗi):/), r.ra + r.loi);
+  // Hồ sơ thứ hai (--ho-so): bộ cài gọi Claude Code thật với biến CLAUDE_CONFIG_DIR, và Claude Code giữ cấu hình của hồ sơ đó trong
+  // chính thư mục ấy. Tên thư mục có dấu cách và "&", như hồ sơ thứ hai của các phép thử dùng lệnh claude giả.
+  const hoSo2 = path.join(R.nha, '.claude việc & chơi'), tepCauHinh2 = path.join(hoSo2, '.claude.json');
+  fs.mkdirSync(hoSo2);
+  R.xoaNK(); r = await R.cai(['noi', 'may-chinh', '--ho-so', hoSo2]); x = await R.cai(['kiem']);
+  const dk2 = dj(tepCauHinh2).mcpServers?.['doc-lab'];
+  ghiChu(`Claude Code thật ghi lại đăng ký của hồ sơ thứ hai (${R.gon(tepCauHinh2)}): ${JSON.stringify(dk2)}`);
+  kiem('Claude Code thật, hồ sơ thứ hai (--ho-so, tên có dấu cách và "&"): đăng ký nằm trong file cấu hình của riêng hồ sơ đó, skill được chép vào đó, đăng ký của hồ sơ mặc định giữ nguyên, và kiem thấy đủ cả hai hồ sơ', coDong(r, `xong: máy chủ MCP doc-lab cho Claude Code, hồ sơ ${R.gon(hoSo2)}`) && !coDong(r, /^lỗi:/) && dk2?.command === R.node && JSON.stringify(dk2.args) === JSON.stringify([R.lenhMjs, 'mcp']) && co(path.join(hoSo2, 'skills', 'doc-lab', 'SKILL.md'))
+    && JSON.stringify(dj(tepCauHinh).mcpServers?.['doc-lab']) === JSON.stringify(dk) && coDong(x, `đã có: máy chủ MCP doc-lab cho Claude Code, hồ sơ ${R.gon(hoSo)}`) && coDong(x, `đã có: máy chủ MCP doc-lab cho Claude Code, hồ sơ ${R.gon(hoSo2)}`) && !coDong(x, /^(thiếu|lỗi):/) && !R.soSpawn().some(quaShell), [r.ra + r.loi, x.ra + x.loi, dk2]);
   r = await R.cai(['go']);
-  kiem('go với Claude Code thật: đăng ký được gỡ bằng lệnh claude mcp remove, file cấu hình của Claude Code không còn máy chủ doc-lab', r.ma === 0 && coDong(r, `xong: gỡ đăng ký máy chủ MCP doc-lab, hồ sơ ${R.gon(hoSo)}`) && !dj(tepCauHinh).mcpServers?.['doc-lab'] && !R.soSpawn().some(quaShell), r.ra + r.loi);
+  kiem('go với Claude Code thật: đăng ký của cả hai hồ sơ được gỡ bằng lệnh claude mcp remove, hai file cấu hình của Claude Code không còn máy chủ doc-lab', r.ma === 0 && coDong(r, `xong: gỡ đăng ký máy chủ MCP doc-lab, hồ sơ ${R.gon(hoSo)}`) && coDong(r, `xong: gỡ đăng ký máy chủ MCP doc-lab, hồ sơ ${R.gon(hoSo2)}`) && !dj(tepCauHinh).mcpServers?.['doc-lab'] && !dj(tepCauHinh2).mcpServers?.['doc-lab'] && !R.soSpawn().some(quaShell), r.ra + r.loi);
   R.xoaNK(); await tatMC();
   kiem('không lời nào trong các bước trên có khoá của máy', cacKhoa.size >= 1 && [...cacKhoa].every(k => !tatCaRa.join('\n').includes(k) && !JSON.stringify(soDay).includes(k) && !JSON.stringify(nkDay).includes(k)));
   if (THAT) { x = await conChay(); kiem('sau các bước với Claude Code thật, không tiến trình nào chạy từ thư mục thử còn sống: máy chủ MCP mà Claude Code bật lên để thử nối đã thoát', x.length === 0, x); }
