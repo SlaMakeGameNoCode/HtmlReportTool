@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // DOC.LAB: lệnh doc-lab viết bằng Node, cho máy không chạy được file lệnh bin/doc-lab: máy Windows. Máy đó là máy chính (có máy chủ
-// và cửa sổ app, như một máy Linux), hoặc máy phụ (chỉ có công cụ cho AI; trang đi lên DOC.LAB của máy chính: README.md, mục
+// và cửa sổ app, như một máy Linux), hoặc máy phụ (chỉ có công cụ cho AI; trang đi lên DOC.LAB của máy chính: README.vi.md, mục
 // "Nhiều máy, một DOC.LAB").
 //   doc-lab                 bật máy chủ nếu chưa chạy và mở cửa sổ app (Chrome, Edge hoặc Brave ở chế độ app, với hồ sơ riêng)
 //   doc-lab <thư mục>       như trên, và mở luôn trang mới nhất của dự án ở thư mục đó

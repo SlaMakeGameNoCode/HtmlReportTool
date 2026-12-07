@@ -1,326 +1,328 @@
-[English](README.en.md) · **Tiếng Việt**
+**English** · [Tiếng Việt](README.vi.md)
 
 # DOC.LAB
 
-Nơi chủ dự án đọc và trả lời những gì AI viết cho mình. AI (Claude Code, Codex, opencode...) viết một trang gồm các tab chữ và các câu hỏi có phương án. Chủ dự án mở cửa sổ DOC.LAB để đọc, chọn phương án, bôi đen một đoạn để hỏi hoặc góp ý ngay cạnh đoạn đó, dán ảnh, rồi bấm "Gửi cho AI". AI đọc câu trả lời bằng công cụ rồi làm tiếp, hoặc viết vòng sau.
+The place where the project owner reads and answers what the AI writes for them. The AI (Claude Code, Codex, opencode...) writes a page made of text tabs and questions with options. The owner opens the DOC.LAB window to read, pick options, select a passage to ask about it or comment on it right next to it, paste images, then press "Send to AI". The AI reads the answers with a tool and carries on, or writes the next round.
 
-Trang và câu trả lời là file nằm trong thư mục dự án. App không có AI riêng, không cần khoá API và không gửi gì ra ngoài máy, trừ khi bạn bật đọc từ xa.
+Pages and answers are files in the project folder. The app has no AI of its own, needs no API key and sends nothing off the machine, unless you turn on remote reading.
 
-## Có gì
+## Features
 
-- **Trang làm việc:** tab chữ, câu hỏi với 2 đến 4 phương án (mỗi phương án kèm hệ quả), ảnh và video trong trang. Bấm vào ảnh là mở lớp xem ảnh to: cuộn chuột để phóng, kéo để dời.
-- **Trả lời:** chọn phương án, tự thêm phương án của mình, hỏi hoặc góp ý vào đúng đoạn chữ, dán ảnh. Mọi thứ tự lưu vào thư mục dự án.
-- **Gửi cho AI:**
-  - AI viết trang trong T3 Code (Claude Code hay Codex): lời nhắn tự vào đúng thread chat.
-  - AI là Claude Code chạy trong terminal, app Desktop hay IDE: phiên đã viết trang tự thức dậy, nhờ một hook do bộ cài đặt.
-  - Ở chỗ khác: chép một lời nhắn rồi dán vào chat.
-- **Đã xong:** đánh dấu một trang (kể cả trang HTML lưu sẵn) là đã xong, để nó ra khỏi danh sách đang chờ.
-- **Cài đặt của giao diện:** tiếng Việt hoặc tiếng Anh, giao diện sáng hoặc tối. Nội dung trang giữ nguyên tiếng AI viết.
-- **Đọc từ xa:** mở app trên điện thoại hoặc máy khác qua một link có khoá.
-- **Nhiều máy, một DOC.LAB:** AI ở vài máy cùng gửi trang về một chỗ để bạn đọc.
+- **Work pages:** text tabs, questions with 2 to 4 options (each option with its consequences), images and videos in the page. Click an image to open a large image viewer: scroll to zoom, drag to pan.
+- **Answering:** pick options, add your own option, ask about or comment on the exact passage, paste images. Everything is saved to the project folder automatically.
+- **Send to AI:**
+  - The AI wrote the page in T3 Code (Claude Code or Codex): the message goes straight into the right chat thread.
+  - The AI is Claude Code running in a terminal, the Desktop app or an IDE: the session that wrote the page wakes up on its own, through a hook the installer sets.
+  - Anywhere else: copy a message and paste it into the chat.
+- **Done:** mark a page (including a saved HTML page) as done, so it leaves the waiting list.
+- **Interface settings:** Vietnamese or English, light or dark theme. Page content stays in the language the AI wrote it in.
+- **Remote reading:** open the app on a phone or another computer through a link with a key.
+- **Several machines, one DOC.LAB:** AIs on several machines send their pages to one place for you to read.
 
-## Cài đặt
+## Install
 
-Cần Node 20 trở lên và `git`. Linux và Windows đều cài được, cả hai kiểu. macOS chưa: bộ cài từ chối chạy ở đó (mã thoát 3).
+Requires Node 20 or later and `git`. Both Linux and Windows can install either kind. macOS not yet: the installer refuses to run there (exit code 3).
 
-Mỗi máy cài theo một trong hai kiểu:
+Each machine is installed as one of two kinds:
 
-- **Máy chính:** có máy chủ của app và cửa sổ DOC.LAB, nơi bạn đọc và trả lời. Máy chỉ có một mình thì đây là kiểu của nó.
-- **Máy phụ:** chỉ có công cụ cho AI; trang AI viết ở đó đi lên DOC.LAB của một máy chính của bạn, qua mạng Tailscale (mục "Nhiều máy, một DOC.LAB").
+- **Main machine:** has the app server and the DOC.LAB window, where you read and answer. A machine on its own is this kind.
+- **Secondary machine:** has only the tools for the AI; pages the AI writes there go up to the DOC.LAB of one of your main machines, over a Tailscale network (section "Several machines, one DOC.LAB").
 
-Cách ít việc nhất là nhờ AI của bạn, bằng một câu: "cài DOC.LAB từ https://github.com/SlaMakeGameNoCode/HtmlReportTool". AI đọc file `skill/cai-dat-doc-lab/SKILL.md` của repo này và làm theo từng bước trong đó: hỏi bạn máy này là máy chính hay máy phụ, tải mã về, hỏi dự án của bạn nằm ở đâu nếu nó chưa biết, chạy bộ cài, kiểm lại, rồi hỏi bạn về việc đọc từ xa.
+The least work is to ask your AI, in one sentence: "install DOC.LAB from https://github.com/SlaMakeGameNoCode/HtmlReportTool". The AI reads the file `skill/cai-dat-doc-lab/SKILL.md` in this repo and follows its steps: asks you whether this machine is a main or secondary machine, downloads the code, asks where your projects live if it does not know yet, runs the installer, checks the result, then asks you about remote reading.
 
-Tự cài máy chính:
+Installing a main machine yourself:
 
 ```
 git clone https://github.com/SlaMakeGameNoCode/HtmlReportTool ~/.local/share/doc-lab
 cd ~/.local/share/doc-lab
-node cai-dat.mjs           cài; chạy lại bao nhiêu lần cũng được
-node cai-dat.mjs kiem      kiểm: mã thoát 0 khi đủ, thiếu gì thì nêu tên từng thứ
+node cai-dat.mjs           install; safe to run again as many times as you like
+node cai-dat.mjs kiem      check: exit code 0 when complete, otherwise names each missing piece
 ```
 
-Trên Windows thì cùng các lệnh đó, chạy trong thư mục `C:\Users\<bạn>\.local\share\doc-lab`. Cài máy phụ: `node cai-dat.mjs noi <tên máy chính>` (mục "Nhiều máy, một DOC.LAB").
+On Windows it is the same commands, run in the folder `C:\Users\<you>\.local\share\doc-lab`. Installing a secondary machine: `node cai-dat.mjs noi <main machine name>` (`noi`: connect; section "Several machines, one DOC.LAB").
 
-Bộ cài in mỗi việc một dòng: `xong`, `đã có`, `bỏ qua` kèm lý do, hoặc `lỗi` kèm cách chữa. Trên một máy chính nó:
+The installer prints one line per task: `xong` (done), `đã có` (already there), `bỏ qua` (skipped) with a reason, or `lỗi` (error) with how to fix it. On a main machine it:
 
-- đặt lệnh `doc-lab` vào `~/.local/bin` (Windows: `C:\Users\<bạn>\.local\bin`, ba file `doc-lab.cmd`, `doc-lab`, `doc-lab.mjs`; bộ cài không tự sửa PATH mà in cách gọi đầy đủ);
-- thêm mục DOC.LAB vào menu ứng dụng. Linux: file `.desktop`, và trên máy KDE dùng Chrome bản Flatpak thì kèm một luật cửa sổ để app có biểu tượng riêng trên thanh tác vụ. Windows: một lối tắt trong menu Start, có biểu tượng của app;
-- với Claude Code, ở từng hồ sơ: chép skill `doc-lab`, đăng ký máy chủ MCP `doc-lab`, và đặt hook đánh thức phiên khi bạn bấm "Gửi cho AI" (mục "Gửi cho AI"). Hook chỉ là một mục của DOC.LAB trong `settings.json`; các hook khác của bạn không bị đụng tới, và `settings.json` không đọc được thì bộ cài dừng ở việc đó và nói cách chữa, không ghi đè;
-- ghi những gì đã cài vào `cai-dat.json` trong thư mục dữ liệu, để về sau kiểm và gỡ.
+- puts the `doc-lab` command in `~/.local/bin` (Windows: `C:\Users\<you>\.local\bin`, three files `doc-lab.cmd`, `doc-lab`, `doc-lab.mjs`; the installer does not edit PATH itself but prints the full way to call it);
+- adds a DOC.LAB entry to the application menu. Linux: a `.desktop` file, and on KDE machines using the Flatpak build of Chrome, a window rule too so the app gets its own taskbar icon. Windows: a Start menu shortcut with the app's icon;
+- for Claude Code, in each profile: copies the `doc-lab` skill, registers the `doc-lab` MCP server, and sets the hook that wakes the session when you press "Send to AI" (section "Send to AI"). The hook is just one DOC.LAB entry in `settings.json`; your other hooks are not touched, and if `settings.json` cannot be read, the installer stops at that task and says how to fix it, without overwriting;
+- records what it installed in `cai-dat.json` in the data folder, for later checks and uninstalling.
 
-Dự án của bạn nằm ngoài thư mục nhà (ổ khác, `/mnt/...`, `D:\...`) thì khai thêm: `node cai-dat.mjs --thu-muc <thư mục>`. Thêm `--xem` vào lệnh nào của bộ cài cũng được: nó chỉ in ra việc sẽ làm. Mọi tham số: `node cai-dat.mjs --help`. Công cụ, skill và hook có mặt ở các phiên AI mở sau khi cài. Máy đã cài thì gọi bộ cài bằng `doc-lab cai-dat`.
+If your projects live outside the home folder (another drive, `/mnt/...`, `D:\...`), declare it: `node cai-dat.mjs --thu-muc <folder>` (`--thu-muc`: folder). Add `--xem` (preview) to any installer command: it only prints what it would do. All options: `node cai-dat.mjs --help`. The tools, skill and hook are available in AI sessions opened after installing. On an installed machine, call the installer with `doc-lab cai-dat`.
 
-- **Đọc từ xa** (không bắt buộc): `doc-lab cai-dat tailscale` đặt một link cố định để đọc và trả lời từ điện thoại hoặc máy khác. Xem "Dùng từ xa".
-- **Máy chủ luôn chạy:** Linux dùng một dịch vụ systemd của người dùng; Windows dùng một lối tắt trong thư mục Startup, chạy máy chủ khi bạn đăng nhập và bật lại nó khi nó chết. Bộ cài đặt cái này khi bạn bật đọc từ xa hoặc nhiều máy.
-- **Cập nhật:** `git pull` trong thư mục app, rồi `doc-lab cai-dat`. Nó nhắc khi máy chủ đang chạy cần khởi động lại.
-- **Gỡ:** `doc-lab cai-dat go`. Trang và câu trả lời trong các dự án không bị đụng tới; thư mục dữ liệu của app được giữ, trừ khi thêm `--ca-du-lieu`.
+- **Remote reading** (optional): `doc-lab cai-dat tailscale` sets up a fixed link to read and answer from a phone or another computer. See "Remote use".
+- **Server always running:** Linux uses a systemd user service; Windows uses a shortcut in the Startup folder, which runs the server when you log in and restarts it if it dies. The installer sets this up when you turn on remote reading or several machines.
+- **Update:** `git pull` in the app folder, then `doc-lab cai-dat`. It reminds you when a running server needs a restart.
+- **Uninstall:** `doc-lab cai-dat go` (`go`: remove). Pages and answers in projects are not touched; the app's data folder is kept, unless you add `--ca-du-lieu` (including data).
 
-## Dùng
+## Usage
 
-Nói với AI bằng lời, ví dụ: "đưa các phương án lên DOC.LAB cho tôi chọn", "tôi trả lời xong rồi, đọc đi". AI gọi các công cụ của MCP `doc-lab`, hoặc cùng các công cụ đó qua lệnh `doc-lab goi`. Công cụ làm việc thẳng trên file và không bật thứ gì; chỉ `open_viewer` mở cửa sổ.
+Talk to the AI in plain words, for example: "put the options on DOC.LAB for me to choose", "I'm done answering, read it". The AI calls the tools of the `doc-lab` MCP server, or the same tools through the `doc-lab goi` command (`goi`: call). The tools work directly on files and start nothing; only `open_viewer` opens a window.
 
-Máy chính có lệnh `doc-lab`:
-
-```
-doc-lab                      mở cửa sổ app
-doc-lab <thư mục dự án>      mở app ở trang mới nhất của dự án đó
-doc-lab --no-open            chỉ bật máy chủ
-doc-lab status               xem trạng thái
-doc-lab stop                 tắt máy chủ
-doc-lab xa                   mở từ xa: in ra link có khoá (xem "Dùng từ xa")
-doc-lab xa tat               tắt mở từ xa
-doc-lab xa co-dinh <tên>     đặt một địa chỉ cố định cho mở từ xa (xem "Địa chỉ cố định")
-doc-lab xa khoa-moi          đổi khoá của địa chỉ cố định
-doc-lab may                  nhiều máy, ở máy chính: xem, nhận (may cho <tên>), gỡ (may bo <tên>) các máy khác
-doc-lab gui                  nhiều máy, ở máy phụ: gửi lên máy chính các trang chưa lên
-doc-lab mcp                  máy chủ MCP qua stdio (dòng lệnh đăng ký với công cụ AI)
-doc-lab goi <công cụ> ...    gọi một công cụ từ dòng lệnh; doc-lab goi liệt kê công cụ (PowerShell, cmd: --tep <file.json>)
-doc-lab cai-dat ...          bộ cài: cập nhật, kiểm (kiem), đọc từ xa (tailscale), nhiều máy (nhieu-may, noi <tên>), gỡ (go)
-```
-
-Ba skill đi kèm nằm trong `skill/`: `doc-lab` (trình tự một phiên dùng app), `spec-truoc-plan-sau` (quy trình: spec trước, plan sau) và `cai-dat-doc-lab` (cho AI cài app giúp người dùng). Bộ cài chép `doc-lab` vào Claude Code; hai skill kia được chép khi thêm `--them-skill <tên>`.
-
-Máy chưa cài lệnh đó: `open_viewer` tự bật máy chủ và mở `http://127.0.0.1:8161/` trong trình duyệt mặc định. Mở tay: `node <thư mục app>/app/server.mjs`, rồi mở địa chỉ trên. Máy chủ tự thoát sau 20 phút không còn cửa sổ nào mở và không có yêu cầu nào.
-
-### Cửa sổ app
-
-- Cột trái là danh mục. "Theo dự án": dự án, rồi việc, rồi các vòng, vòng mới nhất ở trên. "Mới nhất": một danh sách, trang vừa đổi ở trên, có ô lọc theo dự án khi có từ hai dự án. Trang đang chờ bạn được ghim ở nhóm "Đang chờ bạn". Ô tìm tìm theo tên việc, tên trang và tên dự án, không cần gõ dấu.
-- **Cài đặt** (nút ở đầu cột danh mục): Ngôn ngữ là Tự động (theo trình duyệt), Tiếng Việt hoặc English; Giao diện là Sáng (mặc định), Tối hoặc Theo máy. Lựa chọn được nhớ riêng ở từng thiết bị. Đổi ở đây thì mọi trang đang mở đổi theo ngay, không nạp lại. Chỉ chữ của app đổi theo ngôn ngữ; nội dung trang giữ nguyên tiếng AI viết.
-- Bấm một dòng thì trang mở ở ô bên phải. "Chia đôi" mở hai trang cạnh nhau; trang bấm tiếp theo mở ở ô đang dùng (ô có gạch xanh).
-- Đầu mỗi ô có **"Đánh dấu đã xong"**: trang đó mang nhãn "Đã xong" trong danh mục và ra khỏi nhóm "Đang chờ bạn". Bấm lần nữa để bỏ dấu. Trang đã xong vẫn đọc và trả lời được.
-- "Cửa sổ riêng" tách trang ra một cửa sổ khác. Kéo một dòng của danh mục, hoặc tiêu đề của một ô, rồi thả vào nửa trái hay nửa phải của vùng trang: trang mở ở ô đó; thả ra ngoài cửa sổ app: trang mở ở cửa sổ riêng.
-
-### Trong một trang
-
-- Bấm "Chọn phương án này" để chọn, bấm lần nữa để bỏ chọn. Ô "Ý của bạn cho câu này" để ghi thêm.
-- Không phương án nào vừa ý thì bấm "Thêm phương án của tôi": viết tên và, nếu muốn, vài dòng mô tả. Nó hiện thành thẻ "Phương án của bạn" và được chọn luôn. Mỗi câu một phương án của bạn.
-- Khi một cách làm mới nảy ra trong chat lúc trang còn chờ bạn, AI thêm nó vào đúng câu đó (công cụ `add_option`). Thẻ mới hiện ngay trên trang đang mở, mang nhãn "Mới thêm"; trang không nạp lại, chữ bạn đang gõ giữ nguyên. Nút tab của câu đó mang dấu "mới" cho tới khi thẻ hiện ra trước mắt bạn.
-- Bôi đen một đoạn chữ rồi bấm "Hỏi về đoạn này" hoặc "Góp ý đoạn này": ô gõ mở ở cột bên phải, ngang với đoạn đó. Ctrl+Enter để lưu. Cuối mỗi tab có hai nút để hỏi và góp ý chung cho cả tab.
-- Dán ảnh vào ô gõ bằng Ctrl+V. Ảnh được thu nhỏ còn tối đa 1600 điểm ảnh cạnh dài và lưu thành file.
-- Bấm vào một ảnh (ảnh AI đưa vào trang hay ảnh bạn dán): ảnh mở thành một lớp riêng, nền tối. Cuộn chuột để phóng to hay thu nhỏ quanh con trỏ, kéo để dời, bấm đúp để chuyển giữa vừa màn và gấp đôi, phím `+` `-` `0` `1`, hai ngón trên điện thoại. Esc, nút Đóng hoặc bấm ra ngoài ảnh để đóng.
-- Video trong trang phát ngay trong trang, tua được và xem toàn màn hình được.
-- Mọi thay đổi tự lưu. Việc có vòng mới thì các vòng cũ chỉ còn để đọc.
-
-### Gửi cho AI
-
-Trả lời xong thì bấm "Gửi cho AI". Câu trả lời đã lưu sẵn; nút này đánh dấu là bạn đã xong và báo cho AI:
-
-- **AI viết trang trong T3 Code** (Claude Code hay Codex): sau khi câu trả lời lưu xong, máy chủ gửi một lời nhắn vào đúng thread chat đã viết trang, bằng lệnh `t3 thread send` của máy. Lời nhắn nêu tên việc, số vòng và đường dẫn file câu trả lời. Dòng báo dưới nút nói đã gửi, hoặc nói lý do không gửi được.
-- **AI là Claude Code chạy ngoài T3 Code** (terminal, app Desktop, IDE): hook bộ cài đặt cho Claude Code chờ ở nền sau mỗi lượt của AI. Bạn bấm gửi thì phiên đã viết trang thức dậy, kể cả khi nó đang nghỉ, và đọc câu trả lời. Đã thử với Claude Code trong terminal trên Linux; chưa thử trên app Desktop.
-- **Ở chỗ khác** (Codex ngoài T3 Code, AI khác, trang của máy phụ): bấm "Chép lời nhắn cho AI" rồi dán vào chat. Lời nhắn có đường dẫn file câu trả lời.
-
-Sửa sau khi gửi thì dấu đã gửi tự gỡ, cần bấm gửi lại.
-
-## Dùng từ xa
-
-Không ngồi ở máy đang chạy app thì mở app qua một đường hầm của Cloudflare. Máy chủ của app vẫn chỉ nghe ở máy đó; một chương trình tên `cloudflared` chạy cạnh nó và đưa yêu cầu từ một địa chỉ công khai dạng `https://<tên ngẫu nhiên>.trycloudflare.com` vào. Không cần tài khoản Cloudflare và không cần tên miền riêng.
+A main machine has the `doc-lab` command:
 
 ```
-doc-lab xa        bật mở từ xa và in ra link có khoá
-doc-lab xa tat    tắt: link và khoá hết dùng được
+doc-lab                      open the app window
+doc-lab <project folder>     open the app at that project's latest page
+doc-lab --no-open            only start the server
+doc-lab status               show status
+doc-lab stop                 stop the server
+doc-lab xa                   remote access: print a link with a key (see "Remote use")
+doc-lab xa tat               turn off remote access
+doc-lab xa co-dinh <name>    set a fixed address for remote access (see "Fixed address")
+doc-lab xa khoa-moi          change the key of the fixed address
+doc-lab may                  several machines, on the main machine: list, accept (may cho <name>), remove (may bo <name>) other machines
+doc-lab gui                  several machines, on a secondary machine: send pages not yet sent up to the main machine
+doc-lab mcp                  MCP server over stdio (the command line to register with AI tools)
+doc-lab goi <tool> ...       call a tool from the command line; doc-lab goi lists the tools (PowerShell, cmd: --tep <file.json>)
+doc-lab cai-dat ...          installer: update, check (kiem), remote reading (tailscale), several machines (nhieu-may, noi <name>), uninstall (go)
 ```
 
-- `doc-lab xa` bật máy chủ nếu nó chưa chạy (không mở cửa sổ nào), bật đường hầm, rồi in hai dòng: dòng đầu là link dạng `https://<tên>.trycloudflare.com/?k=<khoá>`, dòng sau nói link tự tắt khi nào. Chạy lại khi đang bật thì nó in lại đúng link đang có. Đường hầm vừa mở thì link có thể cần tới một phút mới vào được, và dòng thứ hai nói điều đó.
-- Mở link đó trên điện thoại hoặc máy khác. Ở lần mở đầu, trình duyệt giữ khoá lại và địa chỉ không còn mang khoá; từ đó app chạy như ở máy: đọc trang, chọn phương án, ghi câu hỏi và góp ý, bấm "Gửi cho AI". Câu trả lời vẫn được lưu vào thư mục dự án trên máy chạy app.
-- Ai có link thì vào được như bạn: đọc mọi trang của mọi dự án app đang biết, và ghi câu trả lời. Giữ link như giữ mật khẩu; gửi nó qua ứng dụng chat nào thì ứng dụng đó cũng thấy nó. Nghi link đã lộ thì `doc-lab xa tat`, rồi `doc-lab xa` để có địa chỉ mới và khoá mới (với địa chỉ cố định: `doc-lab xa khoa-moi`).
-- Qua đường hầm tạm này, mở từ xa tự tắt sau 120 phút không có yêu cầu từ xa nào (`DOCLAB_XA_IDLE_MIN`), và sau tối đa 12 giờ kể từ lúc bật (`DOCLAB_XA_MAX_H`). Mỗi lần bật là một địa chỉ mới và một khoá mới. Trong lúc nó đang bật, máy chủ không tự thoát vì rảnh; `doc-lab stop` tắt cả máy chủ lẫn đường hầm.
-- Lệnh `cloudflared` được tìm ở biến `DOCLAB_CLOUDFLARED`, rồi `PATH`, rồi bản T3 Code đã tải về (`~/.t3/tools/cloudflared`). Không thấy thì `doc-lab xa` nói cách cài; nó không tự cài.
-- AI xem trạng thái bằng công cụ `status`: `viewer.remote.on`, và khi đang bật thì `viewer.remote.url` là link có khoá.
+(Command words: `xa` remote, `tat` off, `co-dinh` fixed, `khoa-moi` new key, `may` machines, `cho` allow, `bo` remove, `gui` send, `goi` call, `cai-dat` install, `nhieu-may` several machines, `--tep` file.)
 
-### Địa chỉ cố định
+Three skills ship in `skill/`: `doc-lab` (the sequence of a session using the app), `spec-truoc-plan-sau` (the workflow: spec first, plan after) and `cai-dat-doc-lab` (for the AI to install the app for the user). The installer copies `doc-lab` into Claude Code; the other two are copied when you add `--them-skill <name>` (add skill).
 
-Đường hầm tạm cho mỗi lần bật một địa chỉ mới, và Cloudflare giới hạn số lần mở từ một mạng. Muốn một link dùng mãi thì để một thứ khác giữ đường hầm chạy suốt tới cổng của app, rồi báo cho app tên công khai của đường hầm đó. Với Tailscale Funnel (miễn phí, không cần tên miền riêng), một lệnh làm hết:
+On a machine without that command: `open_viewer` starts the server itself and opens `http://127.0.0.1:8161/` in the default browser. To open by hand: `node <app folder>/app/server.mjs`, then open the address above. The server exits by itself after 20 minutes with no window open and no requests.
 
-```
-doc-lab cai-dat tailscale     đặt link cố định qua Tailscale Funnel; dừng ở đâu thì nói phải làm gì, rồi chạy lại nó
-```
+### The app window
 
-Lệnh đó lần lượt: xem máy đã có Tailscale và đã đăng nhập chưa; xem mạng Tailscale đã bật chứng chỉ HTTPS và Funnel chưa; nối `https://<máy>.<mạng>.ts.net` tới cổng của app; cho systemd giữ máy chủ của app chạy, kể cả sau khi máy khởi động lại; đặt địa chỉ cố định; gọi thử link từ Internet; rồi in ra link có khoá. Bốn việc nó không tự làm được, vì chỉ bạn có quyền: cài và đăng nhập Tailscale, bấm bật chứng chỉ HTTPS, bấm bật Funnel (hai nút trên trang tài khoản Tailscale), và chạy một lệnh `sudo`. Tới mỗi việc đó nó dừng, in ra đúng trang cần mở hoặc đúng lệnh cần chạy, và bạn chạy lại nó sau khi làm xong. Bộ cài không bao giờ tự gọi `sudo`. Trên máy đã đặt xong, chạy lại lệnh này không đổi gì: nó kiểm lại từng khâu và in lại đúng link cũ. Cổng 443 của máy đang được Tailscale dùng cho việc khác thì nó dừng, không ghi đè.
+- The left column is the Contents. "By project": project, then job, then rounds, newest round on top. "Latest": a single list, most recently changed page on top, with a project filter when there are two or more projects. Pages waiting for you are pinned in the "Waiting for you" group. The search box searches job names, page names and project names, and does not need diacritics.
+- **Settings** (button at the top of the Contents column): Language is Automatic (browser), Tiếng Việt or English; Theme is Light (default), Dark or Follow the system. The choice is remembered per device. Changing it here changes every open page immediately, without reloading. Only the app's own text follows the language; page content stays in the language the AI wrote it in.
+- Click a row and the page opens in the pane on the right. "Split" opens two pages side by side; the next page you click opens in the active pane (the one with the blue bar).
+- At the top of each pane is **"Mark as done"**: the page gets the "Done" label in the Contents and leaves the "Waiting for you" group. Click again to remove the mark. A done page can still be read and answered.
+- "Own window" moves the page into another window. Drag a row of the Contents, or a pane's title, and drop it on the left or right half of the page area: the page opens in that pane; drop it outside the app window: the page opens in its own window.
 
-Bên dưới, lệnh đó chạy ba lệnh mà bạn cũng tự chạy được:
+### Inside a page
 
-```
-sudo tailscale funnel --bg 8161            làm một lần: nối https://<máy>.<mạng>.ts.net tới cổng của app
-doc-lab xa co-dinh <máy>.<mạng>.ts.net     đặt địa chỉ cố định và in ra link có khoá
-doc-lab xa khoa-moi                        đổi khoá: link cũ hết dùng được, in ra link mới
-```
+- Click "Choose this option" to choose, click again to unchoose. The "Your remark on this question" box is for extra notes.
+- If no option suits you, click "Add my own option": write a name and, if you like, a few lines of description. It shows up as a "Your option" card and is chosen right away. One option of your own per question.
+- When a new approach comes up in chat while the page is still waiting for you, the AI adds it to that question (tool `add_option`). The new card appears at once on the open page, labelled "Just added"; the page does not reload and the text you are typing stays. That question's tab button carries a "new" mark until the card has been in front of your eyes.
+- Select a passage of text, then click "Ask about this" or "Comment on this": a text box opens in the right column, level with that passage. Ctrl+Enter to save. At the end of each tab there are two buttons to ask about or comment on the tab as a whole.
+- Paste images into a text box with Ctrl+V. Images are scaled down to at most 1600 pixels on the long side and saved as files.
+- Click an image (one the AI put in the page or one you pasted): it opens in its own layer on a dark background. Scroll to zoom in or out around the pointer, drag to pan, double-click to switch between fit-to-screen and double size, keys `+` `-` `0` `1`, two fingers on a phone. Esc, the Close button or a click outside the image closes it.
+- Videos in a page play inside the page, can be scrubbed and can go full screen.
+- Every change is saved automatically. Once a job has a new round, older rounds are read only.
 
-- Link giữ nguyên qua các lần máy chủ khởi động lại và không tự tắt: nó dùng được cho tới khi `doc-lab xa tat` hoặc `doc-lab xa khoa-moi`. Tên và khoá nằm trong file `xa.json` của thư mục dữ liệu, chỉ người dùng của máy đọc được.
-- `doc-lab xa tat` tắt mà vẫn nhớ địa chỉ và khoá: `doc-lab xa` bật lại đúng link cũ. Nghi link đã lộ thì dùng `doc-lab xa khoa-moi`.
-- Link chỉ vào được khi máy chủ của app đang chạy. Mở từ xa đang bật thì máy chủ không tự thoát vì rảnh. `doc-lab cai-dat tailscale` cho systemd giữ máy chủ chạy (lệnh `doc-lab may-chu`), nên nó tự chạy lại sau khi máy khởi động lại hoặc khi nó chết; máy không có systemd của người dùng thì link chỉ vào được khi máy chủ đang chạy, và `doc-lab xa` bật nó lại.
-- Link không vào được: `doc-lab cai-dat tailscale` kiểm lại từng khâu, bù khâu thiếu, và in lại link.
-- Tắt mở từ xa không gỡ đường hầm: lúc đó mọi yêu cầu tới địa chỉ công khai nhận mã 403 với thân trống. Gỡ đường hầm là việc của thứ giữ nó (Tailscale: `sudo tailscale funnel --https=443 off`).
-- Tên máy trong địa chỉ là công khai: chứng chỉ HTTPS của nó nằm trong sổ chứng chỉ mà ai cũng tra được.
+### Send to AI
 
-Trên điện thoại (màn rộng dưới 720 điểm ảnh) app bày lại:
+When you have finished answering, press "Send to AI". The answers are already saved; this button marks that you are done and tells the AI:
 
-- Danh mục là một màn riêng. Chạm một dòng thì sang màn trang; nút "Danh mục" hoặc nút lùi của trình duyệt đưa về. Mỗi lúc một trang: không chia đôi, không kéo thả, không cửa sổ riêng.
-- Trong trang, câu hỏi và góp ý nằm ngay dưới đoạn chúng nói tới. Nhấn giữ vào chữ để bôi đen một đoạn, rồi bấm "Hỏi về đoạn này" hoặc "Góp ý đoạn này" ở cuối màn hình. Hai nút hỏi và góp ý chung ở cuối mỗi phần thì lúc nào cũng dùng được.
-- Đường hầm tạm của Cloudflare không chuyển tin báo tức thời của máy chủ, nên app tự hỏi lại danh mục khoảng 10 giây một lần: trang AI vừa viết, và phương án AI vừa thêm vào trang đang mở, hiện ra sau chừng đó. Qua Tailscale Funnel thì tin báo tới ngay.
+- **The AI wrote the page in T3 Code** (Claude Code or Codex): once the answers are saved, the server sends a message into the chat thread that wrote the page, using the machine's `t3 thread send` command. The message gives the job name, the round number and the path of the answer file. The status line under the button says it was sent, or why it could not be sent.
+- **The AI is Claude Code running outside T3 Code** (terminal, Desktop app, IDE): the hook the installer sets for Claude Code waits in the background after each AI turn. When you press send, the session that wrote the page wakes up, even if it is idle, and reads the answers. Tested with Claude Code in a terminal on Linux; not yet tested in the Desktop app.
+- **Anywhere else** (Codex outside T3 Code, other AIs, pages from a secondary machine): press "Copy the message for the AI" and paste it into the chat. The message contains the path of the answer file.
 
-Máy không có lệnh `doc-lab` thì gọi thẳng máy chủ, từ chính máy đó, kèm tiêu đề `X-DocLab: 1`: `POST /api/xa` với thân `{ "cloudflared": "<đường dẫn tuyệt đối của lệnh cloudflared>" }` bật và trả về link; `GET /api/xa` xem; `DELETE /api/xa` tắt. Thân `{ "host": "<tên miền>" }` dùng khi đường hầm do thứ khác chạy: máy chủ không chạy gì, chỉ nhận yêu cầu mang tên miền đó. Thêm `"keep": true` thì đó là địa chỉ cố định; thêm cả `"newKey": true` thì đổi khoá.
+If you edit after sending, the sent mark is removed automatically and you need to press send again.
 
-Không dùng được đường hầm (máy không có `cloudflared`, mạng chặn) thì AI dựng một bản chỉ để đọc của trang bằng `node cong-cu/trang-cho-chat.mjs <vong-<n>.json> <file .html>` rồi hiện nó trong khung chat (T3 Code: công cụ `html_render`); chủ dự án trả lời trong chat bằng số câu và tên phương án.
+## Remote use
 
-## Nhiều máy, một DOC.LAB
-
-Bạn làm việc trên vài máy, mỗi máy có AI và dự án của riêng nó, và muốn đọc trang của mọi máy ở một chỗ, qua một link. Khi đó chọn một máy làm **máy chính**: máy đó chạy DOC.LAB như thường, có cửa sổ app và link đọc từ xa nếu bạn đã đặt. Các máy còn lại là **máy phụ**: ở đó chỉ có công cụ cho AI, không có máy chủ, không có cửa sổ app, không có đường hầm. AI ở máy phụ viết trang như ở bất kỳ máy nào; trang đi qua mạng Tailscale lên máy chính và hiện trong cùng danh mục, có ghi tên máy. Bạn trả lời ở máy chính, hoặc qua link đọc từ xa đang dùng; AI ở máy phụ đọc câu trả lời bằng công cụ. AI máy nào vẫn chạy ở máy đó, dự án máy nào vẫn nằm ở máy đó.
-
-Mỗi máy cần gì:
-
-- Mọi máy: Tailscale đã cài và đăng nhập cùng một mạng. Tài khoản miễn phí là đủ.
-- Máy chính: đã cài DOC.LAB theo mục "Cài đặt", và nên bật gần như suốt. Các máy phụ gọi tới cổng 8162 của nó qua mạng Tailscale; tường lửa của máy đang chặn cổng đó thì bộ cài in ra đúng một lệnh cần chạy.
-- Máy phụ: Linux hoặc Windows, Node 20 trở lên và `git`. Máy Windows cần thêm vài thứ: xem "Máy Windows" bên dưới.
-
-Làm bằng lời, mỗi lần một câu:
-
-1. Ở máy chính, nói với AI: "cho các máy khác của tôi gửi trang lên DOC.LAB này". AI chạy `doc-lab cai-dat nhieu-may`. Lệnh kiểm Tailscale, cho systemd giữ máy chủ của app chạy, mở "cửa cho máy khác" ở địa chỉ Tailscale của máy, rồi in ra tên của máy trong mạng và địa chỉ của cửa.
-2. Ở mỗi máy phụ, nói với AI: "cài DOC.LAB làm máy phụ của máy `<máy-chính>`, từ https://github.com/SlaMakeGameNoCode/HtmlReportTool". AI tải mã về rồi chạy `node cai-dat.mjs noi <máy-chính>`. Máy đó gửi lời xin vào, và lệnh dừng lại chờ bạn.
-3. Về máy chính, nói với AI: "cho máy `<tên máy phụ>` vào DOC.LAB". AI cho bạn xem các máy đang chờ (`doc-lab may`), rồi nhận đúng máy bạn nêu (`doc-lab may cho <tên>`). Chỉ nhận máy bạn biết là của mình.
-4. Ở máy phụ, AI chạy lại lệnh của bước 2: lần này nó xong. Từ đó AI ở máy phụ viết trang như thường.
-
-### Máy Windows
-
-Máy Windows làm được cả máy chính lẫn máy phụ. Máy đó cần có sẵn bốn thứ, mỗi thứ cài theo cách thường của nó (máy chính chỉ cần Tailscale khi bạn bật đọc từ xa hoặc nhiều máy):
-
-- Node 20 trở lên (https://nodejs.org);
-- Git for Windows (https://git-scm.com/download/win), bộ có kèm Git Bash;
-- Tailscale (https://tailscale.com/download/windows), đã đăng nhập bằng đúng tài khoản đang dùng ở máy chính;
-- Claude Code, đã đăng nhập.
-
-Máy chính: `node cai-dat.mjs` như ở mục "Cài đặt"; máy chủ của app, cửa sổ app (Chrome, Edge hoặc Brave ở chế độ app), lối tắt trong menu Start, đọc từ xa qua Tailscale và cửa cho máy khác đều chạy như trên Linux. Thay cho systemd, một lối tắt trong thư mục Startup chạy `doc-lab may-chu --nen` khi bạn đăng nhập.
-
-Máy phụ: làm đúng bốn bước ở trên. Câu nói với AI ở máy Windows giống hệt ở máy Linux: "cài DOC.LAB làm máy phụ của máy `<máy-chính>`, từ https://github.com/SlaMakeGameNoCode/HtmlReportTool". AI tải mã về `C:\Users\<bạn>\.local\share\doc-lab` rồi chạy `node cai-dat.mjs noi <máy-chính>` trong thư mục đó.
-
-Trên máy phụ Windows bộ cài làm ba việc, và chỉ ba việc đó:
-
-- đặt lệnh `doc-lab` vào `C:\Users\<bạn>\.local\bin`, thành ba file: `doc-lab.cmd` cho cmd và PowerShell, `doc-lab` cho Git Bash, và `doc-lab.mjs` mà hai file kia gọi. Thư mục đó chưa nằm trong PATH thì bộ cài không tự sửa PATH: nó in một dòng `lưu ý` kèm lệnh đầy đủ để gọi, và cách tự thêm thư mục vào PATH nếu bạn muốn. Công cụ của AI không cần PATH;
-- chép skill `doc-lab`, đăng ký máy chủ MCP `doc-lab` và đặt hook đánh thức cho từng hồ sơ Claude Code (thêm hồ sơ bằng `--ho-so <thư mục>`, như trên Linux). Dòng lệnh được đăng ký là `node.exe` kèm đường dẫn file `doc-lab.mjs`;
-- ghi file nối với máy chính (kèm khoá riêng của máy) và bản kê cài đặt vào thư mục dữ liệu, `C:\Users\<bạn>\.doc-lab`.
-
-Trên máy phụ nó không thêm gì vào menu Start, không đặt gì chạy lúc đăng nhập, không sửa registry và không sửa PATH. Ở máy phụ không có cửa sổ DOC.LAB: bạn đọc và trả lời ở máy chính, hoặc qua link đọc từ xa của máy chính. Lệnh `doc-lab` ở đó có `status`, `gui`, `goi`, `mcp` và `cai-dat` (`noi`, `kiem`, `go`); lệnh khác được trả lời bằng một câu nói rõ điều đó.
-
-Ba điều riêng của Windows:
-
-- Dự án nằm ngoài thư mục nhà (ví dụ ở ổ `D:`) thì khai lúc cài: `node cai-dat.mjs noi <máy-chính> --thu-muc D:\du-an`. Một thư mục dù được gõ theo cách nào (chữ hoa hay thường, dấu `\` hay `/`, kiểu Git Bash `/d/du-an`) vẫn là một dự án ở máy chính.
-- Trong PowerShell và cmd, tham số của `doc-lab goi` đưa bằng một file: `doc-lab goi <công cụ> --tep <file.json>` (hai shell đó không chuyển nguyên một đoạn JSON gõ trên dòng lệnh). Trong Git Bash thì gõ JSON thẳng được.
-- File giữ khoá của máy nằm trong thư mục nhà, nơi Windows chỉ cho bạn, SYSTEM và nhóm Administrators đọc. Thư mục dữ liệu đặt ở chỗ khác (biến `DOCLAB_DATA`) mà cho người dùng khác của máy đọc thì bộ cài chốt riêng file đó, và nói rõ trong dòng kết quả.
-
-Phần Windows đã được thử trên máy Windows của GitHub (Windows Server 2025): lệnh `tailscale` ở đó là lệnh giả, và Claude Code thật, chưa đăng nhập, được dùng cho riêng việc đăng ký công cụ và hook. Nó chưa được thử trên một máy Windows thật có người đăng nhập và Tailscale thật (mục "Chưa có").
-
-Trong cửa sổ app, chỗ nào nêu tên dự án (danh mục, danh sách "Mới nhất", đầu trang) thì dự án của máy khác có thêm tên máy đó và đường dẫn của dự án ở máy đó. Ô tìm tìm được theo tên máy. Bấm "Gửi cho AI" trên một trang như vậy thì lời nhắn để chép nêu tên máy, mã của việc và số vòng: dán nó vào chat với AI ở máy đó, trong đúng dự án đó, và AI đọc câu trả lời bằng `get_answers`. Lời nhắn không nêu tên việc hay đường dẫn dự án: đó là chữ do máy kia tự viết, mà thứ bạn dán vào chat thì AI coi là lời của bạn. AI máy nào đọc trang và câu trả lời của máy đó: công cụ của DOC.LAB ở máy chính không đọc trang của máy khác cho AI ở máy chính, và nếu bạn dán nhầm lời nhắn cho nó thì nó được dặn nói lại là việc đó của AI ở máy kia.
-
-Một trang HTML lưu sẵn (`add_html`) do AI ở máy phụ gửi lên thì ở máy chính chạy như trang lưu sẵn của chính máy chính: nút bấm và biểu đồ vẽ bằng mã hoạt động, trong cùng khung bị chốt (mục "An toàn"), và phía trên trang có một dòng của DOC.LAB ghi trang do máy nào gửi. Gỡ một máy khỏi DOC.LAB thì các trang HTML lưu sẵn của nó chỉ còn để đọc: mã trong trang không chạy nữa. Trang có câu hỏi thì do DOC.LAB của máy chính vẽ từ nội dung đã kiểm, với máy nào cũng vậy.
-
-File nằm ở đâu:
-
-- File trang nằm trong `docs/trang` của dự án, trên máy phụ, như mọi khi. Máy chính giữ một bản sao để hiện, trong thư mục dữ liệu của nó (`may/<phần của máy đó>/<dự án>/docs/trang/`).
-- Câu trả lời của bạn được lưu ở máy chính. Mỗi lần AI ở máy phụ gọi `get_answers` hoặc `status`, công cụ lấy câu trả lời và ảnh bạn dán về thư mục dự án ở máy phụ.
-- File trang chỉ đi từ máy phụ lên máy chính, file câu trả lời chỉ đi chiều ngược lại: không file nào bị ghi từ hai phía.
-
-Máy chính đang tắt, hoặc máy phụ không vào được mạng Tailscale: AI ở máy phụ vẫn viết trang, file vẫn nằm trong thư mục dự án, và công cụ nói rõ là trang chưa tới DOC.LAB. Trang tự lên ở lần gọi công cụ đầu tiên sau khi máy chính chạy lại, hoặc ngay khi chạy `doc-lab gui` trên máy phụ. Không gì bị mất. Trong lúc đó `get_answers` trả bản câu trả lời đã lấy về lần trước và nói rõ điều đó. Công cụ không bao giờ treo: mỗi lần gọi chỉ chờ máy chính vài giây, và khi Tailscale ở máy phụ đang tắt thì nó không gọi đi đâu cả, trả lời ngay.
+When you are not at the machine running the app, open the app through a Cloudflare tunnel. The app server still only listens on that machine; a program called `cloudflared` runs next to it and brings in requests from a public address of the form `https://<random name>.trycloudflare.com`. No Cloudflare account and no domain of your own are needed.
 
 ```
-doc-lab may                  máy chính: cửa đang mở hay tắt, các máy đã nhận, các máy đang chờ, các máy đã gỡ
-doc-lab may cho <tên>        máy chính: nhận một máy đang chờ
-doc-lab may bo <tên>         máy chính: gỡ một máy; thêm --xoa thì xoá cả các trang của nó ở máy chính
-doc-lab may tat              máy chính: tắt cửa cho máy khác; mở lại bằng doc-lab cai-dat nhieu-may
-doc-lab gui                  máy phụ: gửi các trang chưa lên, lấy câu trả lời mới về
-doc-lab status               máy phụ: máy chính có trả lời không, và đã nhận máy này chưa
+doc-lab xa        turn on remote access and print a link with a key
+doc-lab xa tat    turn off: the link and key stop working
 ```
 
-- **Gỡ một máy.** Ở máy chính, nói với AI: "bỏ máy `<tên>` khỏi DOC.LAB" (`doc-lab may bo <tên>`). Khoá của máy đó hết dùng ngay. Các trang nó đã gửi vẫn đọc được, có ghi "đã gỡ"; thêm `--xoa` thì chúng bị xoá khỏi máy chính, còn file trong thư mục dự án trên máy đó không bị đụng tới. Máy đã gỡ muốn vào lại: `doc-lab cai-dat noi <máy-chính> --xin-lai` trên máy đó, rồi bạn nhận lại nó ở máy chính.
-- **Gỡ DOC.LAB khỏi một máy phụ:** `doc-lab cai-dat go` trên máy đó. Máy chính vẫn nhớ máy đó và giữ các trang của nó cho tới khi bạn gỡ nó ở máy chính.
-- **Đổi kiểu của một máy** (máy phụ thành máy có DOC.LAB riêng, hoặc ngược lại): gỡ bằng `doc-lab cai-dat go`, rồi cài lại theo kiểu kia. Hai kiểu không ở chung một máy, và bộ cài từ chối khi bạn thử.
-- **Đọc trang khi đang ngồi ở máy phụ:** mở link đọc từ xa của máy chính trong trình duyệt của máy đó (mục "Địa chỉ cố định"). Khi link đó đang bật, AI ở máy phụ gọi `open_viewer` thì trình duyệt mở đúng trang qua link đó.
-- **Lời xin vào** được máy chính giữ 7 ngày, mỗi lúc nhiều nhất 8 lời xin. Bỏ một lời xin: `doc-lab may bo <tên>`.
-- **Tên máy chính** ở lệnh `noi` là tên Tailscale đặt cho máy đó trong mạng của bạn, đúng như lệnh ở bước 1 in ra; địa chỉ của máy đó trong mạng Tailscale cũng được. Tên một máy tự đặt cho mình thì lệnh không nhận: máy nào cũng tự đặt được một cái tên bất kỳ. Hai máy cùng ứng với một tên thì lệnh dừng và kể cả hai, không tự chọn. Máy phụ nhớ đúng thiết bị nó đã nối: về sau cái tên đó thuộc về một máy khác thì lệnh `noi` dừng lại hỏi bạn, không gửi gì tới máy kia.
-- **Chỗ trên đĩa của máy chính:** trang của mỗi máy phụ được chiếm nhiều nhất 2 GB ở máy chính. Đầy thì trang mới của máy đó bị từ chối kèm lý do, và nằm chờ trong thư mục dự án ở máy đó. Lấy lại chỗ: gỡ máy đó kèm xoá trang (`doc-lab may bo <tên> --xoa`) rồi cho nó xin vào lại; chưa xoá được từng việc (xem "Chưa có"). Đổi trần: đặt biến `DOCLAB_MAY_MAX_MB` cho máy chủ của app. Mỗi máy phụ còn có trần 2.000 việc và 20.000 vòng ở máy chính, tính trên mọi dự án của nó.
-- **Tailscale cấp địa chỉ mới cho một máy** (hiếm): máy chính thì chạy lại `doc-lab cai-dat nhieu-may` ở đó; rồi ở mỗi máy phụ chạy lại `doc-lab cai-dat noi <máy-chính>`. Máy phụ đổi địa chỉ thì chỉ cần chạy lại lệnh `noi` ở máy đó.
-- **Thôi nhận trang của máy khác:** `doc-lab may tat` trên máy chính. Cửa đóng, các máy đã nhận vẫn được nhớ, trang chúng viết nằm chờ ở máy chúng; `doc-lab cai-dat nhieu-may` mở cửa lại.
+- `doc-lab xa` starts the server if it is not running (without opening any window), starts the tunnel, then prints two lines: the first is a link of the form `https://<name>.trycloudflare.com/?k=<key>`, the second says when the link turns itself off. Running it again while it is on prints the same link again. Right after the tunnel opens, the link may take up to a minute to become reachable, and the second line says so.
+- Open that link on a phone or another computer. On the first visit the browser keeps the key and the address no longer carries it; from then on the app works as it does on the machine: read pages, pick options, write questions and comments, press "Send to AI". Answers are still saved in the project folder on the machine running the app.
+- Anyone with the link gets in as you: they can read every page of every project the app knows, and write answers. Keep the link like a password; whatever chat app you send it through can see it too. If you suspect the link has leaked, run `doc-lab xa tat`, then `doc-lab xa` for a new address and a new key (with a fixed address: `doc-lab xa khoa-moi`).
+- Through this temporary tunnel, remote access turns itself off after 120 minutes with no remote requests (`DOCLAB_XA_IDLE_MIN`), and at most 12 hours after it was turned on (`DOCLAB_XA_MAX_H`). Each time it is turned on there is a new address and a new key. While it is on, the server does not exit for being idle; `doc-lab stop` stops both the server and the tunnel.
+- The `cloudflared` command is looked up in the `DOCLAB_CLOUDFLARED` variable, then `PATH`, then the copy T3 Code downloaded (`~/.t3/tools/cloudflared`). If none is found, `doc-lab xa` says how to install it; it does not install it itself.
+- The AI checks the state with the `status` tool: `viewer.remote.on`, and while it is on, `viewer.remote.url` is the link with the key.
 
-## Trang nằm ở đâu
+### Fixed address
+
+The temporary tunnel gives a new address each time it is turned on, and Cloudflare limits how often one network can open it. For a link that lasts, let something else keep a tunnel running permanently to the app's port, then tell the app that tunnel's public name. With Tailscale Funnel (free, no domain of your own needed), one command does it all:
 
 ```
-<dự án>/docs/trang/<việc>/
-  viec.json               tên việc và danh sách vòng
-  vong-<n>.json           trang AI viết; viết xong thì chỉ còn nhận thêm phương án (add_option), và chỉ ở vòng mới nhất khi chủ dự án chưa gửi
-  vong-<n>.tra-loi.json   câu trả lời của chủ dự án, kể cả phương án họ tự thêm; chỉ cửa sổ app ghi
-  vong-<n>.html           bản lưu để đọc, mở được không cần app (không mang video)
-  vong-<n>.xong.json      dấu "Đã xong" của chủ dự án, khi có
-  anh/                    ảnh và video của trang, ảnh chủ dự án dán
+doc-lab cai-dat tailscale     set up a fixed link through Tailscale Funnel; wherever it stops it says what to do, then run it again
 ```
 
-Một trang HTML có sẵn (báo cáo, trang cũ) cũng đưa vào được bằng công cụ `add_html`: nó được chép thành `vong-<n>.html`, hiện nguyên như cũ và không nhận câu trả lời.
+That command, in order: checks that the machine has Tailscale and is logged in; checks that the Tailscale network has HTTPS certificates and Funnel enabled; connects `https://<machine>.<network>.ts.net` to the app's port; has systemd keep the app server running, including after a reboot; sets the fixed address; tries the link from the Internet; then prints the link with the key. Four things it cannot do itself, because only you have the rights: install and log in to Tailscale, click to enable HTTPS certificates, click to enable Funnel (two buttons on the Tailscale account page), and run one `sudo` command. At each of those it stops, prints the exact page to open or the exact command to run, and you run it again once you are done. The installer never calls `sudo` itself. On a machine that is already set up, running this command again changes nothing: it checks each step again and prints the same old link. If port 443 on the machine is already used by Tailscale for something else, it stops and does not overwrite.
 
-Trên một máy chính (mục "Nhiều máy, một DOC.LAB"), bản sao trang của các máy phụ nằm trong thư mục dữ liệu, dưới `may/`, xếp đúng như trên: `may/<phần của máy đó>/<dự án>/docs/trang/<việc>/`. Chỉ cửa cho máy khác ghi vào đó; file câu trả lời ở đó do cửa sổ app ghi như với mọi dự án.
+Underneath, that command runs three commands you can also run yourself:
 
-App nhớ các dự án đã có trang trong `state.json` của thư mục dữ liệu (`DOCLAB_DATA`; mặc định `~/DataRam/doc-lab`, máy không có `~/DataRam` thì `~/.doc-lab`). Dự án phải nằm trong các thư mục được phép (`DOCLAB_ROOTS`, cách nhau như `PATH`; mặc định là thư mục nhà). Bộ cài ghi danh sách của máy vào lệnh `doc-lab`; thêm một thư mục bằng `doc-lab cai-dat --thu-muc <thư mục>`.
+```
+sudo tailscale funnel --bg 8161                  one time: connect https://<machine>.<network>.ts.net to the app's port
+doc-lab xa co-dinh <machine>.<network>.ts.net    set the fixed address and print the link with the key
+doc-lab xa khoa-moi                              change the key: the old link stops working, prints the new link
+```
 
-## Bên trong
+- The link stays the same across server restarts and does not turn itself off: it works until `doc-lab xa tat` or `doc-lab xa khoa-moi`. The name and key are in the `xa.json` file in the data folder, readable only by the machine's user.
+- `doc-lab xa tat` turns it off but remembers the address and key: `doc-lab xa` turns the same old link back on. If you suspect the link has leaked, use `doc-lab xa khoa-moi`.
+- The link only works while the app server is running. While remote access is on, the server does not exit for being idle. `doc-lab cai-dat tailscale` has systemd keep the server running (command `doc-lab may-chu`), so it starts again after a reboot or when it dies; on a machine without a systemd user instance, the link only works while the server is running, and `doc-lab xa` starts it again.
+- If the link does not work: `doc-lab cai-dat tailscale` checks each step again, fills in what is missing, and prints the link again.
+- Turning remote access off does not remove the tunnel: from then on every request to the public address gets a 403 with an empty body. Removing the tunnel is the job of whatever keeps it (Tailscale: `sudo tailscale funnel --https=443 off`).
+- The machine name in the address is public: its HTTPS certificate is in the certificate logs that anyone can search.
 
-- Node 20 trở lên, không gói ngoài. Giao diện là module ES thuần, không qua bước build.
-- `app/store.mjs`, `app/trang.mjs`: mọi việc đọc và ghi file. Máy chủ của app, máy chủ MCP và dòng lệnh dùng chung hai file này. Ghi file theo kiểu ghi ra file tạm rồi đổi tên; file nào nhiều tiến trình cùng ghi thì có khoá.
-- `app/tinh.mjs`: dựng bản lưu `.html` của từng vòng.
-- `app/tools.mjs`: chín công cụ cho AI (`status`, `get_guide`, `list_jobs`, `create_round`, `add_option`, `add_html`, `get_answers`, `get_round`, `open_viewer`). `app/mcp.mjs` đưa chúng ra qua MCP, `app/cli.mjs` đưa ra qua dòng lệnh.
-- `app/server.mjs`: máy chủ của cửa sổ app, cổng 8161 (`DOCLAB_PORT`).
-- `app/xa.mjs`: mở từ xa. Giữ khoá, xét từng yêu cầu từ xa, chạy và tắt `cloudflared`, tự tắt khi hết giờ, nhớ địa chỉ cố định trong `xa.json`.
-- `app/may.mjs`: cửa cho máy khác, trên máy chính. Nghe ở địa chỉ Tailscale của máy, cổng 8162 (`DOCLAB_MAY_PORT`); xét từng yêu cầu của máy phụ, giữ bản sao trang của chúng, nhớ các máy đã nhận trong `nhieu-may.json`. `app/phu.mjs`: phần của máy phụ, gửi trang lên máy chính và lấy câu trả lời về. `app/nhieu-may.mjs`: các lệnh `doc-lab may` và `doc-lab gui`. Ba file này cùng `app/xa.mjs` là phần dùng mạng của app: máy chủ và công cụ chỉ nạp chúng trên máy đã bật phần đó.
-- `ui/`: cửa sổ app (`index.html`, `app.js`, `style.css`) và trang làm việc (`trang.html`, `trang.js`, `trang.css`, `khoi.mjs`). Cách bày cho điện thoại nằm ở cuối `style.css` và cuối `trang.css`.
-- `rules/doc-rules.md`: luật viết trang, AI đọc bằng `get_guide`.
-- `bin/doc-lab`: lệnh `doc-lab` (file lệnh của Linux). `bin/doc-lab.mjs`: lệnh đó viết bằng Node, cho máy phụ chạy Windows. `cai-dat.mjs`: bộ cài; nó sinh ra lệnh `~/.local/bin/doc-lab`, một file nhỏ mang thiết lập của máy rồi gọi `bin/doc-lab` (trên Windows: ba file trong `.local\bin` của thư mục nhà, gọi `bin/doc-lab.mjs`).
+On a phone (screen narrower than 720 pixels) the app is laid out differently:
 
-Hai cửa sổ cùng mở một trang: cửa sổ ghi sau bị dừng lưu và hiện dòng báo, không ghi đè lên cửa sổ kia. Phương án AI thêm vào trang thì tới mọi cửa sổ đang mở trang đó, không cửa sổ nào phải nạp lại. Mọi cửa sổ của app dùng chung một đường nối sự kiện tới máy chủ.
+- The Contents is a screen of its own. Tap a row to go to the page screen; the "Contents" button or the browser's back button brings you back. One page at a time: no split, no drag and drop, no own windows.
+- In a page, questions and comments sit right below the passage they refer to. Press and hold on text to select a passage, then tap "Ask about this" or "Comment on this" at the bottom of the screen. The two buttons for general questions and comments at the end of each section are always available.
+- The temporary Cloudflare tunnel does not carry the server's instant notifications, so the app polls the Contents about every 10 seconds: a page the AI just wrote, and an option the AI just added to the open page, appear after about that long. Through Tailscale Funnel, notifications arrive immediately.
 
-AI thêm phương án bằng công cụ `add_option` (việc, tab của câu hỏi, và một phương án có `ten`, `la`, `hq`). Công cụ nối phương án vào cuối câu đó trong file của vòng mới nhất và dựng lại bản lưu `.html`; các phương án có trước giữ nguyên chỗ, nên lựa chọn và ghi chú của chủ dự án vẫn bám đúng. Nó từ chối khi: vòng mới nhất của việc là một file HTML lưu sẵn chứ không phải trang có câu hỏi, tab không phải câu hỏi, câu đã đủ bốn phương án, câu đã có phương án cùng tên, hoặc chủ dự án đã gửi vòng đó. Nó không sửa, không xoá phương án và không đụng tới file câu trả lời.
+On a machine without the `doc-lab` command, call the server directly, from that same machine, with the header `X-DocLab: 1`: `POST /api/xa` with body `{ "cloudflared": "<absolute path of the cloudflared command>" }` turns it on and returns the link; `GET /api/xa` shows the state; `DELETE /api/xa` turns it off. The body `{ "host": "<domain>" }` is for when the tunnel is run by something else: the server runs nothing, it only accepts requests carrying that domain. Add `"keep": true` to make it a fixed address; add `"newKey": true` as well to change the key.
 
-## An toàn
+If a tunnel cannot be used (the machine has no `cloudflared`, the network blocks it), the AI builds a read-only copy of the page with `node cong-cu/trang-cho-chat.mjs <vong-<n>.json> <.html file>` and shows it in the chat pane (T3 Code: the `html_render` tool); the owner answers in chat with the question number and option name.
 
-- Máy chủ chỉ nghe ở `127.0.0.1`. Nó kiểm `Host`, `Origin`, `Sec-Fetch-Site` và một tiêu đề riêng, nên trang web khác mở trong cùng trình duyệt không gọi được nó.
-- Nó chỉ đưa ra file nằm dưới `docs/trang` của dự án, không đưa file hay thư mục ẩn.
-- Trang HTML lưu sẵn luôn chạy trong một khung bị chốt, kể cả khi mở ở cửa sổ riêng: mã trong đó không gọi được máy chủ của app, không tải được gì từ mạng, không đọc được dữ liệu của cửa sổ app và không đưa được cửa sổ sang một địa chỉ khác. Trang HTML lưu sẵn do một máy khác gửi lên chạy trong cùng khung đó, và có một dòng của DOC.LAB phía trên ghi trang của máy nào. Một điều khung đó không chặn, với trang lưu sẵn của máy nào cũng vậy: sau một lần bạn bấm vào nút do trang vẽ, mã trong trang đặt được chữ của nó vào bộ nhớ tạm, tức là đổi được thứ bạn sắp dán vào chat. Nút của DOC.LAB không bao giờ nằm trong một trang lưu sẵn. Trang lưu sẵn của một máy đã gỡ khỏi DOC.LAB thì không chạy mã nào.
-- Chữ trong trang không chứa ký tự không hiện ra mà chương trình vẫn đọc được (ký tự điều khiển, ký tự đảo chiều đọc, ký tự thẻ): thứ bạn chép từ một trang là đúng thứ bạn thấy. Công cụ từ chối một trang có ký tự như vậy và nói rõ ở đâu. Trong tên việc và tên vòng, các ký tự đó được đổi thành dấu cách.
-- Câu trả lời được lưu cho đúng trang đang hiện trong cửa sổ. Trang bị thay bằng một trang khác trong lúc cửa sổ còn mở (việc bị xoá rồi làm lại dưới cùng tên) thì cửa sổ báo, ngừng lưu, và máy chủ từ chối mọi lần lưu từ cửa sổ đó.
-- Không công cụ nào cho AI ghi câu trả lời của chủ dự án.
-- Mở từ xa không đổi điều đầu tiên: máy chủ vẫn chỉ nghe ở `127.0.0.1`, và `cloudflared` chạy trên cùng máy đưa yêu cầu từ địa chỉ công khai vào cổng đó. Cloudflare đứng giữa và giải mã đường truyền ở phía họ, nên về kỹ thuật họ thấy được nội dung đi qua. Với Tailscale Funnel, đường truyền được giải mã ngay trên máy chạy app; máy chuyển tiếp của Tailscale không đọc được nội dung.
-- Một yêu cầu từ xa chỉ được trả lời khi mở từ xa đang bật, tên miền nó gọi đúng là tên của đường hầm, và nó có khoá: khoá nằm trong link ở lần mở đầu, từ đó trình duyệt tự gửi kèm. Khoá là 32 byte ngẫu nhiên, sinh mới mỗi lần bật, chỉ nằm trong bộ nhớ của máy chủ. Riêng địa chỉ cố định thì khoá được giữ trong `xa.json` (chỉ người dùng của máy đọc được) cho tới khi đổi khoá, và không có giờ tự tắt. Thiếu một điều thì câu trả lời là mã 403 với thân trống, không nói lý do; đưa khoá sai thì còn bị trả lời chậm lại.
-- Từ xa không bật, tắt hay xem được mở từ xa, không điều khiển được cửa sổ app ở máy, và không hỏi được gì về máy (thư mục dữ liệu, số tiến trình).
-- Yêu cầu do một trang web khác gây ra bị từ chối cả khi trình duyệt đã có khoá. Riêng lần bấm link có khoá từ một trang khác, ví dụ từ khung chat, thì được nhận.
-- Máy chủ chỉ chạy lệnh `cloudflared` nằm ở `PATH` của nó, ở `~/.t3/tools/cloudflared`, hoặc đúng file mà biến `DOCLAB_CLOUDFLARED` của chính nó trỏ tới. Nó không chạy một đường dẫn bất kỳ do yêu cầu gửi tới.
+## Several machines, one DOC.LAB
 
-Nhiều máy (cửa cho máy khác, trên máy chính):
+You work on several machines, each with its own AI and projects, and want to read the pages of every machine in one place, through one link. Then pick one machine as the **main machine**: it runs DOC.LAB as usual, with the app window and the remote reading link if you have set one up. The other machines are **secondary machines**: they only have the tools for the AI, no server, no app window, no tunnel. The AI on a secondary machine writes pages as on any machine; the pages go over the Tailscale network to the main machine and appear in the same Contents, labelled with the machine name. You answer on the main machine, or through the remote reading link you already use; the AI on the secondary machine reads the answers with the tools. Each machine's AI still runs on that machine, and each machine's projects still live on that machine.
 
-- Cửa là một cổng nghe thứ hai của máy chủ, chỉ ở địa chỉ Tailscale của máy, và tắt cho tới khi bạn bật bằng `doc-lab cai-dat nhieu-may`. Nó chỉ trả lời các yêu cầu của máy phụ: không đưa cửa sổ app, không đưa `/api`. Cổng tại máy (`127.0.0.1`) thì không bao giờ trả lời như một máy phụ. Cửa không mở gì ra Internet.
-- Một yêu cầu tới cửa chỉ được trả lời khi đủ ba điều: địa chỉ gọi tới là một máy trong mạng Tailscale của bạn (máy chủ hỏi lệnh `tailscale whois`; hỏi không được thì từ chối), bạn đã nhận máy đó, và yêu cầu mang khoá riêng của máy đó. Thiếu một điều thì câu trả lời là mã 403 với thân trống, không nói lý do. Cửa nhận ra người gọi bằng địa chỉ thật của kết nối, không bằng tiêu đề nào trong yêu cầu. Riêng máy đã gửi lời xin thì được biết nó đang chờ, đã được nhận hay đã bị gỡ.
-- Khoá của mỗi máy phụ là 32 byte ngẫu nhiên, sinh ở chính máy đó, nằm trong `may-chinh.json` của thư mục dữ liệu ở đó (chỉ người dùng của máy đọc được). Máy chính chỉ giữ mã băm SHA-256 của khoá. Không ai phải gõ, dán hay đọc khoá: nó không được in ra, không vào nhật ký, không vào bản kê cài đặt.
-- Nhận và gỡ máy, bật và tắt cửa chỉ làm được từ chính máy chính. Qua link đọc từ xa không làm được việc nào trong đó, và không xem được danh sách máy.
-- Một máy đã nhận chỉ làm được ba việc: gửi trang của các dự án của nó, đọc lại câu trả lời và tình trạng các việc của nó, và hỏi tên miền của link đọc từ xa khi link đang bật (không bao giờ là khoá của link). Nó không đọc được trang hay câu trả lời của máy khác, kể cả của máy chính.
-- Máy chính không tin thứ gì một máy đã nhận gửi tới. Tên file phải thuộc bốn loại của một việc (file việc, trang của một vòng, file `.html` của một vòng lưu sẵn, ảnh của trang); file câu trả lời và mọi thứ khác đều bị từ chối. Trang đi qua đúng phép kiểm của một trang viết tại máy. Cỡ file, số dự án, số việc, số vòng, số ảnh, số yêu cầu được trả lời cùng lúc và tổng chỗ một máy chiếm trên đĩa đều có trần. Mọi thứ nằm trong phần riêng của máy đó trong thư mục dữ liệu; đường dẫn dự án máy đó nêu chỉ là một cái nhãn, và cùng tên việc, tên vòng, nó phải là một dòng chữ không có ký tự không hiện ra. Một máy gửi bao nhiêu dự án cũng không đẩy được dự án của máy chính hay của máy khác ra khỏi danh mục.
-- Cửa giữ nhiều nhất 8 kết nối cho một địa chỉ: một máy trong mạng, kể cả máy chưa được nhận, không chiếm hết cửa của các máy khác. Một cửa sổ thôi đọc luồng sự kiện thì bị cắt luồng, và một đợt thật nhiều file đổi cùng lúc được báo gộp: một máy gửi dồn dập không làm bộ nhớ của máy chủ lớn mãi.
-- Gỡ một máy là dừng ngay: file máy đó đang gửi dở lúc bị gỡ cũng không được ghi. Việc gỡ được ghi xuống đĩa trước khi file của máy đó bị đụng tới, nên khoá của nó không sống lại sau một lần máy chủ khởi động lại.
-- Phía máy phụ cũng vậy: nó chỉ lấy về file câu trả lời và ảnh bạn dán, và chỉ ghi vào thư mục của đúng việc đó.
-- Máy phụ chỉ gọi máy chính từ địa chỉ Tailscale của chính nó. Tailscale ở máy phụ đang tắt thì công cụ không gửi gì đi (khoá, trang) và không nhận câu trả lời từ ai: một máy lạ đứng ở cùng địa chỉ trên mạng khác, như Wi-Fi công cộng, không đóng giả máy chính được.
-- Máy phụ nhớ máy chính bằng mã Tailscale đánh cho thiết bị đó, không chỉ bằng tên: một máy khác trong mạng tự đặt trùng tên với máy chính không nhận được khoá hay trang của máy phụ. Lệnh `noi` tìm máy chính theo tên và địa chỉ do Tailscale cấp, không theo tên máy tự đặt; Tailscale không nêu mã của máy đó thì lệnh không nối.
-- Công cụ của DOC.LAB ở máy chính không đọc bản sao trang của máy khác cho AI ở máy chính, và không ghi vào đó: trang và câu trả lời của máy nào do AI ở máy đó đọc. `status` ở máy chính chỉ nêu tên máy, mã việc và số vòng của các trang đó. Đây là luật của công cụ, không phải một lớp khoá: bản sao là file trong thư mục dữ liệu của máy chính, nên một AI ở máy chính được phép đọc file thì vẫn mở được chúng bằng cách khác.
-- Đường truyền giữa các máy do Tailscale mã hoá; bên trong đường đó, cửa nói HTTP thường. Người quản trị mạng Tailscale của bạn quyết máy nào gọi được tới máy nào; DOC.LAB chỉ thêm hai lớp nhận máy và khoá ở trên đó.
+What each machine needs:
 
-Máy phụ chạy Windows:
+- Every machine: Tailscale installed and logged in to the same network. A free account is enough.
+- Main machine: DOC.LAB installed as in "Install", and best kept on nearly all the time. Secondary machines call its port 8162 over the Tailscale network; if the machine's firewall blocks that port, the installer prints the one command to run.
+- Secondary machine: Linux or Windows, Node 20 or later and `git`. A Windows machine needs a few more things: see "Windows machines" below.
 
-- Bộ cài và công cụ không chạy lệnh nào qua cmd.exe hay PowerShell, và không chạy file `.cmd`, `.bat`: một tên máy, một đường dẫn hay một địa chỉ không bao giờ được ghép vào một dòng lệnh cho shell đọc. Lệnh `claude` do npm cài là một file `.cmd`: bộ cài đọc trong đó chương trình nó gọi rồi chạy thẳng chương trình ấy; không đọc ra thì nó bỏ qua việc đăng ký và in lệnh để bạn tự gõ.
-- `open_viewer` mở trình duyệt bằng chương trình mở địa chỉ của Windows (`rundll32.exe` trong thư mục Windows, gọi bằng đường dẫn đầy đủ), và chỉ với địa chỉ `http`, `https`.
-- File giữ khoá: Windows không có quyền 600 của Linux. Bộ cài đọc danh sách quyền của file bằng lệnh `icacls` của Windows; thấy ai khác ngoài bạn, SYSTEM và nhóm Administrators thì nó chốt riêng file đó trước khi ghi khoá vào, và chốt không được thì không ghi khoá ra đĩa. Nó không đọc được danh sách đó (lệnh hỏng) thì nói rõ trong dòng kết quả.
-- Lệnh `doc-lab.cmd` tìm `node.exe` trong PATH (không thấy thì dùng Node đã ghi lúc cài): một file `node.exe` lạ nằm trong thư mục bạn đang đứng không được chạy thay.
+Done in plain words, one sentence at a time:
 
-## Chưa có
+1. On the main machine, tell the AI: "let my other machines send pages to this DOC.LAB". The AI runs `doc-lab cai-dat nhieu-may`. The command checks Tailscale, has systemd keep the app server running, opens the "door for other machines" on the machine's Tailscale address, then prints the machine's name on the network and the door's address.
+2. On each secondary machine, tell the AI: "install DOC.LAB as a secondary machine of `<main-machine>`, from https://github.com/SlaMakeGameNoCode/HtmlReportTool". The AI downloads the code and runs `node cai-dat.mjs noi <main-machine>`. That machine sends a join request, and the command stops to wait for you.
+3. Back on the main machine, tell the AI: "let machine `<secondary machine name>` into DOC.LAB". The AI shows you the waiting machines (`doc-lab may`), then accepts exactly the machine you named (`doc-lab may cho <name>`). Only accept machines you know are yours.
+4. On the secondary machine, the AI runs the command from step 2 again: this time it completes. From then on the AI on the secondary machine writes pages as usual.
 
-- Nghiệm thu (chấm từng kết quả), bản tóm tắt trong chat.
-- Video: bản lưu `.html` không mang video; trang có video viết ở máy phụ chưa đưa video lên máy chính. Ngôn ngữ của giao diện chưa có thứ tiếng thứ ba. Lớp xem ảnh to phủ ô trang, không phủ cả cửa sổ khi chia đôi. Trang HTML lưu sẵn mở ở cửa sổ riêng không có nút "Đã xong" (dùng nút ở đầu ô của cửa sổ app).
-- Gửi cho AI: Codex chạy ngoài T3 Code vẫn chép và dán. Hook đánh thức chưa được thử trên app Claude Desktop, và chưa thử với Claude thật trên Windows.
-- Sửa một trang đã tạo: AI chỉ thêm được phương án vào câu hỏi của trang đang chờ. Đổi chữ, bỏ một phương án, thêm vào trang đã gửi hoặc vào vòng cũ thì viết vòng mới.
-- Phương án của bạn: chưa kèm được ảnh. Chữ đang gõ trong khung mà chưa bấm "Lưu phương án" thì mất khi trang nạp lại (chữ trong ô câu hỏi và góp ý thì không mất); bấm "Gửi cho AI" khi khung còn mở và đã có tên thì nó được lưu luôn. Dấu "mới" trên nút tab được nhớ theo từng trình duyệt: mở trang trên máy khác thì nó báo lại một lần.
-- Tìm trong nội dung trang; xoá việc hoặc trang từ trong app.
-- Mở từ xa: dán ảnh từ điện thoại. Địa chỉ cố định cần một đường hầm do thứ khác giữ; bộ cài chỉ biết đặt đường hầm của Tailscale Funnel.
-- Nhiều máy: máy phụ chạy macOS. Xoá khỏi máy chính một việc hay một dự án của máy phụ (mới xoá được mọi trang của một máy, bằng `doc-lab may bo <tên> --xoa`); xoá một việc ở máy phụ không xoá bản sao của nó ở máy chính. Dự án ở máy phụ bị dời sang thư mục khác thì máy chính coi là một dự án mới. Gộp danh mục của hai máy cùng có DOC.LAB riêng. Địa chỉ Tailscale của máy chính đổi thì phải chạy lại `doc-lab cai-dat nhieu-may` ở máy chính và `doc-lab cai-dat noi <máy-chính>` ở từng máy phụ. Phần này mới được thử trên các máy giả trong một máy, và một lần với Tailscale thật trên chính một máy; chưa thử giữa hai máy thật. Máy phụ chạy Windows mới được thử trên máy Windows của GitHub, với lệnh `tailscale` giả và máy chính chạy ngay trên máy thử đó: chưa thử trên một máy Windows thật có Tailscale thật, và chưa thử từ một máy Windows tới một máy chính Linux thật.
-- Windows: máy chính mới được thử trên máy Windows của GitHub, không có người đăng nhập: chưa thấy tận mắt lối tắt trong menu Start, và chưa thử lối tắt Startup chạy máy chủ ở một lần đăng nhập thật. Đường hầm Cloudflare tạm (`doc-lab xa` không có địa chỉ cố định) cần `cloudflared.exe`. Chưa có: lệnh `doc-lab` cho PowerShell dưới dạng file `.ps1` (PowerShell dùng `doc-lab.cmd`), và việc thêm thư mục của lệnh vào PATH (người dùng tự thêm nếu muốn). macOS: bộ cài từ chối chạy.
-- Codex và các công cụ AI khác: bộ cài chưa đăng ký máy chủ MCP và chưa chép skill cho chúng; nó chỉ làm việc đó cho Claude Code. Tự đăng ký một máy chủ MCP có dòng lệnh `~/.local/bin/doc-lab mcp` (Windows: `node` kèm đường dẫn file `doc-lab.mjs` trong `.local\bin` của thư mục nhà, rồi `mcp`; bộ cài in sẵn dòng đó khi máy không có Claude Code), hoặc để AI gọi công cụ bằng `doc-lab goi`.
-- Trên điện thoại thật chưa thử: cách bày cho màn hẹp mới chạy trong Chrome giả lập điện thoại.
+### Windows machines
+
+A Windows machine can be either a main or a secondary machine. It needs four things already installed, each installed the usual way (a main machine only needs Tailscale when you turn on remote reading or several machines):
+
+- Node 20 or later (https://nodejs.org);
+- Git for Windows (https://git-scm.com/download/win), the package that includes Git Bash;
+- Tailscale (https://tailscale.com/download/windows), logged in with the same account used on the main machine;
+- Claude Code, logged in.
+
+Main machine: `node cai-dat.mjs` as in "Install"; the app server, the app window (Chrome, Edge or Brave in app mode), the Start menu shortcut, remote reading through Tailscale and the door for other machines all work as on Linux. Instead of systemd, a shortcut in the Startup folder runs `doc-lab may-chu --nen` when you log in.
+
+Secondary machine: follow exactly the four steps above. The sentence to the AI on a Windows machine is the same as on a Linux machine: "install DOC.LAB as a secondary machine of `<main-machine>`, from https://github.com/SlaMakeGameNoCode/HtmlReportTool". The AI downloads the code to `C:\Users\<you>\.local\share\doc-lab` and runs `node cai-dat.mjs noi <main-machine>` in that folder.
+
+On a Windows secondary machine the installer does three things, and only those three:
+
+- puts the `doc-lab` command in `C:\Users\<you>\.local\bin`, as three files: `doc-lab.cmd` for cmd and PowerShell, `doc-lab` for Git Bash, and `doc-lab.mjs` that the other two call. If that folder is not on PATH yet, the installer does not edit PATH itself: it prints a `lưu ý` (note) line with the full command to call it, and how to add the folder to PATH yourself if you want. The AI's tools do not need PATH;
+- copies the `doc-lab` skill, registers the `doc-lab` MCP server and sets the wake-up hook for each Claude Code profile (add profiles with `--ho-so <folder>` (profile), as on Linux). The registered command line is `node.exe` plus the path of the `doc-lab.mjs` file;
+- writes the file that connects to the main machine (with the machine's own key) and the install record into the data folder, `C:\Users\<you>\.doc-lab`.
+
+On a secondary machine it adds nothing to the Start menu, sets nothing to run at login, does not edit the registry and does not edit PATH. A secondary machine has no DOC.LAB window: you read and answer on the main machine, or through the main machine's remote reading link. The `doc-lab` command there has `status`, `gui`, `goi`, `mcp` and `cai-dat` (`noi`, `kiem`, `go`); any other command gets a one-sentence reply saying so.
+
+Three things specific to Windows:
+
+- If your projects live outside the home folder (for example on drive `D:`), declare it when installing: `node cai-dat.mjs noi <main-machine> --thu-muc D:\du-an`. A folder is still one project on the main machine however it is typed (upper or lower case, `\` or `/`, Git Bash style `/d/du-an`).
+- In PowerShell and cmd, the arguments of `doc-lab goi` are passed in a file: `doc-lab goi <tool> --tep <file.json>` (those two shells do not pass a JSON snippet typed on the command line through intact). In Git Bash you can type the JSON directly.
+- The file holding the machine's key is in the home folder, which Windows only lets you, SYSTEM and the Administrators group read. If the data folder is placed somewhere else (variable `DOCLAB_DATA`) that other users of the machine can read, the installer locks that file down on its own, and says so in the result line.
+
+The Windows part has been tested on GitHub's Windows machines (Windows Server 2025): the `tailscale` command there is a fake, and a real Claude Code, not logged in, was used only for registering the tools and the hook. It has not been tested on a real Windows machine with a logged-in user and real Tailscale (section "Not yet").
+
+In the app window, wherever a project name appears (Contents, the "Latest" list, the page header), a project from another machine also shows that machine's name and the project's path on that machine. The search box can search by machine name. Press "Send to AI" on such a page and the message to copy gives the machine name, the job ID and the round number: paste it into the chat with the AI on that machine, in that same project, and the AI reads the answers with `get_answers`. The message does not include the job name or the project path: those are text the other machine wrote itself, and whatever you paste into chat the AI treats as your own words. Each machine's AI reads that machine's pages and answers: the DOC.LAB tools on the main machine do not read other machines' pages for the AI on the main machine, and if you paste the message to it by mistake, it is told to reply that the job belongs to the AI on the other machine.
+
+A saved HTML page (`add_html`) sent up by the AI on a secondary machine runs on the main machine like the main machine's own saved pages: buttons and script-drawn charts work, inside the same locked frame (section "Security"), and above the page a DOC.LAB line says which machine sent it. Once a machine is removed from DOC.LAB, its saved HTML pages are read only: scripts in the page no longer run. Pages with questions are drawn by the main machine's DOC.LAB from checked content, whichever machine they come from.
+
+Where the files are:
+
+- Page files live in the project's `docs/trang` on the secondary machine, as always. The main machine keeps a copy to display, in its data folder (`may/<that machine's part>/<project>/docs/trang/`).
+- Your answers are saved on the main machine. Each time the AI on a secondary machine calls `get_answers` or `status`, the tool pulls the answers and the images you pasted into the project folder on the secondary machine.
+- Page files only go from the secondary machine up to the main machine, answer files only go the other way: no file is written from both sides.
+
+If the main machine is off, or the secondary machine cannot reach the Tailscale network: the AI on the secondary machine still writes pages, the files still sit in the project folder, and the tool says clearly that the page has not reached DOC.LAB yet. The page goes up by itself on the first tool call after the main machine is back, or as soon as you run `doc-lab gui` on the secondary machine. Nothing is lost. Meanwhile `get_answers` returns the answers fetched last time and says so. The tool never hangs: each call only waits a few seconds for the main machine, and when Tailscale on the secondary machine is off it calls nowhere at all and replies immediately.
+
+```
+doc-lab may                  main machine: whether the door is open or off, accepted machines, waiting machines, removed machines
+doc-lab may cho <name>       main machine: accept a waiting machine
+doc-lab may bo <name>        main machine: remove a machine; add --xoa to also delete its pages on the main machine
+doc-lab may tat              main machine: turn off the door for other machines; reopen it with doc-lab cai-dat nhieu-may
+doc-lab gui                  secondary machine: send pages not yet sent, fetch new answers
+doc-lab status               secondary machine: whether the main machine responds, and whether it has accepted this machine
+```
+
+- **Removing a machine.** On the main machine, tell the AI: "remove machine `<name>` from DOC.LAB" (`doc-lab may bo <name>`). That machine's key stops working immediately. The pages it sent can still be read, marked "removed"; add `--xoa` (delete) and they are deleted from the main machine, while the files in the project folder on that machine are not touched. For a removed machine to join again: `doc-lab cai-dat noi <main-machine> --xin-lai` (ask again) on that machine, then you accept it again on the main machine.
+- **Uninstalling DOC.LAB from a secondary machine:** `doc-lab cai-dat go` on that machine. The main machine still remembers it and keeps its pages until you remove it on the main machine.
+- **Changing a machine's kind** (secondary machine to a machine with its own DOC.LAB, or the reverse): uninstall with `doc-lab cai-dat go`, then install again as the other kind. The two kinds do not live on one machine, and the installer refuses if you try.
+- **Reading pages while sitting at a secondary machine:** open the main machine's remote reading link in that machine's browser (section "Fixed address"). While that link is on, when the AI on the secondary machine calls `open_viewer`, the browser opens the right page through that link.
+- **Join requests** are kept by the main machine for 7 days, at most 8 requests at a time. To drop a request: `doc-lab may bo <name>`.
+- **The main machine name** in the `noi` command is the name Tailscale gives that machine on your network, exactly as the command in step 1 prints it; that machine's address on the Tailscale network works too. A name a machine gives itself is not accepted: any machine can give itself any name. If two machines match one name, the command stops and lists both, without choosing. The secondary machine remembers the exact device it connected to: if that name later belongs to a different machine, the `noi` command stops and asks you, sending nothing to the other machine.
+- **Disk space on the main machine:** each secondary machine's pages may take at most 2 GB on the main machine. When full, new pages from that machine are refused with a reason, and wait in the project folder on that machine. To get space back: remove that machine along with its pages (`doc-lab may bo <name> --xoa`) then let it ask to join again; deleting individual jobs is not possible yet (see "Not yet"). To change the cap: set the `DOCLAB_MAY_MAX_MB` variable for the app server. Each secondary machine also has a cap of 2,000 jobs and 20,000 rounds on the main machine, counted across all its projects.
+- **Tailscale gives a machine a new address** (rare): for the main machine, run `doc-lab cai-dat nhieu-may` again there; then on each secondary machine run `doc-lab cai-dat noi <main-machine>` again. If a secondary machine's address changes, just run the `noi` command again on that machine.
+- **Stop accepting pages from other machines:** `doc-lab may tat` on the main machine. The door closes, accepted machines are still remembered, and the pages they write wait on their machines; `doc-lab cai-dat nhieu-may` opens the door again.
+
+## Where pages live
+
+```
+<project>/docs/trang/<job>/
+  viec.json               job name and list of rounds
+  vong-<n>.json           the page the AI wrote; once written it only accepts extra options (add_option), and only in the latest round while the owner has not sent it
+  vong-<n>.tra-loi.json   the owner's answers, including options they added themselves; only the app window writes it
+  vong-<n>.html           saved copy for reading, opens without the app (does not carry video)
+  vong-<n>.xong.json      the owner's "Done" mark, when present
+  anh/                    the page's images and videos, images the owner pasted
+```
+
+An existing HTML page (a report, an old page) can also be added with the `add_html` tool: it is copied as `vong-<n>.html`, shown exactly as it was, and does not take answers.
+
+On a main machine (section "Several machines, one DOC.LAB"), copies of secondary machines' pages live in the data folder, under `may/`, laid out exactly as above: `may/<that machine's part>/<project>/docs/trang/<job>/`. Only the door for other machines writes there; the answer files there are written by the app window, as for any project.
+
+The app remembers projects that have pages in `state.json` in the data folder (`DOCLAB_DATA`; default `~/DataRam/doc-lab`, or `~/.doc-lab` on a machine without `~/DataRam`). Projects must be inside the allowed folders (`DOCLAB_ROOTS`, separated like `PATH`; default is the home folder). The installer writes the machine's list into the `doc-lab` command; add a folder with `doc-lab cai-dat --thu-muc <folder>`.
+
+## Internals
+
+- Node 20 or later, no external packages. The interface is plain ES modules, no build step.
+- `app/store.mjs`, `app/trang.mjs`: all file reading and writing. The app server, the MCP server and the command line share these two files. Files are written to a temporary file and then renamed; files written by several processes have a lock.
+- `app/tinh.mjs`: builds the saved `.html` copy of each round.
+- `app/tools.mjs`: the nine tools for the AI (`status`, `get_guide`, `list_jobs`, `create_round`, `add_option`, `add_html`, `get_answers`, `get_round`, `open_viewer`). `app/mcp.mjs` exposes them over MCP, `app/cli.mjs` over the command line.
+- `app/server.mjs`: the server for the app window, port 8161 (`DOCLAB_PORT`).
+- `app/xa.mjs`: remote access. Holds the key, checks each remote request, starts and stops `cloudflared`, turns itself off when time runs out, remembers the fixed address in `xa.json`.
+- `app/may.mjs`: the door for other machines, on the main machine. Listens on the machine's Tailscale address, port 8162 (`DOCLAB_MAY_PORT`); checks each request from secondary machines, keeps the copies of their pages, remembers accepted machines in `nhieu-may.json`. `app/phu.mjs`: the secondary machine's part, sends pages up to the main machine and fetches answers back. `app/nhieu-may.mjs`: the `doc-lab may` and `doc-lab gui` commands. These three files plus `app/xa.mjs` are the app's networking part: the server and the tools only load them on a machine where that part is turned on.
+- `ui/`: the app window (`index.html`, `app.js`, `style.css`) and the work page (`trang.html`, `trang.js`, `trang.css`, `khoi.mjs`). The phone layout is at the end of `style.css` and the end of `trang.css`.
+- `rules/doc-rules.md`: the rules for writing pages, which the AI reads with `get_guide`.
+- `bin/doc-lab`: the `doc-lab` command (Linux script). `bin/doc-lab.mjs`: the same command written in Node, for Windows secondary machines. `cai-dat.mjs`: the installer; it generates the `~/.local/bin/doc-lab` command, a small file carrying the machine's settings that then calls `bin/doc-lab` (on Windows: three files in `.local\bin` in the home folder, calling `bin/doc-lab.mjs`).
+
+Two windows open on the same page: the window that writes second is stopped from saving and shows a notice, rather than overwriting the other window. An option the AI adds to a page reaches every window that has that page open, and no window needs to reload. All app windows share one event connection to the server.
+
+The AI adds an option with the `add_option` tool (job, the question's tab, and one option with `ten`, `la`, `hq`). The tool appends the option to the end of that question in the latest round's file and rebuilds the saved `.html` copy; existing options keep their places, so the owner's choices and notes stay attached to the right ones. It refuses when: the job's latest round is a saved HTML file rather than a page with questions, the tab is not a question, the question already has four options, the question already has an option with the same name, or the owner has already sent that round. It does not edit or delete options and does not touch the answer file.
+
+## Security
+
+- The server only listens on `127.0.0.1`. It checks `Host`, `Origin`, `Sec-Fetch-Site` and a custom header, so other websites open in the same browser cannot call it.
+- It only serves files under the project's `docs/trang`, and no hidden files or folders.
+- Saved HTML pages always run in a locked frame, even when opened in their own window: scripts in them cannot call the app server, cannot load anything from the network, cannot read the app window's data and cannot send the window to another address. Saved HTML pages sent up by another machine run in that same frame, with a DOC.LAB line above saying which machine the page is from. One thing the frame does not block, for saved pages from any machine: after you click a button drawn by the page once, scripts in the page can put their text on the clipboard, meaning they can change what you are about to paste into chat. DOC.LAB's own buttons are never inside a saved page. Saved pages from a machine removed from DOC.LAB run no scripts.
+- Text in a page contains no invisible characters that programs still read (control characters, bidirectional override characters, tag characters): what you copy from a page is exactly what you see. The tools refuse a page with such characters and say where they are. In job names and round names, those characters are replaced with spaces.
+- Answers are saved for exactly the page shown in the window. If the page is replaced by a different page while the window is still open (the job is deleted and recreated under the same name), the window says so, stops saving, and the server refuses every save from that window.
+- No tool lets the AI write the owner's answers.
+- Remote access does not change the first point: the server still only listens on `127.0.0.1`, and `cloudflared` running on the same machine brings requests from the public address into that port. Cloudflare sits in the middle and decrypts the traffic on their side, so technically they can see the content passing through. With Tailscale Funnel, traffic is decrypted on the machine running the app; Tailscale's relay servers cannot read the content.
+- A remote request is only answered when remote access is on, the domain it calls is the tunnel's name, and it carries the key: the key is in the link on the first visit, and from then on the browser sends it automatically. The key is 32 random bytes, generated fresh each time it is turned on, held only in the server's memory. For a fixed address only, the key is kept in `xa.json` (readable only by the machine's user) until the key is changed, and there is no automatic shutoff time. If any condition is missing, the reply is a 403 with an empty body, with no reason given; a wrong key also gets a delayed reply.
+- Remotely, you cannot turn remote access on or off or view its state, cannot control the app window on the machine, and cannot ask anything about the machine (data folder, process ID).
+- Requests caused by another website are refused even when the browser already has the key. The one exception is a click on the link with the key from another page, for example from the chat pane, which is accepted.
+- The server only runs a `cloudflared` command found on its `PATH`, at `~/.t3/tools/cloudflared`, or exactly the file its own `DOCLAB_CLOUDFLARED` variable points to. It does not run an arbitrary path sent in a request.
+
+Several machines (the door for other machines, on the main machine):
+
+- The door is a second listening port of the server, only on the machine's Tailscale address, and off until you turn it on with `doc-lab cai-dat nhieu-may`. It only answers secondary machine requests: it does not serve the app window, and does not serve `/api`. The local port (`127.0.0.1`) never answers as if to a secondary machine. The door opens nothing to the Internet.
+- A request to the door is only answered when all three hold: the calling address is a machine on your Tailscale network (the server asks the `tailscale whois` command; if it cannot ask, it refuses), you have accepted that machine, and the request carries that machine's own key. If any is missing, the reply is a 403 with an empty body, with no reason given. The door identifies the caller by the connection's real address, not by any header in the request. A machine that has sent a join request can only learn whether it is waiting, accepted or removed.
+- Each secondary machine's key is 32 random bytes, generated on that machine itself, stored in `may-chinh.json` in the data folder there (readable only by the machine's user). The main machine only keeps the SHA-256 hash of the key. Nobody has to type, paste or read the key: it is never printed, never logged, and never in the install record.
+- Accepting and removing machines, and turning the door on and off, can only be done from the main machine itself. None of these can be done through the remote reading link, and the machine list cannot be viewed through it.
+- An accepted machine can only do three things: send the pages of its own projects, read back the answers and status of its own jobs, and ask for the domain of the remote reading link while the link is on (never the link's key). It cannot read the pages or answers of other machines, including the main machine's.
+- The main machine trusts nothing an accepted machine sends. File names must be one of the four kinds belonging to a job (job file, a round's page, the `.html` file of a saved round, page images); answer files and everything else are refused. Pages go through exactly the same checks as a page written locally. File size, number of projects, jobs, rounds, images, concurrent requests answered, and total disk space a machine takes are all capped. Everything lives in that machine's own part of the data folder; the project path that machine gives is only a label, and like job names and round names, it must be a line of text with no invisible characters. However many projects a machine sends, it cannot push the main machine's projects or other machines' projects out of the Contents.
+- The door holds at most 8 connections per address: one machine on the network, even one not yet accepted, cannot take up the whole door from other machines. A window that stops reading the event stream has its stream cut, and a burst of many files changing at once is reported as one: a machine sending in a flood does not make the server's memory grow without limit.
+- Removing a machine takes effect at once: a file that machine is in the middle of sending when it is removed is not written either. The removal is written to disk before that machine's files are touched, so its key does not come back to life after a server restart.
+- The same goes for the secondary machine: it only fetches answer files and the images you pasted, and only writes into the folder of that exact job.
+- A secondary machine only calls the main machine from its own Tailscale address. When Tailscale on the secondary machine is off, the tool sends nothing (key, pages) and accepts answers from no one: a stranger's machine at the same address on another network, such as public Wi-Fi, cannot pose as the main machine.
+- A secondary machine remembers the main machine by the ID Tailscale assigns that device, not only by name: another machine on the network that gives itself the main machine's name does not receive the secondary machine's key or pages. The `noi` command finds the main machine by the name and address Tailscale assigns, not by a self-chosen machine name; if Tailscale does not give that machine's ID, the command does not connect.
+- The DOC.LAB tools on the main machine do not read the copies of other machines' pages for the AI on the main machine, and do not write there: each machine's pages and answers are read by the AI on that machine. `status` on the main machine only gives the machine name, job ID and round number of those pages. This is a rule of the tools, not a lock: the copies are files in the main machine's data folder, so an AI on the main machine that is allowed to read files can still open them another way.
+- Traffic between machines is encrypted by Tailscale; inside that connection, the door speaks plain HTTP. The administrator of your Tailscale network decides which machines can reach which; DOC.LAB only adds the two layers of machine acceptance and keys on top.
+
+Windows secondary machines:
+
+- The installer and the tools run no commands through cmd.exe or PowerShell, and do not run `.cmd` or `.bat` files: a machine name, a path or an address is never pasted into a command line for a shell to read. The `claude` command installed by npm is a `.cmd` file: the installer reads from it the program it calls and runs that program directly; if it cannot read it, it skips the registration and prints the command for you to type yourself.
+- `open_viewer` opens the browser with Windows' address-opening program (`rundll32.exe` in the Windows folder, called by its full path), and only for `http` and `https` addresses.
+- The key file: Windows has no Linux-style 600 permission. The installer reads the file's permission list with Windows' `icacls` command; if it sees anyone other than you, SYSTEM and the Administrators group, it locks that file down before writing the key into it, and if it cannot lock it, it does not write the key to disk. If it cannot read that list (the command fails), it says so in the result line.
+- The `doc-lab.cmd` command looks for `node.exe` on PATH (if not found, it uses the Node recorded at install time): a stray `node.exe` in the folder you are standing in is not run instead.
+
+## Not yet
+
+- Acceptance checks (grading each result), a summary in chat.
+- Video: the saved `.html` copy does not carry video; pages with video written on a secondary machine do not yet send the video up to the main machine. The interface language has no third language yet. The large image viewer covers the page pane, not the whole window when split. A saved HTML page opened in its own window has no "Done" button (use the button at the top of the pane in the app window).
+- Send to AI: Codex running outside T3 Code still uses copy and paste. The wake-up hook has not been tested in the Claude Desktop app, and not with a real Claude on Windows.
+- Editing a created page: the AI can only add options to questions of a page that is waiting. Changing text, removing an option, adding to a page already sent or to an old round means writing a new round.
+- Your option: cannot carry images yet. Text being typed in the form without pressing "Save option" is lost when the page reloads (text in the question and comment boxes is not); pressing "Send to AI" while the form is still open and has a name saves it too. The "new" mark on a tab button is remembered per browser: opening the page on another machine shows it once more.
+- Searching page content; deleting jobs or pages from within the app.
+- Remote access: pasting images from a phone. A fixed address needs a tunnel kept by something else; the installer only knows how to set up a Tailscale Funnel tunnel.
+- Several machines: secondary machines running macOS. Deleting a single job or project of a secondary machine from the main machine (for now only all of a machine's pages can be deleted, with `doc-lab may bo <name> --xoa`); deleting a job on a secondary machine does not delete its copy on the main machine. A project on a secondary machine moved to another folder is treated by the main machine as a new project. Merging the Contents of two machines that each have their own DOC.LAB. If the main machine's Tailscale address changes, you must run `doc-lab cai-dat nhieu-may` again on the main machine and `doc-lab cai-dat noi <main-machine>` on each secondary machine. This part has only been tested on fake machines inside one machine, and once with real Tailscale on a single machine; not yet between two real machines. Windows secondary machines have only been tested on GitHub's Windows machines, with a fake `tailscale` command and the main machine running on that same test machine: not yet tested on a real Windows machine with real Tailscale, and not yet from a Windows machine to a real Linux main machine.
+- Windows: the main machine has only been tested on GitHub's Windows machines, with no logged-in user: the Start menu shortcut has not been seen with one's own eyes, and the Startup shortcut starting the server on a real login has not been tested. The temporary Cloudflare tunnel (`doc-lab xa` without a fixed address) needs `cloudflared.exe`. Not yet available: a `doc-lab` command for PowerShell as a `.ps1` file (PowerShell uses `doc-lab.cmd`), and adding the command's folder to PATH (users add it themselves if they want). macOS: the installer refuses to run.
+- Codex and other AI tools: the installer does not yet register the MCP server or copy the skill for them; it only does that for Claude Code. Register an MCP server yourself with the command line `~/.local/bin/doc-lab mcp` (Windows: `node` plus the path of the `doc-lab.mjs` file in `.local\bin` in the home folder, then `mcp`; the installer prints that line when the machine has no Claude Code), or let the AI call the tools with `doc-lab goi`.
+- Not yet tested on a real phone: the narrow-screen layout has only run in Chrome's phone emulation.

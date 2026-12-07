@@ -1,11 +1,12 @@
 # DOC.LAB: ghi chú cho người sửa app
 
-Cách dùng app nằm ở `README.md`. File này ghi những gì người sửa mã cần biết thêm.
+Cách dùng app nằm ở `README.md` (tiếng Anh, bản mặc định trên GitHub) và `README.vi.md` (tiếng Việt). Sửa cách dùng thì sửa cả hai. File này ghi những gì người sửa mã cần biết thêm.
 
 ## Thư mục nguồn
 
 ```
-app/ ui/ rules/ README.md   app
+app/ ui/ rules/             app
+README.md, README.vi.md     cách dùng, tiếng Anh và tiếng Việt; dòng đầu mỗi file chuyển sang bản kia
 bin/doc-lab                 lệnh chạy trên Linux; không mang thiết lập của máy nào (thiết lập đến qua biến môi trường)
 bin/doc-lab.mjs             lệnh đó viết bằng Node, cho máy phụ chạy Windows: mcp, goi, cai-dat, status, gui
 cai-dat.mjs                 bộ cài: sinh ra lệnh ~/.local/bin/doc-lab, mục menu, đăng ký với Claude Code, đọc từ xa qua Tailscale,
@@ -184,7 +185,7 @@ Bấm "Gửi cho AI" lưu dấu đã gửi vào file câu trả lời như trư�
 
 ## Bộ cài và những gì nó ghi lên máy
 
-Từ bản 0.3.0, mọi thứ trên máy do `cai-dat.mjs` ghi. Cách dùng nằm ở mục "Cài đặt" của `README.md` và ở `node cai-dat.mjs --help` (kể cả bảng mã thoát). Mục này ghi nó ghi gì, vì sao, và những điều đo được lúc viết nó.
+Từ bản 0.3.0, mọi thứ trên máy do `cai-dat.mjs` ghi. Cách dùng nằm ở mục "Cài đặt" của `README.vi.md` ("Install" của `README.md`) và ở `node cai-dat.mjs --help` (kể cả bảng mã thoát). Mục này ghi nó ghi gì, vì sao, và những điều đo được lúc viết nó.
 
 Bộ cài là một danh sách việc. Mỗi việc có một phép xét "đã ở đúng chỗ chưa" và một cách làm (hàm `viec`). Nhờ vậy ba kiểu chạy dùng chung một danh sách: cài thì làm việc nào chưa đúng chỗ, `--xem` chỉ in việc sẽ làm, `kiem` in việc còn thiếu. Chạy lại trên máy đã cài đủ thì không file nào bị ghi và chỉ các lệnh đọc được gọi. Thêm một việc mới: viết đủ cả hai nửa, và thêm nó vào bản kê nếu nó ghi một file.
 
@@ -275,7 +276,7 @@ Chưa làm: đăng ký cho Codex và các AI khác, đưa app vào gói `bo-cai`
 
 ## Nhiều máy: máy chính và máy phụ
 
-Cách dùng nằm ở mục "Nhiều máy, một DOC.LAB" của `README.md`. Mục này ghi nó được dựng thế nào, từ bản 0.4.0.
+Cách dùng nằm ở mục "Nhiều máy, một DOC.LAB" của `README.vi.md` ("Several machines, one DOC.LAB" của `README.md`). Mục này ghi nó được dựng thế nào, từ bản 0.4.0.
 
 Một máy giữ DOC.LAB (máy chính). Máy khác của cùng chủ dự án (máy phụ) không có máy chủ: công cụ cho AI ở đó ghi trang vào thư mục dự án như mọi khi, rồi gửi việc vừa ghi lên máy chính qua mạng Tailscale. Ba file biết tới chuyện đó, và chỉ được nạp trên máy đã bật phần này:
 
@@ -458,7 +459,7 @@ Từ bản 0.6.0 một máy Windows làm được máy chính. Mọi điều ở
 
 ## Máy phụ chạy Windows
 
-Cách dùng nằm ở mục "Máy phụ chạy Windows" của `README.md`. Mục này ghi phần đó được dựng thế nào ở bản 0.5.0, vì sao, cái gì được thử ở đâu, và cái gì chưa được thử trên một máy Windows thật.
+Cách dùng nằm ở mục "Máy Windows" của `README.vi.md` ("Windows machines" của `README.md`). Mục này ghi phần đó được dựng thế nào ở bản 0.5.0, vì sao, cái gì được thử ở đâu, và cái gì chưa được thử trên một máy Windows thật.
 
 Bản 0.5.0 đưa sang Windows đúng phía gửi: bộ cài với ba lệnh `noi`, `kiem`, `go`; lệnh `doc-lab`; chín công cụ cho AI; `doc-lab gui`. Máy chủ của app, cửa sổ app, mở từ xa và việc làm máy chính chưa chạy ở đó, và macOS vẫn bị từ chối. Mọi nhánh mới đứng sau `WIN` (`process.platform === 'win32'`; trong bộ cài còn nhận biến thử `DOCLAB_THU_HE`). Trên máy Linux, ngoài số bản, chỉ ba điều nhỏ khác đi: file tham số của `doc-lab goi --tep` và file `content_file` có dấu thứ tự byte ở đầu nay đọc được (trước đó bị báo không phải JSON); khi bước đổi tên một file tạm hỏng thì file tạm được xoá chứ không nằm lại (trong kho và trong bộ cài); và lời của mã 3 trên hệ điều hành khác, cùng phần `--help` của bộ cài, viết lại cho đúng với việc Windows nay cài được máy phụ.
 
