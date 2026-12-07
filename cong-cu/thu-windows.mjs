@@ -801,6 +801,11 @@ kiem('doc-lab status: trạng thái của máy chủ (JSON một dòng) rồi m�
 x = [await CW.dl(['xa', 'co-dinh', HG_C]), await CW.dl(['xa']), await CW.dl(['xa', 'khoa-moi']), await CW.dl(['xa', 'tat']), await CW.dl(['status'])];
 const linkC = x.slice(0, 3).map(y => dong(y)[0]);
 kiem('doc-lab xa co-dinh, xa, xa khoa-moi, xa tat: link có khoá ở đúng tên; xa in lại đúng link đó; khoa-moi đổi khoá; xa tat tắt mà vẫn nhớ địa chỉ', x.every(y => y.ma === 0) && linkC.every(l => new RegExp(`^https://${rx(HG_C)}/\\?k=[A-Za-z0-9_-]{20,}$`).test(l)) && linkC[0] === linkC[1] && linkC[2] !== linkC[0] && dong(x[0])[1].startsWith('Địa chỉ cố định: link giữ nguyên') && x[3].ra.trim() === 'Đã tắt mở từ xa: link hết dùng được. Địa chỉ cố định vẫn được nhớ: doc-lab xa bật lại đúng link cũ.' && dong(x[4])[1] === 'Mở từ xa: tắt.', x.map(y => `${y.ma} ${y.ra.replace(/k=[\w-]+/g, 'k=…').trim()} ${y.loi.trim()}`));
+// Lệnh tắt máy chủ chỉ nhận từ chính máy: một yêu cầu đi qua link đọc từ xa, kèm đúng khoá, nhận 403 thân trống.
+x = await CW.dl(['xa']); const khoaC = String(dong(x)[0]).split('?k=')[1] || 'chua-co';
+const tuXaC = await new Promise(xong => { const q = http.request({ host: '127.0.0.1', port: 8179, path: '/api/dung', method: 'POST', agent: false, headers: { Host: HG_C, 'X-DocLab': '1', Cookie: `dl_k=${khoaC}`, 'Sec-Fetch-Site': 'same-origin', Origin: `https://${HG_C}`, 'Content-Length': 0 } }, y => { let b = ''; y.on('data', d => { b += d; }); y.on('end', () => xong({ ma: y.statusCode, than: b })); }); q.on('error', e => xong({ ma: 0, loi: e.code })); q.end(); });
+await nghi(600); x2 = await CW.dl(['xa', 'tat']);
+kiem('POST /api/dung đi qua link đọc từ xa, kèm đúng khoá: 403 thân trống, máy chủ vẫn chạy', x.ma === 0 && tuXaC.ma === 403 && tuXaC.than === '' && !!(await ttC()) && x2.ma === 0, [tuXaC, x2.ra]);
 x = await ttC(); k = await CW.dl(['stop']); await nghi(300);
 kiem('doc-lab stop: máy chủ tự tắt khi được bảo (đường dọn dẹp của nó chạy, không bị giết), tiến trình thoát hẳn, cổng trống', k.ma === 0 && k.ra.trim() === 'Đã tắt máy chủ DOC.LAB.' && !(await ttC()) && !(await congBan(8179)) && /asked to \(POST \/api\/dung\): exiting/.test(doc(path.join(CW.duLieu, 'server.log'))) && (() => { try { process.kill(x.pid, 0); return false; } catch { return true; } })(), [k.ra + k.loi, doc(path.join(CW.duLieu, 'server.log')).split('\n').slice(-4)]);
 
