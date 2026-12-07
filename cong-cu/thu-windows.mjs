@@ -82,19 +82,19 @@ function mayThu(ten, { kieu = 'win', nhaTen = 'nha', claude = 'cmd', ts = 'path'
   if (!win) { if (THAT) { datLenh(bin, 'tailscale'); fs.writeFileSync(path.join(bin, 'tailscale'), ''); } else datLenh(bin, 'tailscale', 'tailscale'); }   // máy chính tìm một file tên đúng là "tailscale"; trên Windows thứ chạy là tailscale.exe nằm cạnh
   else if (ts === 'path') datLenh(bin, 'tailscale');
   else if (ts === 'pf') datLenh(path.join(pf, 'Tailscale'), 'tailscale');
-  if (win) for (const t of ['cmd', 'powershell', 'pwsh']) datLenh(binShell, t);   // các shell: bộ cài và app không bao giờ được chạy chúng
+  const claudeThat = win && !['cmd', 'exe', 'exe-nha', 'cmd-la', 'khong'].includes(claude) ? claude : '', shellGia = win && !claudeThat;   // Claude Code thật được dùng shell của máy: không đặt shell giả trước mặt nó
+  if (shellGia) for (const t of ['cmd', 'powershell', 'pwsh']) datLenh(binShell, t);   // các shell: bộ cài và app không bao giờ được chạy chúng
   if (win && !THAT) for (const t of ['icacls', 'whoami']) datLenh(sys32, t);
-  const claudeThat = win && !['cmd', 'exe', 'exe-nha', 'cmd-la', 'khong'].includes(claude) ? claude : '';
   if (!win) { /* máy chính không cần Claude Code */ }
   else if (claude === 'cmd') datClaudeNpm(npm);
   else if (claude === 'exe') datLenh(bin, 'claude');
   else if (claude === 'exe-nha') datLenh(path.join(nha, '.local', 'bin'), 'claude');
   else if (claude === 'cmd-la') { fs.mkdirSync(npm, { recursive: true }); fs.writeFileSync(path.join(npm, 'claude.cmd'), '@echo off\r\nmkdir "%USERPROFILE%\\BI-CHEN-CMD"\r\n"C:\\noi-khac\\claude-that.exe" %*\r\n', { mode: 0o755 }); }
   if (win && claude !== 'khong' && !claudeThat) { fs.mkdirSync(path.join(nha, '.claude')); fs.writeFileSync(path.join(nha, '.claude.json'), '{}\n'); }
-  const duong = [...(win ? [binShell] : []), bin, ...(win && ['cmd', 'cmd-la'].includes(claude) ? [npm] : []), ...(claudeThat ? [claudeThat] : []), binNode, THAT ? SYS32 : binHe];
+  const duong = [...(shellGia ? [binShell] : []), bin, ...(win && ['cmd', 'cmd-la'].includes(claude) ? [npm] : []), ...(claudeThat ? [claudeThat] : []), binNode, THAT ? SYS32 : binHe];
   const env = { ...envNen(), PATH: duong.join(path.delimiter), GIA: gia, DOCLAB_IDLE_MIN: '0',
     ...(THAT ? { USERPROFILE: nha, HOME: nha, HOMEDRIVE: nha.slice(0, 2), HOMEPATH: nha.slice(2), APPDATA: path.join(nha, 'AppData', 'Roaming'), LOCALAPPDATA: path.join(nha, 'AppData', 'Local'), ProgramFiles: pf, ProgramW6432: pf, GIA_NODE: process.execPath, NODE_OPTIONS: `--require "${NAP.replace(/\\/g, '/')}"` } : { HOME: nha }),
-    ...(win ? { GIA_SPAWN: path.join(gia, 'spawn.jsonl'), GIA_KHONG_MO: '1', NODE_OPTIONS: `--require "${NAP.replace(/\\/g, '/')}"`, ...(THAT ? { COMSPEC: path.join(binShell, 'cmd.exe') } : { DOCLAB_THU_HE: 'win32', SystemRoot: sysRoot, ProgramFiles: pf }) } : {}), ...envThem };
+    ...(win ? { GIA_SPAWN: path.join(gia, 'spawn.jsonl'), GIA_KHONG_MO: '1', NODE_OPTIONS: `--require "${NAP.replace(/\\/g, '/')}"`, ...(THAT ? { COMSPEC: shellGia ? path.join(binShell, 'cmd.exe') : path.join(SYS32, 'cmd.exe') } : { DOCLAB_THU_HE: 'win32', SystemRoot: sysRoot, ProgramFiles: pf }) } : {}), ...envThem };
   const tepNK = path.join(gia, 'nhat-ky.jsonl'), tepSo = path.join(gia, 'spawn.jsonl'), docDong = f => (fs.existsSync(f) ? fs.readFileSync(f, 'utf8').trim().split('\n').filter(Boolean).map(d => JSON.parse(d)) : []);
   return { ten, goc: g, nha, gia, bin, binShell, binNode, node, npm, pf, env, duong,
     kichBan: kb => fs.writeFileSync(path.join(gia, 'kich-ban.json'), JSON.stringify(kb)),
