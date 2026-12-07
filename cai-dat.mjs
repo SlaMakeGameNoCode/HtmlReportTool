@@ -73,7 +73,7 @@ const HE = process.env.DOCLAB_THU_HE || process.platform, WIN = HE === 'win32';
 if (HE !== 'linux' && !WIN) dung(3, 'Bộ cài DOC.LAB chạy trên Linux và Windows. Hệ điều hành này chưa được hỗ trợ. Chưa có gì được ghi lên máy.');
 if (+process.versions.node.split('.')[0] < 20) dung(4, `DOC.LAB cần Node 20 trở lên, còn Node đang chạy là bản ${process.versions.node}. Cài Node mới hơn rồi chạy lại. Chưa có gì được ghi lên máy.`);
 const { DATA, PORT, VERSION } = await import('./app/store.mjs');   // nạp sau hai điều kiện trên: mã của app cần Node 20
-const { lnk } = await import('./app/loi-tat.mjs');
+const { lnk, docLnk, cungViec } = await import('./app/loi-tat.mjs');
 
 /* ───────── đường dẫn và công cụ nhỏ ───────── */
 const DL = process.env.XDG_DATA_HOME || path.join(HOME, '.local', 'share'), CH = process.env.XDG_CONFIG_HOME || path.join(HOME, '.config');
@@ -93,7 +93,9 @@ const QUAN_TRI = l => (WIN ? `${l}   (trong một terminal mở bằng "Run as a
 const DAU = 'doc-lab-cai-dat';   // lệnh ở ~/.local/bin có dấu này là do bộ cài sinh ra
 const gon = f => (f === HOME || f.startsWith(HOME + path.sep) ? '~' + f.slice(HOME.length) : f);
 const doc = f => { try { return fs.readFileSync(f, 'utf8'); } catch { return null; } };
-const giongTep = (f, nd) => { try { return fs.readFileSync(f).equals(Buffer.isBuffer(nd) ? nd : Buffer.from(nd)); } catch { return false; } };   // file đang có đúng từng byte với nội dung này
+// File đang có đúng với nội dung này: từng byte; riêng lối tắt (.lnk) thì so việc nó làm, vì Windows ghi lại file lối tắt sau lần đầu nó
+// được mở (cỡ và giờ của chương trình, LinkInfo của riêng nó): file đó vẫn là của bộ cài, không phải ghi lại.
+const giongTep = (f, nd) => { let b; try { b = fs.readFileSync(f); } catch { return false; } return b.equals(Buffer.isBuffer(nd) ? nd : Buffer.from(nd)) || (/\.lnk$/i.test(f) && Buffer.isBuffer(nd) && cungViec(docLnk(b), docLnk(nd), d => { try { return fs.realpathSync.native(d).toLowerCase(); } catch { return d.toLowerCase(); } })); };
 const coDo = f => !!fs.lstatSync(f, { throwIfNoEntry: false });
 const laThuMuc = d => { try { return fs.statSync(d).isDirectory(); } catch { return false; } };
 const chayDuoc = f => { try { fs.accessSync(f, fs.constants.X_OK); return fs.statSync(f).isFile(); } catch { return false; } };

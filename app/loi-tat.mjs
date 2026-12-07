@@ -70,20 +70,36 @@ export function lnk({ dich, thamSo = '', thuMuc = '', bieuTuong = '', moTa = '',
   return Buffer.concat([dau, ds || Buffer.alloc(0), info, chu, env, Buffer.alloc(4)]);
 }
 
-/** Đọc lại một file .lnk do hàm trên viết (cho bộ cài và phép thử): { dich, thamSo, thuMuc, bieuTuong, moTa, thuNho }, hoặc null. */
+/** Đọc một file .lnk: { dich, thamSo, thuMuc, bieuTuong, moTa, thuNho }, hoặc null. Đọc được cả file do hàm trên viết lẫn file đó sau
+ *  khi Windows ghi lại nó: mở một lối tắt (ShellExecute) làm Windows cập nhật file với cỡ, giờ của chương trình và một LinkInfo của
+ *  riêng nó (đo trên máy thử Windows của GitHub, ngày 2026-12-07). Chương trình lấy từ khối biến môi trường khi có, không thì từ
+ *  LinkInfo (bản Unicode, rồi bản ANSI). */
 export function docLnk(b) {
   try {
     if (b.length < 80 || b.readUInt32LE(0) !== 76 || !b.subarray(4, 20).equals(CLSID)) return null;
     const co = b.readUInt32LE(20), o = { thuNho: b.readUInt32LE(60) === 7, dich: '', thamSo: '', thuMuc: '', bieuTuong: '', moTa: '' };
+    const den0 = (s, buoc) => { let e = s; while (e + buoc <= b.length && (buoc === 2 ? b.readUInt16LE(e) : b[e])) e += buoc; return e; };
     let k = 76;
     if (co & 0x1) k += 2 + b.readUInt16LE(k);
-    if (co & CO.HasLinkInfo) { const n = b.readUInt32LE(k), h = b.readUInt32LE(k + 4); if (h >= 0x24) { const s = k + b.readUInt32LE(k + 28); let e = s; while (b.readUInt16LE(e)) e += 2; o.dich = b.toString('utf16le', s, e); } k += n; }
+    if (co & CO.HasLinkInfo) {
+      const n = b.readUInt32LE(k), h = b.readUInt32LE(k + 4), fl = b.readUInt32LE(k + 8);
+      if (h >= 0x24 && b.readUInt32LE(k + 28)) { const s = k + b.readUInt32LE(k + 28); o.dich = b.toString('utf16le', s, den0(s, 2)); const t = b.readUInt32LE(k + 32); if (t) { const u = k + t; o.dich += b.toString('utf16le', u, den0(u, 2)); } }
+      else if (fl & 1) { const s = k + b.readUInt32LE(k + 16), t = k + b.readUInt32LE(k + 24); o.dich = b.toString('latin1', s, den0(s, 1)) + b.toString('latin1', t, den0(t, 1)); }
+      k += n;
+    }
     const doc1 = () => { const n = b.readUInt16LE(k), s = b.toString('utf16le', k + 2, k + 2 + n * 2); k += 2 + n * 2; return s; };
     if (co & CO.HasName) o.moTa = doc1();
     if (co & 0x8) doc1();
     if (co & CO.HasWorkingDir) o.thuMuc = doc1();
     if (co & CO.HasArguments) o.thamSo = doc1();
     if (co & CO.HasIconLocation) o.bieuTuong = doc1();
+    for (let n; k + 8 <= b.length && (n = b.readUInt32LE(k)) >= 8; k += n) {
+      if (b.readUInt32LE(k + 4) === 0xA0000001 && n >= 0x314) { const d = b.toString('utf16le', k + 268, den0(k + 268, 2)); if (d) o.dich = d; }
+    }
     return o;
   } catch { return null; }
 }
+
+/** Hai lối tắt làm cùng một việc: cùng chương trình và thư mục làm việc (so sau `chuan`, mặc định không kể chữ hoa chữ thường; bộ cài
+ *  đưa thêm phép đổi tên ngắn 8.3 thành tên dài), cùng tham số, biểu tượng, mô tả, kiểu cửa sổ. */
+export const cungViec = (a, b, chuan = d => d.toLowerCase()) => !!a && !!b && ['thamSo', 'bieuTuong', 'moTa'].every(t => a[t] === b[t]) && a.thuNho === b.thuNho && ['dich', 'thuMuc'].every(t => chuan(a[t]) === chuan(b[t]));
