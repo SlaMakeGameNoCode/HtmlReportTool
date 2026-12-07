@@ -7,12 +7,15 @@
 //     funnel.json     cấu hình Funnel mà tailscale giả đang giữ;  systemd.json  dịch vụ doc-lab;  linger  "yes" khi đã bật
 // Phép thử nhiều máy (cong-cu/thu-nhieu-may.mjs) dùng thêm: tailscale ip -4, tailscale whois --json <địa chỉ>, danh sách máy
 // trong tailscale status --json, và firewall-cmd. Ở đó các địa chỉ 127.0.0.x đóng vai địa chỉ Tailscale của từng máy.
+// Phép thử máy phụ Windows (cong-cu/thu-windows.mjs) dùng thêm: whoami và icacls (chỉ khi giả lập Windows trên Linux; trên Windows thật thì
+// hai lệnh thật của Windows được dùng), và cmd, powershell, pwsh, là những lệnh bộ cài và app không bao giờ được chạy. Trên Windows một
+// lệnh giả là một bản node.exe mang tên lệnh, và cong-cu/gia-win.cjs chuyển lời gọi sang file này.
 // Không lệnh nào ở đây đụng tới máy thật: mọi thứ nằm trong thư mục nhà giả (HOME) và thư mục GIA.
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
 
-const [ten, ...ts] = process.argv.slice(2), GIA = process.env.GIA, NHA = process.env.HOME;
+const [ten, ...ts] = process.argv.slice(2), GIA = process.env.GIA, NHA = process.env.HOME || process.env.USERPROFILE;   // Windows: thư mục nhà nằm ở biến USERPROFILE
 const docJSON = f => { try { return JSON.parse(fs.readFileSync(f, 'utf8')); } catch { return null; } };
 const kb = docJSON(path.join(GIA, 'kich-ban.json')) || {};
 fs.appendFileSync(path.join(GIA, 'nhat-ky.jsonl'), JSON.stringify({ ten, ts, cfg: process.env.CLAUDE_CONFIG_DIR ?? null }) + '\n');
@@ -139,4 +142,29 @@ if (ten === 'firewall-cmd') {   // kb.tuongLua: { vung: tên vùng mặc định
   }
   loi(`firewall-cmd giả: không biết lệnh "${ts.join(' ')}"\n`, 2);
 }
+// Người dùng giả của máy Windows giả lập: lệnh whoami /user /fo csv /nh in ra tên và mã (SID) của người đang chạy. kb.sid: mã khác
+// (mã kết thúc bằng -500 là tài khoản Administrator có sẵn của máy, thứ danh sách quyền viết thành "LA"). kb.whoami 'hong': lệnh hỏng.
+const SID_GIA = kb.sid || 'S-1-5-21-1004336348-1177238915-682003330-1001';
+if (ten === 'whoami' && kb.whoami === 'hong') loi('whoami giả: không làm được\n');
+if (ten === 'whoami') ra(`"may-thu\\nguoi-dung","${SID_GIA}"\r\n`);
+if (ten === 'icacls') {
+  // Danh sách quyền của từng file, nhớ theo số inode trong GIA/quyen.json: đổi tên file thì danh sách đi theo, như trên Windows. File chưa
+  // có danh sách riêng thì thừa hưởng của thư mục: kb.quyenThuMuc (mặc định: SYSTEM, nhóm Administrators và chính người dùng, như trong
+  // thư mục nhà). kb.icacls 'hong': lệnh hỏng; 'khong-chot': lệnh chốt quyền chạy mà không đổi được gì. Mỗi lần chốt được ghi vào
+  // GIA/chot.jsonl kèm số byte file đang có lúc đó: phép thử xem rằng file được chốt lúc còn rỗng, trước khi khoá được ghi vào.
+  const tep = path.join(GIA, 'quyen.json'), q = docJSON(tep) || {}, khoa = String(fs.statSync(ts[0], { throwIfNoEntry: false })?.ino ?? 'khong-co');
+  if (kb.icacls === 'hong' || khoa === 'khong-co') loi('icacls giả: không làm được\n');
+  if (ts[1] === '/save') {   // như lệnh thật: tên file rồi danh sách quyền viết theo SDDL, bằng UTF-16
+    fs.writeFileSync(ts[2], Buffer.from(`\ufeff${path.basename(ts[0])}\r\n${q[khoa] || kb.quyenThuMuc || `D:AI(A;ID;FA;;;SY)(A;ID;FA;;;BA)(A;ID;FA;;;${SID_GIA})`}\r\n`, 'utf16le'));
+    ra('Successfully processed 1 files; Failed processing 0 files\n');
+  }
+  if (ts.includes('/inheritance:r')) {
+    fs.appendFileSync(path.join(GIA, 'chot.jsonl'), JSON.stringify({ tep: path.basename(ts[0]), byte: fs.statSync(ts[0]).size, ts: ts.slice(1) }) + '\n');
+    if (kb.icacls !== 'khong-chot') { q[khoa] = `D:P${ts.filter(x => x.startsWith('*')).map(x => `(A;;FA;;;${x.slice(1).replace(/:F$/, '')})`).join('')}`; fs.writeFileSync(tep, JSON.stringify(q)); }
+    ra('processed file\nSuccessfully processed 1 files; Failed processing 0 files\n');
+  }
+  loi(`icacls giả: không biết lệnh "${ts.join(' ')}"\n`, 2);
+}
+// Bộ cài và app không bao giờ được chạy một shell: lần gọi đã nằm trong nhật ký, và lệnh hỏng.
+if (['cmd', 'powershell', 'pwsh'].includes(ten)) loi(`${ten} giả: không được chạy shell\n`, 9);
 ra();   // các lệnh còn lại chỉ cần có mặt trong nhật ký

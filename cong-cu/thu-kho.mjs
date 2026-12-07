@@ -13,6 +13,8 @@ const P = path.join(GOC, 'du-an');
 let dat = 0;
 const loi = async (fn, mau, code) => { try { await fn(); } catch (e) { assert.match(e.message, mau, e.message); if (code) assert.equal(e.code, code); dat++; return; } assert.fail('phải báo lỗi: ' + mau); };
 const ok = (dk, ten) => { assert.ok(dk, ten); dat++; };
+// Một thư mục có thật nằm ngoài các thư mục được phép, và một file có thật không phải .html. Windows không có /etc.
+const WIN = process.platform === 'win32', NGOAI = WIN ? process.env.SystemRoot : '/etc', KHONG_HTML = WIN ? process.execPath : '/etc/hostname';
 
 const TRANG = { tab: [
   { id: 'mo-dau', nhan: 'Mở đầu', ten: 'Trang thử', khoi: [{ k: 'p', c: 'Đoạn **đậm** đầu tiên.' }, { k: 'ul', c: ['Dòng một', 'Dòng hai'] }, { k: 'q', t: 'Bạn viết', c: '“lời trích”' }] },
@@ -25,7 +27,7 @@ await loi(() => S.createRound(P, { tenViec: 'Việc thử', noiDung: { tab: [TRA
 await loi(() => S.createRound(P, { tenViec: 'Việc thử', noiDung: { tab: [{ ...TRANG.tab[1], pa: [TRANG.tab[1].pa[0]] }] } }), /2 to 4 options/);
 await loi(() => S.createRound(P, { viec: 'viec-thu', tenViec: 'x', noiDung: TRANG }), /not both/);
 await loi(() => S.createRound(P, { viec: 'chua-co', noiDung: TRANG }), /no job/, 'NOT_FOUND');
-await loi(async () => S.checkProject('/etc'), /outside the folders/, 'FORBIDDEN');   // máy chủ và công cụ luôn gọi checkProject trước khi đụng tới dự án
+await loi(async () => S.checkProject(NGOAI), /outside the folders/, 'FORBIDDEN');   // máy chủ và công cụ luôn gọi checkProject trước khi đụng tới dự án
 ok(!fs.existsSync(S.trangDir(P)), 'lời gọi hỏng không được để lại file');
 
 // 2) Tạo việc và vòng 1; đọc lại; mục lục
@@ -68,7 +70,7 @@ await loi(() => S.saveTraLoi(P, r1.job, 1, TL, 2), /is closed/, 'FORBIDDEN');
 fs.writeFileSync(path.join(GOC, 'cu.html'), '<!doctype html><title>cũ</title><p>trang cũ');
 const r3 = await S.addHtml(P, { viec: r1.job, ten: 'Trang cũ', tep: path.join(GOC, 'cu.html') });
 assert.deepEqual([r3.round, (await S.readVong(P, r1.job, 3)).tinhTrang, (await S.listViec(P))[0].vong.map(v => v.loai + ':' + v.tinhTrang)], [3, 'xem', ['trang:cu', 'trang:cu', 'html:xem']]); dat++;
-await loi(() => S.addHtml(P, { viec: r1.job, tep: '/etc/hostname' }), /not an \.html file/);
+await loi(() => S.addHtml(P, { viec: r1.job, tep: KHONG_HTML }), /not an \.html file/);
 ok((await S.traLoiChoAI(P, r1.job)).round === 2, 'bản cho AI lấy vòng mới nhất có câu trả lời');
 
 // 6) Phương án của chủ dự án: nằm trong file câu trả lời (rieng), được chọn bằng chon = "rieng", không bao giờ là một số thứ tự
