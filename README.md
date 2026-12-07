@@ -1,3 +1,5 @@
+[English](README.en.md) · **Tiếng Việt**
+
 # DOC.LAB
 
 Nơi chủ dự án đọc và trả lời những gì AI viết cho mình. AI (Claude Code, Codex, opencode...) viết một trang gồm các tab chữ và các câu hỏi có phương án. Chủ dự án mở cửa sổ DOC.LAB để đọc, chọn phương án, bôi đen một đoạn để hỏi hoặc góp ý ngay cạnh đoạn đó, dán ảnh, rồi bấm "Gửi cho AI". AI đọc câu trả lời bằng công cụ rồi làm tiếp, hoặc viết vòng sau.
