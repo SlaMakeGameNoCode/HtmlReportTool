@@ -20,7 +20,9 @@ const api = than => fetch(`http://127.0.0.1:${PORT}/api/may`, { method: than ? '
 
 if (lenh === 'may') {
   let r = await api();
-  if (!r) { spawnSync(path.join(APP_ROOT, 'bin', 'doc-lab'), ['--no-open'], { stdio: 'ignore' }); r = await api(); }   // máy chủ là nơi giữ danh sách máy: chưa chạy thì bật nó lên
+  // Máy chủ là nơi giữ danh sách máy: chưa chạy thì bật nó lên. Windows: lệnh doc-lab ở đó là file Node bin/doc-lab.mjs, chạy bằng
+  // chính Node này (không qua shell).
+  if (!r) { const [l, t] = process.platform === 'win32' ? [process.execPath, [path.join(APP_ROOT, 'bin', 'doc-lab.mjs')]] : [path.join(APP_ROOT, 'bin', 'doc-lab'), []]; spawnSync(l, [...t, '--no-open'], { stdio: 'ignore', windowsHide: true }); r = await api(); }
   if (!r || r.ma !== 200) ra(1, r ? 'Máy chủ DOC.LAB đang chạy là bản cũ, chưa có phần nhiều máy. Khởi động lại nó (xem dòng lưu ý của  doc-lab cai-dat ), rồi chạy lại lệnh này.' : `Máy chủ DOC.LAB ở cổng ${PORT} không trả lời, nên không xem được các máy. Bật nó bằng: doc-lab --no-open`);
   const [viec, ten, co] = ts;
   if (viec === 'cho' || viec === 'bo') {

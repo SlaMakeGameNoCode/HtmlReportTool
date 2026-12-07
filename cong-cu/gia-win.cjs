@@ -7,8 +7,9 @@
 //    nào cần nguyên tham số đầu thì không giả được theo cách này.
 // 2) Sổ các tiến trình con. Khi biến GIA_SPAWN có tên một file, mọi lần một tiến trình Node của máy giả chạy một tiến trình con được
 //    ghi vào đó một dòng { ham, tep, ts, shell }: phép thử xem lại rằng không lần nào qua shell, và không lần nào chạy cmd.exe,
-//    PowerShell hay một file .cmd, .bat. Khi có thêm GIA_KHONG_MO, lệnh mở trình duyệt của Windows (rundll32.exe) được ghi vào sổ mà
-//    không chạy thật: phép thử đọc đúng tham số nó sẽ nhận, và không trình duyệt nào mở ra trên máy thử.
+//    PowerShell hay một file .cmd, .bat. Khi có thêm GIA_KHONG_MO, lệnh mở trình duyệt của Windows (rundll32.exe) và các trình duyệt
+//    họ Chromium (chrome.exe, msedge.exe, brave.exe: cửa sổ app của máy chính) được ghi vào sổ mà không chạy thật: phép thử đọc đúng
+//    tham số chúng sẽ nhận, và không trình duyệt nào mở ra trên máy thử.
 const path = require('node:path'), fs = require('node:fs'), cp = require('node:child_process');
 const ten = path.basename(process.execPath).replace(/\.exe$/i, '').toLowerCase();
 if (ten !== 'node' && process.env.GIA_NODE) {
@@ -23,7 +24,7 @@ if (SO) {
     cp[ham] = function (...a) {
       const tuy = a.slice(1).find(o => o && typeof o === 'object' && !Array.isArray(o)) || {};
       try { fs.appendFileSync(SO, JSON.stringify({ ham, tep: String(a[0]), ts: Array.isArray(a[1]) ? a[1].map(String) : [], shell: tuy.shell ? String(tuy.shell) : undefined, an: tuy.windowsHide === true }) + '\n'); } catch { /* sổ không ghi được: phép thử sẽ thấy sổ thiếu */ }
-      if (ham === 'spawn' && process.env.GIA_KHONG_MO && /[\\/]rundll32\.exe$/i.test(String(a[0]))) { const gia = new (require('node:events'))(); gia.unref = () => {}; gia.pid = 0; return gia; }
+      if (ham === 'spawn' && process.env.GIA_KHONG_MO && /[\\/](rundll32|chrome|msedge|brave)\.exe$/i.test(String(a[0]))) { const gia = new (require('node:events'))(); gia.unref = () => {}; gia.pid = 0; return gia; }
       return goc.apply(this, a);
     };
   }

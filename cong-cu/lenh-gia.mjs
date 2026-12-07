@@ -7,8 +7,8 @@
 //     funnel.json     cấu hình Funnel mà tailscale giả đang giữ;  systemd.json  dịch vụ doc-lab;  linger  "yes" khi đã bật
 // Phép thử nhiều máy (cong-cu/thu-nhieu-may.mjs) dùng thêm: tailscale ip -4, tailscale whois --json <địa chỉ>, danh sách máy
 // trong tailscale status --json, và firewall-cmd. Ở đó các địa chỉ 127.0.0.x đóng vai địa chỉ Tailscale của từng máy.
-// Phép thử máy phụ Windows (cong-cu/thu-windows.mjs) dùng thêm: whoami và icacls (chỉ khi giả lập Windows trên Linux; trên Windows thật thì
-// hai lệnh thật của Windows được dùng), và cmd, powershell, pwsh, là những lệnh bộ cài và app không bao giờ được chạy. Trên Windows một
+// Phép thử máy phụ Windows (cong-cu/thu-windows.mjs) dùng thêm: whoami, icacls và netsh (chỉ khi giả lập Windows trên Linux; trên Windows thật thì
+// các lệnh thật của Windows được dùng), và cmd, powershell, pwsh, là những lệnh bộ cài và app không bao giờ được chạy. Trên Windows một
 // lệnh giả là một bản node.exe mang tên lệnh, và cong-cu/gia-win.cjs chuyển lời gọi sang file này.
 // Không lệnh nào ở đây đụng tới máy thật: mọi thứ nằm trong thư mục nhà giả (HOME) và thư mục GIA.
 import fs from 'node:fs';
@@ -165,6 +165,8 @@ if (ten === 'icacls') {
   }
   loi(`icacls giả: không biết lệnh "${ts.join(' ')}"\n`, 2);
 }
+// netsh advfirewall firewall show rule name=<tên>: luật tường lửa đó có chưa. kb.netsh 'khong': chưa có (mã 1, như lệnh thật).
+if (ten === 'netsh') kb.netsh === 'khong' ? loi('No rules match the specified criteria.\n') : ra(`Rule Name: ${(ts.find(t => t.startsWith('name=')) || '').slice(5)}\nEnabled: Yes\nOk.\n`);
 // Bộ cài và app không bao giờ được chạy một shell: lần gọi đã nằm trong nhật ký, và lệnh hỏng.
 if (['cmd', 'powershell', 'pwsh'].includes(ten)) loi(`${ten} giả: không được chạy shell\n`, 9);
 ra();   // các lệnh còn lại chỉ cần có mặt trong nhật ký
