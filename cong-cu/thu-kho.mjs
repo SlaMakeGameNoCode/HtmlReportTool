@@ -156,5 +156,11 @@ await loi(() => S.addOption(P, V, 'hai', PA('Sau trang HTML')), /the newest roun
 const r5 = await S.addHtml(P, { tenViec: 'Chỉ có trang HTML', tep: path.join(GOC, 'cu.html') });
 await loi(() => S.addOption(P, r5.job, '1', PA('x')), /is a stored HTML page/);
 
+// 9) Bước đổi tên file tạm thành file thật hỏng (ở đây: chỗ của file thật bị một thư mục chiếm): lỗi được đưa ra, và file tạm vừa
+// ghi không nằm lại cạnh nó.
+const biChiem = path.join(GOC, 'bi-chiem.json'); fs.mkdirSync(biChiem); fs.writeFileSync(path.join(biChiem, 'giu-cho'), '');
+let hongDoiTen = null; try { await S.writeFileAtomic(biChiem, '{}\n'); } catch (e) { hongDoiTen = e; }
+ok(hongDoiTen && fs.statSync(biChiem).isDirectory() && !fs.readdirSync(GOC).some(t => /\.tmp$/.test(t)), 'đổi tên file tạm hỏng: lỗi được đưa ra, file tạm không nằm lại');
+
 fs.rmSync(GOC, { recursive: true, force: true });
 console.log(`ĐẠT: ${dat} phép thử phần ghi file.`);
