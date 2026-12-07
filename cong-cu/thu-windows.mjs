@@ -752,12 +752,15 @@ if (!THAT) datLenh(CW.bin, 'tailscale', 'tailscale');   // giả lập: máy ch�
 const ttC = () => fetch(`${URL_C}api/status`, { headers: { 'X-DocLab': '1' }, signal: AbortSignal.timeout(1500) }).then(k => k.json(), () => null);
 const giuC = () => { const p = dj(path.join(CW.duLieu, 'may-chu.json')).pid; try { return p && process.kill(p, 0) ? p : 0; } catch { return 0; } };
 const START_C = path.join(CW.nha, 'AppData', 'Roaming', 'Microsoft', 'Windows', 'Start Menu', 'Programs'), MUC_C = path.join(START_C, 'DOC.LAB.lnk'), DV_C = path.join(START_C, 'Startup', 'DOC.LAB may chu.lnk');
-const CHROME_C = path.join(CW.pf, 'Google', 'Chrome', 'Application'), datChrome = () => datLenh(CHROME_C, 'chrome');
+// Một lệnh giả là tên thứ hai của file chương trình mà mọi Node của máy giả đang chạy: Node 20 không xoá được nó (EPERM). Nên chrome.exe
+// giả được đặt một lần và để đó; phép thử "không có trình duyệt" chỉ Program Files sang một thư mục trống.
+const CHROME_C = path.join(CW.pf, 'Google', 'Chrome', 'Application'), datChrome = () => { if (!co(path.join(CHROME_C, 'chrome.exe'))) datLenh(CHROME_C, 'chrome'); };
+const PF_TRONG = path.join(CW.goc, 'pf-trong'); fs.mkdirSync(PF_TRONG, { recursive: true });
 const cuaC = () => new Promise(xong => { const q = http.get({ host: IP_C, port: CUA, path: '/', agent: false, timeout: 3000 }, k => { let b = ''; k.on('data', d => { b += d; }); k.on('end', () => xong(b.trim())); }); q.on('error', () => xong('')); q.on('timeout', () => { q.destroy(); xong(''); }); });
 const voiTrinhDuyet = (m, ten) => m.soSpawn().filter(e => new RegExp(`[\\\\/]${ten}\\.exe$`, 'i').test(e.tep));
 donDep.push(async () => { for (const p of [giuC(), (await ttC())?.pid]) if (p) { try { process.kill(p, THAT ? undefined : 'SIGKILL'); } catch { /* đã thoát */ } } });
 // Windows thật: đọc một lối tắt bằng chính Windows (đối tượng WScript.Shell, qua PowerShell của bộ thử), không bằng hàm đọc của app.
-const lnkPS = f => { if (!THAT) return null; const k = spawnSync(PS, ['-NoProfile', '-NonInteractive', '-EncodedCommand', Buffer.from('[Console]::OutputEncoding = [System.Text.Encoding]::UTF8; $s = (New-Object -ComObject WScript.Shell).CreateShortcut($env:DL_LNK); @{ t = $s.TargetPath; a = $s.Arguments; i = $s.IconLocation; w = $s.WorkingDirectory; s = $s.WindowStyle; d = $s.Description } | ConvertTo-Json -Compress', 'utf16le').toString('base64')], { env: { ...process.env, DL_LNK: f }, encoding: 'utf8', timeout: 60000, windowsHide: true }); return jp((k.stdout || '').trim()) || { loi: k.stderr }; };
+const lnkPS = f => { if (!THAT) return null; const k = spawnSync(PS, ['-NoProfile', '-NonInteractive', '-EncodedCommand', Buffer.from('$s = (New-Object -ComObject WScript.Shell).CreateShortcut($env:DL_LNK); [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes((@{ t = $s.TargetPath; a = $s.Arguments; i = $s.IconLocation; w = $s.WorkingDirectory; s = $s.WindowStyle; d = $s.Description } | ConvertTo-Json -Compress)))', 'utf16le').toString('base64')], { env: { ...process.env, DL_LNK: f }, encoding: 'utf8', timeout: 60000, windowsHide: true }); return jp(Buffer.from((k.stdout || '').trim(), 'base64').toString('utf8')) || { loi: k.stderr }; };   // chữ đi qua base64: đầu ra của PowerShell 5.1 đổi chữ có dấu thành "?" 
 const ANH_C = /^AppData\/(?!Roaming\/Microsoft\/Windows\/Start Menu\/)/;   // PowerShell và Git Bash của bộ thử ghi file riêng của chúng dưới AppData
 
 anh = chup(CW.nha, ANH_C);
@@ -769,7 +772,7 @@ kiem('Windows, cài máy chính: mã 0; lệnh doc-lab, mục DOC.LAB trong menu
   r.ma === 0 && !coDong(r, /^(lỗi|dừng):/) && coDong(r, `xong: mục DOC.LAB trong menu Start (${CW.gon(MUC_C)})`) && coDong(r, /^xong: máy chủ MCP doc-lab cho Claude Code, hồ sơ ~/) && coDong(r, new RegExp(`^Đã cài DOC\\.LAB ${rx(BAN)}\\. `)) && !coDong(r, /KWin|biểu tượng/)
   && [CW.lenhMjs, CW.lenhCmd, CW.lenhSh, MUC_C].every(co) && !x2.kieu && (x2.tep || []).includes(MUC_C) && dangKy(path.join(CW.nha, '.claude.json'))?.command === CW.node
   && x?.dich === CW.node && x.thamSo === `"${CW.lenhMjs}"` && x.thuMuc === CW.nha && x.bieuTuong === ICO && x.thuNho === true && fs.statSync(ICO).size > 1000, [r.ra + r.loi, x, x2]);
-if (THAT) { x = lnkPS(MUC_C); kiem('Windows thật: chính Windows (WScript.Shell) đọc lối tắt menu Start ra đúng chương trình, tham số, thư mục, biểu tượng, kiểu cửa sổ thu nhỏ và lời mô tả có dấu', x?.t?.toLowerCase() === CW.node.toLowerCase() && x.a === `"${CW.lenhMjs}"` && x.w === CW.nha && x.i === `${ICO},0` && x.s === 7 && /trang làm việc/.test(x.d || ''), x); }
+if (THAT) { x = lnkPS(MUC_C); kiem('Windows thật: chính Windows (WScript.Shell) đọc lối tắt menu Start ra đúng chương trình, tham số, thư mục, biểu tượng, kiểu cửa sổ thu nhỏ và lời mô tả có dấu', x?.t?.toLowerCase() === CW.node.toLowerCase() && x.a === `"${CW.lenhMjs}"` && x.w === CW.nha && x.i === `${ICO},0` && x.s === 7 && x.d === 'DOC.LAB: trang làm việc. AI viết trang, bạn đọc, chọn phương án, hỏi và góp ý', x); }
 anh = chup(CW.nha, ANH_C); CW.xoaNK(); r = await CW.cai([]); x = await CW.cai(['kiem']);
 kiem('cài lại trên máy chính đã cài: không việc nào phải làm, không file nào bị ghi lại; kiem: mã 0, đủ và chạy được', r.ma === 0 && !coDong(r, /^(xong|lỗi|dừng|sẽ làm):/) && giongAnh(chup(CW.nha, ANH_C), anh) && x.ma === 0 && dong(x).at(-1) === `Bản cài DOC.LAB ${BAN} đủ và chạy được.`, [r.ra + r.loi, x.ra + x.loi, khacAnh(chup(CW.nha, ANH_C), anh)]);
 
@@ -791,10 +794,17 @@ kiem('doc-lab: mở cửa sổ app bằng Chrome ở chế độ app, ở địa
   k.ma === 0 && x.length === 1 && x[0].ham === 'spawn' && x[0].ts[0] === `--app=${URL_C}DOC.LAB` && x[0].ts.includes(`--user-data-dir=${path.join(CW.duLieu, 'trinh-duyet')}`) && x[0].ts.includes('--no-first-run') && x[0].an === false && !CW.soSpawn().some(quaShell), [k.ra + k.loi, CW.soSpawn()]);
 r = await CW.goi('create_round', { project: CW.duAn, job_title: 'Trang của máy chính Windows', content: MAU() }); CW.xoaNK(); k = await CW.dl([CW.duAn]); x = voiTrinhDuyet(CW, 'chrome');
 kiem('doc-lab <thư mục dự án>: công cụ ghi trang tại máy (không có máy chính nào khác), lệnh báo dự án cho máy chủ rồi mở cửa sổ ở đúng dự án đó (đường dẫn có dấu cách, chữ có dấu, đã mã hoá)', r.ma === 0 && r.kq.round === 1 && !('mainMachine' in r.kq) && k.ma === 0 && x.length === 1 && x[0].ts[0] === `--app=${URL_C}DOC.LAB?duAn=${enc(chuan(CW.duAn))}` && dj(path.join(CW.duLieu, 'state.json')).recent?.[0] === chuan(CW.duAn), [r.loi || r.kq, k.ra + k.loi, x]);
-fs.rmSync(path.join(CW.pf, 'Google'), { recursive: true, force: true }); CW.xoaNK(); k = await CW.dl([]); x = CW.soSpawn().filter(e => /[\\/]rundll32\.exe$/i.test(e.tep));
+CW.xoaNK(); k = await CW.dl([], { ProgramFiles: PF_TRONG, ProgramW6432: PF_TRONG }); x = CW.soSpawn().filter(e => /[\\/]rundll32\.exe$/i.test(e.tep));
 kiem('máy không có trình duyệt họ Chromium: doc-lab mở địa chỉ của app bằng trình duyệt mặc định (rundll32 với hai tham số), không qua shell', k.ma === 0 && x.length === 1 && JSON.stringify(x[0].ts) === JSON.stringify(['url.dll,FileProtocolHandler', URL_C]) && x[0].an === false && !CW.soSpawn().some(quaShell), [k.ra + k.loi, CW.soSpawn()]);
 datChrome(); CW.xoaNK(); [r, ms] = await dongHo(() => CW.goi('open_viewer', { project: CW.duAn, job: 'trang-cua-may-chinh-windows' })); x = voiTrinhDuyet(CW, 'chrome');
 kiem('open_viewer trên máy chính Windows: chạy lệnh doc-lab (Node kèm doc-lab.mjs), lệnh đó mở cửa sổ app bằng Chrome; không qua shell; khi không cửa sổ nào nối tới, công cụ nói chủ dự án mở bằng lệnh nào', r.ma === 0 && x.length >= 1 && x[0].ts[0].startsWith(`--app=${URL_C}DOC.LAB`) && (!THAT || CW.soSpawn().some(e => e.tep === CW.node && e.ts[0] === CW.lenhMjs)) && /no window connected yet/.test(r.kq?.note || '') && !CW.soSpawn().some(quaShell), [r.loi || r.kq, CW.soSpawn().map(e => `${e.tep} ${e.ts.join(' ')}`), ms]);
+if (THAT) {
+  // Mở lối tắt menu Start như khi người dùng bấm vào nó (ShellExecute), với môi trường của máy giả: lệnh doc-lab chạy và mở cửa sổ app.
+  CW.xoaNK();
+  x = spawnSync(PS, ['-NoProfile', '-NonInteractive', '-EncodedCommand', Buffer.from('Start-Process -FilePath $env:DL_LNK', 'utf16le').toString('base64')], { env: { ...CW.env, PATH: [...CW.duong.filter(d => d !== CW.binShell), SYS32].join(path.delimiter), COMSPEC: CMD, DL_LNK: MUC_C }, encoding: 'utf8', timeout: 60000, windowsHide: true });
+  x2 = await cho(() => voiTrinhDuyet(CW, 'chrome').length > 0, 30000, 'cửa sổ app mở từ lối tắt menu Start').catch(() => false);
+  kiem('Windows thật: mở lối tắt DOC.LAB trong menu Start (ShellExecute, như khi người dùng bấm) thì lệnh doc-lab chạy và mở cửa sổ app bằng Chrome ở chế độ app', x.status === 0 && x2 === true && voiTrinhDuyet(CW, 'chrome')[0]?.ts[0] === `--app=${URL_C}DOC.LAB`, [x.status, x.stderr, CW.soSpawn().map(e => `${e.tep} ${e.ts.join(' ')}`)]);
+}
 k = await CW.dl(['status']);
 kiem('doc-lab status: trạng thái của máy chủ (JSON một dòng) rồi một dòng về mở từ xa', k.ma === 0 && jp(dong(k)[0]).app === 'DOC.LAB' && jp(dong(k)[0]).url === URL_C && dong(k)[1] === 'Mở từ xa: tắt.', k.ra + k.loi);
 // Mở từ xa ở địa chỉ cố định (không có đường hầm thật: thứ giữ đường hầm là việc của Tailscale)
@@ -828,7 +838,7 @@ kiem('máy chủ bị giết: lệnh doc-lab may-chu bật lại nó (tiến tr�
 const PW = mayPhu('may-phu-cua-win', DIA_P, { kb: { may: [{ id: 'nWinChinhCNTRL', ten: 'may-chinh-win', os: 'windows', ip: IP_C }] } });
 r = await PW.cai(['noi', 'may-chinh-win']); x = await CW.dl(['may']); x2 = await CW.dl(['may', 'cho', 'may-phu-cua-win']); const rP = await PW.cai(['noi', 'may-chinh-win']); PW.khoa();
 const rP2 = await PW.goi('create_round', { project: PW.duAn, job_title: 'Trang gửi lên máy chính Windows', content: MAU() });
-const mlC = (await (await api({ url: URL_C }, 'api/muc-luc')).json().catch(() => ({}))).duAn || [];
+const mlC = (await api({ url: URL_C }, 'api/muc-luc').then(y => y.json()).catch(() => ({}))).duAn || [];
 kiem('máy phụ xin vào DOC.LAB của máy chính Windows (mã 24), doc-lab may ở máy chính kê nó, doc-lab may cho nhận nó, noi chạy lại xong (mã 0), và trang máy phụ viết hiện ở máy chính dưới tên máy đó',
   r.ma === 24 && x.ma === 0 && x.ra.includes('Máy đang chờ bạn nhận: 1') && x.ra.includes('  may-phu-cua-win, windows') && x2.ma === 0 && x2.ra.startsWith('Đã nhận máy "may-phu-cua-win"') && rP.ma === 0 && rP2.ma === 0 && rP2.kq.mainMachine?.synced === true && mlC.some(d => d.may === 'may-phu-cua-win' && d.duongMay === chuan(PW.duAn)), [r.ra, x.ra, x2.ra, rP.ra + rP.loi, rP2.loi || rP2.kq, mlC.map(d => `${d.may} ${d.duongMay}`)]);
 // stop tắt cả lệnh giữ chạy (máy chủ thoát với mã 0); lối tắt Startup bật lại cả hai, như lúc đăng nhập.

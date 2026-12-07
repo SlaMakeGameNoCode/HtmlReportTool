@@ -2,9 +2,11 @@
 // chính chạy Windows: mục DOC.LAB trong menu Start, và lối tắt trong thư mục Startup giữ máy chủ chạy từ lúc đăng nhập.
 // Cách quen thuộc để tạo lối tắt là gọi WScript.Shell qua PowerShell hay một file .vbs; app không bao giờ chạy shell hay file lệnh
 // (PHAT-TRIEN.md, "Không shell nào"), nên file được viết thẳng theo định dạng Shell Link của Microsoft ([MS-SHLLINK]):
-//   phần đầu 76 byte · LinkInfo (đường dẫn của chương trình, cả bản ANSI lẫn bản Unicode) · các chuỗi (mô tả, thư mục làm việc,
-//   tham số, biểu tượng), viết bằng UTF-16 · một khối EnvironmentVariableDataBlock mang lại đường dẫn chương trình · bốn byte 0.
-// Không có danh sách ID của Shell (LinkTargetIDList): Windows tìm chương trình theo LinkInfo, và tự dựng lại danh sách đó khi cần.
+//   phần đầu 76 byte · danh sách ID của Shell (LinkTargetIDList: Máy tính, ổ đĩa, rồi từng thư mục và file, mỗi mục kèm tên dài
+//   bằng UTF-16) · LinkInfo (đường dẫn của chương trình, cả bản ANSI lẫn bản Unicode) · các chuỗi (mô tả, thư mục làm việc, tham số,
+//   biểu tượng), viết bằng UTF-16 · một khối EnvironmentVariableDataBlock mang lại đường dẫn chương trình · bốn byte 0.
+// Mở lối tắt (ShellExecute) chạy được chỉ với LinkInfo; danh sách ID là thứ hộp thoại Properties, WScript.Shell và Explorer đọc ra
+// đường dẫn của chương trình (không có nó, TargetPath là chuỗi rỗng: đo trên máy thử Windows của GitHub, ngày 2026-12-07).
 // Cùng một đầu vào thì ra đúng cùng các byte (không có giờ, không có số ổ đĩa), nên bộ cài so file đang có với file nó sẽ ghi.
 
 const CLSID = Buffer.from('0114020000000000c000000000000046', 'hex');   // 00021401-0000-0000-C000-000000000046
@@ -13,6 +15,28 @@ const u16 = s => Buffer.from(s, 'utf16le');
 // Chữ ANSI chỉ được dùng khi đường dẫn là ASCII thuần; Windows đọc bản Unicode đi kèm, nên ký tự khác viết thành "?" ở bản ANSI.
 const ansi = s => Buffer.from(String(s).replace(/[^\x20-\x7e]/g, '?'), 'latin1');
 const so32 = n => { const b = Buffer.alloc(4); b.writeUInt32LE(n >>> 0); return b; };
+// Một mục của danh sách ID cho một thư mục (0x31) hay một file (0x32): tên chính ANSI, rồi khối mở rộng 0xBEEF0004 phiên bản 3 mang
+// tên dài bằng UTF-16; hai byte cuối là vị trí của khối đó trong mục. Giờ, cỡ file để 0: Windows không dựa vào chúng để tìm file.
+function mucTep(ten, laTep) {
+  let chinh = Buffer.concat([ansi(ten), Buffer.from([0])]);
+  if (chinh.length % 2) chinh = Buffer.concat([chinh, Buffer.from([0])]);
+  const dau = Buffer.alloc(14); dau[2] = laTep ? 0x32 : 0x31; dau.writeUInt16LE(laTep ? 0x20 : 0x10, 12);
+  const tenU = Buffer.concat([u16(ten), Buffer.alloc(2)]), ext = Buffer.alloc(18), cuoi = Buffer.alloc(2);
+  ext.writeUInt16LE(18 + tenU.length + 2, 0); ext.writeUInt16LE(3, 2); ext.writeUInt32LE(0xBEEF0004, 4); ext.writeUInt16LE(0x14, 16);
+  cuoi.writeUInt16LE(14 + chinh.length);
+  const muc = Buffer.concat([dau, chinh, ext, tenU, cuoi]); muc.writeUInt16LE(muc.length, 0);
+  return muc;
+}
+/** Danh sách ID của Shell cho "X:\\a\\b\\c.exe", hoặc null với đường dẫn khác (đường dẫn mạng; đường dẫn kiểu Linux của phép thử giả lập). */
+function dsID(dich) {
+  const m = /^([A-Za-z]):\\(.+)$/.exec(dich);
+  if (!m) return null;
+  const may = Buffer.concat([Buffer.from([0x14, 0, 0x1f, 0x50]), Buffer.from('e04fd020ea3a6910a2d808002b30309d', 'hex')]);   // Máy tính: {20D04FE0-3AEA-1069-A2D8-08002B30309D}
+  const o = Buffer.alloc(25); o.writeUInt16LE(25, 0); o[2] = 0x2f; o.write(`${m[1].toUpperCase()}:\\`, 3, 'latin1');
+  const phan = m[2].split('\\').filter(Boolean), tong = Buffer.concat([may, o, ...phan.map((t, i) => mucTep(t, i === phan.length - 1)), Buffer.alloc(2)]), d = Buffer.alloc(2);
+  d.writeUInt16LE(tong.length);
+  return Buffer.concat([d, tong]);
+}
 const chuoi = s => { const b = u16(s), d = Buffer.alloc(2); d.writeUInt16LE(s.length); return Buffer.concat([d, b]); };   // CountCharacters, rồi các ký tự (không có ký tự kết thúc)
 
 /** Một file .lnk trỏ tới chương trình `dich` (đường dẫn đầy đủ). `thamSo`: chuỗi tham số, viết sẵn dấu nháy. `thuMuc`: thư mục làm
@@ -21,7 +45,8 @@ const chuoi = s => { const b = u16(s), d = Buffer.alloc(2); d.writeUInt16LE(s.le
 export function lnk({ dich, thamSo = '', thuMuc = '', bieuTuong = '', moTa = '', thuNho = false }) {
   if (!/^[A-Za-z]:\\/.test(dich) && !/^\\\\/.test(dich) && !dich.startsWith('/')) throw new Error(`lối tắt cần đường dẫn đầy đủ của chương trình, không phải "${dich}"`);
   for (const s of [dich, thamSo, thuMuc, bieuTuong, moTa]) if (s.length > 1024 || /[\0\r\n]/.test(s)) throw new Error('một chuỗi của lối tắt quá dài hoặc có ký tự điều khiển');
-  let co = CO.HasLinkInfo | CO.IsUnicode | CO.HasExpString;
+  const ds = dsID(dich);
+  let co = CO.HasLinkInfo | CO.IsUnicode | CO.HasExpString | (ds ? 0x1 : 0);
   if (moTa) co |= CO.HasName;
   if (thuMuc) co |= CO.HasWorkingDir;
   if (thamSo) co |= CO.HasArguments;
@@ -42,7 +67,7 @@ export function lnk({ dich, thamSo = '', thuMuc = '', bieuTuong = '', moTa = '',
   const chu = Buffer.concat([moTa ? chuoi(moTa) : Buffer.alloc(0), thuMuc ? chuoi(thuMuc) : Buffer.alloc(0), thamSo ? chuoi(thamSo) : Buffer.alloc(0), bieuTuong ? chuoi(bieuTuong) : Buffer.alloc(0)]);
   // EnvironmentVariableDataBlock: 0x314 byte, chữ ký 0xA0000001, 260 byte ANSI, 520 byte Unicode.
   const env = Buffer.alloc(0x314); env.writeUInt32LE(0x314, 0); env.writeUInt32LE(0xA0000001, 4); ansi(dich).copy(env, 8, 0, 259); u16(dich).copy(env, 268, 0, 518);
-  return Buffer.concat([dau, info, chu, env, Buffer.alloc(4)]);
+  return Buffer.concat([dau, ds || Buffer.alloc(0), info, chu, env, Buffer.alloc(4)]);
 }
 
 /** Đọc lại một file .lnk do hàm trên viết (cho bộ cài và phép thử): { dich, thamSo, thuMuc, bieuTuong, moTa, thuNho }, hoặc null. */
