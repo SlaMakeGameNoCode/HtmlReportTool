@@ -7,12 +7,15 @@ Cách dùng app nằm ở `README.md`. File này ghi những gì người sửa 
 ```
 app/ ui/ rules/ README.md   app
 bin/doc-lab                 lệnh chạy trên Linux; không mang thiết lập của máy nào (thiết lập đến qua biến môi trường)
+bin/doc-lab.mjs             lệnh đó viết bằng Node, cho máy phụ chạy Windows: mcp, goi, cai-dat, status, gui
 cai-dat.mjs                 bộ cài: sinh ra lệnh ~/.local/bin/doc-lab, mục menu, đăng ký với Claude Code, đọc từ xa qua Tailscale,
-                            máy chính và máy phụ của "nhiều máy, một DOC.LAB"
+                            máy chính và máy phụ của "nhiều máy, một DOC.LAB"; trên Windows chỉ cài kiểu máy phụ
 skill/doc-lab/SKILL.md      skill cho AI; bản đã cài là bản sao của file này, do bộ cài chép
 skill/spec-truoc-plan-sau/  skill quy trình: spec trước, plan sau, và cách xếp loại một yêu cầu mới
 skill/cai-dat-doc-lab/      skill cho AI cài app giúp một người dùng; không cài sẵn vào mọi phiên
-cong-cu/                    phép thử, các lệnh giả cho phép thử bộ cài (lenh-gia.mjs), và công cụ chụp ảnh giao diện
+cong-cu/                    phép thử, các lệnh giả cho phép thử bộ cài (lenh-gia.mjs; gia-win.cjs đưa chúng lên Windows), và công cụ
+                            chụp ảnh giao diện
+.gitattributes              mọi file chữ giữ dấu xuống dòng LF, kể cả khi tải về trên Windows
 docs/trang/                 các trang của chính dự án này (cuộc trao đổi dẫn tới app)
 docs/nghien-cuu/            nghiên cứu lúc mở đầu cuộc trao đổi
 docs/trang-thu/             trang thử của ba vòng đầu, trước khi có app; app không dùng tới (xem docs/README.md)
@@ -22,7 +25,7 @@ PHAT-TRIEN.md               file này
 ## Thử
 
 ```
-node cong-cu/thu.mjs           chạy cả tám bộ
+node cong-cu/thu.mjs           chạy cả chín bộ
 node cong-cu/thu-kho.mjs       phần ghi file
 node cong-cu/thu-may-chu.mjs   máy chủ, các chốt chặn, mở từ xa, công cụ qua dòng lệnh và MCP, lệnh doc-lab
 node cong-cu/thu-trang.mjs     trang làm việc, trong Chrome không màn hình
@@ -31,6 +34,7 @@ node cong-cu/thu-keo-tha.mjs   kéo thả trong cửa sổ app
 node cong-cu/thu-man-hep.mjs   màn điện thoại 390 px, đi qua đường từ xa (một đường hầm giả tại máy); cần lệnh openssl
 node cong-cu/thu-cai-dat.mjs   bộ cài và lệnh doc-lab, trên một máy giả (xem "Bộ cài và những gì nó ghi lên máy"); cần lệnh openssl
 node cong-cu/thu-nhieu-may.mjs một máy chính và vài máy phụ giả trên cùng một máy (xem "Nhiều máy: máy chính và máy phụ"); chạy chừng một phút rưỡi
+node cong-cu/thu-windows.mjs   máy phụ chạy Windows: giả lập khi chạy trên Linux, thật khi chạy trên Windows (xem "Máy phụ chạy Windows")
 node cong-cu/chup.mjs [thư mục ghi ảnh]
                                chụp ảnh giao diện trên một dự án giả, để nhìn lại sau khi sửa; ảnh 8 đến 10 là màn điện thoại,
                                ảnh 11 đến 14 là phương án AI thêm vào sau và phương án của chủ dự án, ở màn rộng và ở 390 px
@@ -38,9 +42,9 @@ node cong-cu/trang-cho-chat.mjs <vong-<n>.json> <file .html>
                                dựng bản chỉ để đọc của một trang cho khung chat của T3 Code (chưa có phép thử riêng)
 ```
 
-Các bộ thử lái Chrome (`thu-trang`, `thu-cua-so`, `thu-keo-tha`, `thu-man-hep`, và phần cửa sổ của `thu-nhieu-may`) dùng `WebSocket` có sẵn của Node, tức là cần Node 22 trở lên; app thì viết cho Node 20. Đo ngày 2026-12-06 trên một máy thử của GitHub chạy Node 20: bốn bộ đầu dừng với `WebSocket is not defined`. App chạy thật trên Node 20 thì chưa có lần thử nào đủ cả tám bộ: máy phát triển dùng Node 26.
+Các bộ thử lái Chrome (`thu-trang`, `thu-cua-so`, `thu-keo-tha`, `thu-man-hep`, và phần cửa sổ của `thu-nhieu-may`) dùng `WebSocket` có sẵn của Node, tức là cần Node 22 trở lên; app thì viết cho Node 20. Đo ngày 2026-12-06 trên một máy thử của GitHub chạy Node 20: bốn bộ đầu dừng với `WebSocket is not defined`. App chạy thật trên Node 20 thì chưa có lần thử nào đủ cả chín bộ: máy phát triển dùng Node 26. Hai bộ chạy được trên Windows, `thu-kho` và `thu-windows`, thì được chạy với cả Node 20 và Node 22 trên máy thử Windows của GitHub (xem "Máy phụ chạy Windows").
 
-Mọi bộ chạy trên dự án giả trong `~/DataRam/doc-lab-thu/`, cổng 8163 tới 8168 (bộ cài: 8170; bộ nhiều máy: 8171 tới 8179; cổng 8169 để dành cho lần thử tay), thư mục dữ liệu riêng. Không thử trên dự án thật và không dùng cổng 8161. Chrome không màn hình lấy ở `~/.t3/tools/chrome-headless-shell/`; máy khác thì đặt biến `DOCLAB_CHROME`.
+Mọi bộ chạy trên dự án giả trong `~/DataRam/doc-lab-thu/`, cổng 8163 tới 8168 (bộ cài: 8170; bộ nhiều máy: 8171 tới 8179; bộ máy phụ Windows: 8169, 8175 và 8179; lần thử tay cũng dùng cổng 8169, nên không làm trong lúc bộ đó chạy), thư mục dữ liệu riêng. Không thử trên dự án thật và không dùng cổng 8161. Chrome không màn hình lấy ở `~/.t3/tools/chrome-headless-shell/`; máy khác thì đặt biến `DOCLAB_CHROME`.
 
 Các phép thử thao tác như người dùng (bấm chuột, kéo chuột bôi đen, gõ phím, dán ảnh) rồi đọc file trong dự án giả để xem thứ vừa làm đã lưu đúng chưa. `ui/trang.js` và `ui/app.js` là module nên phép thử không đọc được biến bên trong; nó chỉ nhìn DOM và file.
 
@@ -141,7 +145,7 @@ Từ bản 0.3.0, mọi thứ trên máy do `cai-dat.mjs` ghi. Cách dùng nằm
 
 Bộ cài là một danh sách việc. Mỗi việc có một phép xét "đã ở đúng chỗ chưa" và một cách làm (hàm `viec`). Nhờ vậy ba kiểu chạy dùng chung một danh sách: cài thì làm việc nào chưa đúng chỗ, `--xem` chỉ in việc sẽ làm, `kiem` in việc còn thiếu. Chạy lại trên máy đã cài đủ thì không file nào bị ghi và chỉ các lệnh đọc được gọi. Thêm một việc mới: viết đủ cả hai nửa, và thêm nó vào bản kê nếu nó ghi một file.
 
-- **Lệnh** `~/.local/bin/doc-lab`: một file nhỏ do bộ cài sinh ra (quyền 755, mang dấu `doc-lab-cai-dat`). Nó đặt `DOCLAB_NODE` và `DOCLAB_ROOTS` rồi gọi `bin/doc-lab` trong thư mục app; biến người gọi đã đặt sẵn thì được giữ. `DOCLAB_NODE` là đường dẫn Node như `PATH` lúc cài đang có, không lần theo lối tắt: trình quản lý phiên bản dời file thật đi mỗi lần nâng cấp. `DOCLAB_ROOTS` là thư mục nhà cùng các thư mục khai bằng `--thu-muc`. `bin/doc-lab` không mang thiết lập của máy nào: sửa nó xong không phải cài lại. Ở chỗ đó đang có một file không mang dấu thì file đó được dời sang `doc-lab.ban-cu` (rồi `-2`, `-3`), không bị ghi đè. File được ghi ra file tạm rồi đổi tên, nên một lối tắt nằm ở đó bị thay bằng file thật chứ không bị ghi xuyên qua.
+- **Lệnh** `~/.local/bin/doc-lab`: một file nhỏ do bộ cài sinh ra (quyền 755, mang dấu `doc-lab-cai-dat`). Nó đặt `DOCLAB_NODE` và `DOCLAB_ROOTS` rồi gọi `bin/doc-lab` trong thư mục app; biến người gọi đã đặt sẵn thì được giữ. `DOCLAB_NODE` là đường dẫn Node như `PATH` lúc cài đang có, không lần theo lối tắt: trình quản lý phiên bản dời file thật đi mỗi lần nâng cấp. `DOCLAB_ROOTS` là thư mục nhà cùng các thư mục khai bằng `--thu-muc`. `bin/doc-lab` không mang thiết lập của máy nào: sửa nó xong không phải cài lại. Ở chỗ đó đang có một file không mang dấu thì file đó được dời sang `doc-lab.ban-cu` (rồi `-2`, `-3`), không bị ghi đè. File được ghi ra file tạm rồi đổi tên, nên một lối tắt nằm ở đó bị thay bằng file thật chứ không bị ghi xuyên qua. Trên Windows lệnh là ba file, và cả ba theo cùng các luật này: xem "Máy phụ chạy Windows".
 - **Mục trong menu ứng dụng** `~/.local/share/applications/doc-lab.desktop` và **biểu tượng** `~/.local/share/icons/hicolor/scalable/apps/doc-lab.svg` (bản sao của `ui/icon.svg`). Ghi xong thì gọi `update-desktop-database` và `kbuildsycoca6` khi máy có. Ghim mục đó vào thanh tác vụ là việc người dùng làm tay.
 - **Luật cửa sổ của KWin**, chỉ khi máy có `kwriteconfig6` và Chrome là bản Flatpak. Chrome bản Flatpak đặt mọi cửa sổ của nó dưới tên `com.google.Chrome`, kể cả cửa sổ `--app`; `--class` và biến `CHROME_DESKTOP` không đổi được điều đó (đã thử ngày 2026-12-05 trên KDE Plasma, Wayland), nên cửa sổ DOC.LAB bị gộp vào biểu tượng Chrome. Cách chữa là nhóm `doc-lab-cua-so` trong `~/.config/kwinrulesrc`: cửa sổ có lớp khớp `com\.google\.[Cc]hrome` và tiêu đề khớp `DOC\.LAB$` thì bị ép `desktopfile=doc-lab` (`desktopfilerule=2`). Vì luật dựa vào tiêu đề, mọi cửa sổ của app phải giữ tiêu đề kết thúc bằng `DOC.LAB`. Bộ cài ghi từng khoá bằng `kwriteconfig6 --file kwinrulesrc --group doc-lab-cua-so --key …`, thêm tên nhóm vào danh sách luật ở nhóm `General`, rồi gọi `qdbus-qt6 org.kde.KWin /KWin reconfigure` (không có thì thử `qdbus6`, `qdbus`). Danh sách luật: KWin 6.8 giữ nó ở khoá `Order`, các bản trước ở `rules` kèm `count`; bộ cài sửa khoá nào file đang có, và ghi cả hai khi file chưa có khoá nào.
 - **Luật đó phải khớp ngay từ tên đầu tiên của cửa sổ**, nên `bin/doc-lab` mở cửa sổ app ở `http://127.0.0.1:<cổng>/DOC.LAB` (từ bản 0.4.1; máy chủ trả trang của app ở cả `/` lẫn `/DOC.LAB`). Ở các bản trước, biểu tượng DOC.LAB không hiện trên thanh tác vụ dù luật đã cài đúng. Đo ngày 2026-12-07 trên KDE Plasma 6.8.3, Chrome Flatpak 158, Wayland, ba điều cộng lại gây ra việc đó:
@@ -382,7 +386,7 @@ Biết mà chưa đóng:
 - Cửa sổ nạp `ui/` từ trước bản 0.4.0 không gửi `tao`. Trình duyệt không gửi `Sec-Fetch-Dest` thì xin `/api/html` làm tài liệu được (CSP của câu trả lời vẫn chốt trang đó).
 - Lưới cho lỗi không ai bắt giữ máy chủ chạy tiếp sau một lỗi mà trạng thái bên trong có thể đã lệch. Nó thoát khi có hơn 20 lỗi trong một phút; nhánh thoát đó chưa có phép thử.
 
-Chưa có phép thử cho: hai máy thật; máy phụ chạy Windows hoặc macOS; lời nhắc tường lửa với firewalld thật đang chặn cổng (mới thử với lệnh giả; trên máy thật mới chạy các lệnh hỏi, và chúng nói cổng đang mở); whois của một máy khác đi qua cửa (mới qua cửa với chính máy mình); địa chỉ Tailscale đổi khi cửa đang mở mà không ai chạy lại `nhieu-may`; Tailscale tắt thật ở một máy phụ (mới thử bằng một địa chỉ máy không có), kể cả việc gói tin có rời máy hay không khi đó; lần hỏi whois hết hạn nhớ sau 30 giây; hai công cụ ở máy phụ gửi cùng một việc cùng lúc; file hàng chục MB qua mạng chậm bằng `doc-lab gui`; trần 2.048 MB mặc định của một máy (mới thử với trần đặt vài MB); hai nghìn việc và hai mươi nghìn vòng gửi thật qua cửa (phép thử dựng sẵn thư mục việc và file vòng trống) và cửa sổ của máy chính khi danh mục có từng ấy việc; hạn 120 giây và trần chung 256 kết nối của cửa (trần 8 kết nối một địa chỉ thì có phép thử); `tailscale status --json` thật có hai máy trùng tên, hoặc không nêu mã (mới thử với lệnh giả); `claude mcp add` thật trên một máy phụ; trang HTML lưu sẵn của máy khác trong Safari và trên điện thoại thật (mới thử trong Chrome không màn hình); bộ nhớ của máy chủ khi một cửa sổ thôi đọc luồng sự kiện (mới đo tay bằng file của người rà, bộ thử chỉ kiểm tin gộp).
+Chưa có phép thử cho: hai máy thật; máy phụ chạy macOS (máy phụ chạy Windows có mục riêng bên dưới, kèm danh sách những gì chưa thử ở đó); lời nhắc tường lửa với firewalld thật đang chặn cổng (mới thử với lệnh giả; trên máy thật mới chạy các lệnh hỏi, và chúng nói cổng đang mở); whois của một máy khác đi qua cửa (mới qua cửa với chính máy mình); địa chỉ Tailscale đổi khi cửa đang mở mà không ai chạy lại `nhieu-may`; Tailscale tắt thật ở một máy phụ (mới thử bằng một địa chỉ máy không có), kể cả việc gói tin có rời máy hay không khi đó; lần hỏi whois hết hạn nhớ sau 30 giây; hai công cụ ở máy phụ gửi cùng một việc cùng lúc; file hàng chục MB qua mạng chậm bằng `doc-lab gui`; trần 2.048 MB mặc định của một máy (mới thử với trần đặt vài MB); hai nghìn việc và hai mươi nghìn vòng gửi thật qua cửa (phép thử dựng sẵn thư mục việc và file vòng trống) và cửa sổ của máy chính khi danh mục có từng ấy việc; hạn 120 giây và trần chung 256 kết nối của cửa (trần 8 kết nối một địa chỉ thì có phép thử); `tailscale status --json` thật có hai máy trùng tên, hoặc không nêu mã (mới thử với lệnh giả); `claude mcp add` thật trên một máy phụ Linux (trên máy thử Windows thì đã chạy, với Claude Code thật chưa đăng nhập); trang HTML lưu sẵn của máy khác trong Safari và trên điện thoại thật (mới thử trong Chrome không màn hình); bộ nhớ của máy chủ khi một cửa sổ thôi đọc luồng sự kiện (mới đo tay bằng file của người rà, bộ thử chỉ kiểm tin gộp).
 
 Phần còn riêng của Linux trên đường của máy phụ, để việc đưa sang Windows biết phải đụng vào đâu. `app/phu.mjs`, `app/tools.mjs` và `app/nhieu-may.mjs` là Node thuần. Còn lại:
 
