@@ -7,6 +7,9 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+// Bộ thử chạy trong một phiên AI của T3 Code thì biến môi trường mang mã thread thật và lệnh t3 thật: bỏ cả hai trước mọi thứ, để
+// không trang thử nào ghi mã thread thật và không máy chủ thử nào gửi lời nhắn vào thread thật. Phép thử cần chúng thì tự đặt.
+delete process.env.T3CODE_THREAD_ID; delete process.env.T3CODE_CLI_PATH;
 export const GOC = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 // Máy có ~/DataRam (thư mục trên đĩa dành cho file tạm lớn) thì thử ở đó; máy khác thì ở thư mục tạm của hệ điều hành.
 export const THU = process.env.DOCLAB_THU || (fs.existsSync(path.join(os.homedir(), 'DataRam')) ? path.join(os.homedir(), 'DataRam', 'doc-lab-thu') : path.join(os.tmpdir(), 'doc-lab-thu'));
