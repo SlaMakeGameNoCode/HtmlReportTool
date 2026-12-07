@@ -6,7 +6,7 @@ import { spawnSync } from 'node:child_process';
 import path from 'node:path';
 import { GOC } from './chung.mjs';
 
-const BO = ['thu-kho.mjs', 'thu-may-chu.mjs', 'thu-trang.mjs', 'thu-cua-so.mjs', 'thu-keo-tha.mjs', 'thu-man-hep.mjs', 'thu-cai-dat.mjs', 'thu-nhieu-may.mjs', 'thu-windows.mjs'];
+const BO = ['thu-kho.mjs', 'thu-cho-gui.mjs', 'thu-may-chu.mjs', 'thu-trang.mjs', 'thu-cua-so.mjs', 'thu-keo-tha.mjs', 'thu-man-hep.mjs', 'thu-cai-dat.mjs', 'thu-nhieu-may.mjs', 'thu-windows.mjs'];
 let hong = 0;
 for (const b of BO) {
   const r = spawnSync(process.execPath, [path.join(GOC, 'cong-cu', b)], { stdio: 'inherit', timeout: 240000 });

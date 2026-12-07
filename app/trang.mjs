@@ -45,6 +45,28 @@ export async function readViec(project, viec) {
 }
 // cho-ban: waits for the owner. cho-ai: the owner pressed "Gửi cho AI". cu: an older round, read-only. xem: an HTML page, nothing to answer.
 const tinhTrang = (meta, v, tl) => (v.loai === 'html' ? 'xem' : v.so !== meta.vong.at(-1).so ? 'cu' : tl?.gui ? 'cho-ai' : 'cho-ban');
+// xong: the owner marked the round done (button "Đã xong" in the window). It is the owner's mark, a file of its own next to the round
+// (vong-<n>.xong.json), so no tool writes it and it never races the answers file. It only changes how the round is listed: a page
+// marked done can still be read and answered, and taking the mark off gives the round back its state.
+const tepXong = (project, viec, so) => vongFile(project, viec, so, 'xong.json');
+const docXong = async (project, viec, so) => (await readJSONor(tepXong(project, viec, so), null).catch(() => null))?.luc || null;
+/** Marks a round done or takes the mark off. Returns { xong: when it was marked, or null }. */
+export async function datXong(project, viec, so, bat) {
+  const meta = await readViec(project, viec), n = checkSo(so);
+  if (!meta.vong.some(x => x.so === n)) fail(`job "${viec}" has no round ${n}`, 'NOT_FOUND');
+  if (!bat) { await fsp.rm(tepXong(project, viec, n), { force: true }); return { xong: null }; }
+  const luc = Date.now();
+  await writeJSON(tepXong(project, viec, n), { luc });
+  return { xong: luc };
+}
+// The T3 Code thread the AI worked in when it wrote the round, when it runs in T3 Code: "Gửi cho AI" can then post the message into
+// that thread itself (app/server.mjs, POST /api/gui-ai). Only an id of the form T3 Code uses is kept.
+const T3_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const threadT3 = () => (T3_ID.test(process.env.T3CODE_THREAD_ID || '') ? process.env.T3CODE_THREAD_ID.toLowerCase() : null);
+// The Claude Code session that wrote the round (CLAUDE_CODE_SESSION_ID): the wake-up hook of that session (app/cho-gui.mjs) wakes it
+// when the owner presses "Gửi cho AI", in a terminal, in the Desktop app or in an IDE, where nothing can post into the open session.
+const phienCC = () => (T3_ID.test(process.env.CLAUDE_CODE_SESSION_ID || '') ? process.env.CLAUDE_CODE_SESSION_ID.toLowerCase() : null);
+export const laThreadT3 = id => typeof id === 'string' && T3_ID.test(id);
 const mtime = async f => { try { return Math.round((await fsp.stat(f)).mtimeMs); } catch { return 0; } };
 // What the catalog needs of a round's page and of its answers, remembered for as long as the file keeps its size and its times.
 // The catalog is built again whenever any file changes; reading every page of every job each time would grow with all that was
@@ -77,9 +99,10 @@ export async function listViec(project) {
         const [cau, suaTrang] = await tomTat(vongFile(project, meta.id, v.so, 'json'), j => j.tab.filter(t => t.pa).map(t => [t.id, t.pa.length]));   // each question: its tab id and how many options it has
         // daChon counts a question whose chosen option is the owner's own ("rieng") like any other. soPA, the number of options
         // on the page, is how a window whose event stream delivers nothing learns that addOption appended one (ui/app.js).
-        Object.assign(o, { tinhTrang: tinhTrang(meta, v, tl), soCau: cau?.length || 0, daChon: (cau || []).filter(([id]) => tl?.chon.includes(id)).length, soGhi: tl?.soGhi || 0,
+        const xong = await docXong(project, meta.id, v.so);
+        Object.assign(o, { tinhTrang: xong ? 'xong' : tinhTrang(meta, v, tl), soCau: cau?.length || 0, daChon: (cau || []).filter(([id]) => tl?.chon.includes(id)).length, soGhi: tl?.soGhi || 0,
           soPA: (cau || []).reduce((n, [, k]) => n + k, 0), sua: Math.max(suaTrang, tl?.sua || 0) });
-      } else Object.assign(o, { tinhTrang: 'xem', sua: await mtime(vongFile(project, meta.id, v.so, 'html')) });
+      } else Object.assign(o, { tinhTrang: (await docXong(project, meta.id, v.so)) ? 'xong' : 'xem', sua: await mtime(vongFile(project, meta.id, v.so, 'html')) });
       vong.push(o);
     }
     out.push({ id: meta.id, ten: meta.ten, tao: meta.tao, vong });
@@ -111,7 +134,8 @@ async function themVong(project, { viec, tenViec }, lam) {
     const meta = (await readJSONor(viecFile(project, id), null)) || { version: 1, id, ten: tenViec, tao: now(), vong: [] };
     const so = (meta.vong.at(-1)?.so || 0) + 1;
     const v = await lam(id, so);
-    meta.vong.push({ so, tao: now(), ...v });
+    const t3 = threadT3(), cc = phienCC();
+    meta.vong.push({ so, tao: now(), ...v, ...(t3 ? { t3 } : {}), ...(cc ? { cc } : {}) });
     await writeJSON(viecFile(project, id), meta);
     await rememberProject(project);
     return { project, job: id, round: so, title: v.ten, folder: rel(project, viecDir(project, id)) };
@@ -197,12 +221,14 @@ export async function readVong(project, viec, so) {
   // `may`: the page belongs to a project on another machine. The window names that machine, and gives the answers file by its path there.
   const m = banSao(project), tepTraLoi = rel(project, vongFile(project, viec, n, 'tra-loi.json'));
   const out = { duAn: project, ...(m ? { may: { ten: m.ten, duong: m.duong, tepTraLoi: duongMay(m.duong, tepTraLoi), ...(m.daGo ? { daGo: true } : {}) } } : {}), viec: { id: meta.id, ten: meta.ten }, vong: v, moiNhat: meta.vong.at(-1).so };
-  if (v.loai !== 'trang') return { ...out, tinhTrang: 'xem', khoa: true };
+  const xong = await docXong(project, viec, n);
+  if (xong) out.xong = xong;
+  if (v.loai !== 'trang') return { ...out, tinhTrang: xong ? 'xong' : 'xem', khoa: true };
   // The page file can be gone a moment after the job file was read (the copy of another machine's job being set aside): that is "no such page", not a failure of this server.
   const noiDung = await readJSON(vongFile(project, viec, n, 'json')).catch(e => (e.code === 'ENOENT' ? fail(`round ${n} of job "${viec}" is not there any more`, 'NOT_FOUND') : Promise.reject(e)));
   const traLoi = { ...TRONG(), ...(await readJSONor(vongFile(project, viec, n, 'tra-loi.json'), {})) };
   const tt = tinhTrang(meta, v, traLoi);
-  return { ...out, tinhTrang: tt, khoa: tt === 'cu', noiDung, traLoi, tepTraLoi };
+  return { ...out, tinhTrang: xong ? 'xong' : tt, khoa: tt === 'cu', noiDung, traLoi, tepTraLoi };
 }
 
 const ANH = /^anh\/[A-Za-z0-9._-]{1,80}$/;

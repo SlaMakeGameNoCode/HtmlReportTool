@@ -11,25 +11,26 @@
 <div id="trang">
   <div class="hop canh" id="canh-doc" hidden><p id="chu-doc"></p></div>
   <div class="hop canh" id="canh-lech" hidden>
-    <p><b>Trang này vừa được trả lời ở một cửa sổ khác.</b> Cửa sổ này đã ngừng lưu để hai bên không ghi đè lên nhau.</p>
-    <p><button class="nut" id="nap-lai">Nạp lại để lấy bản mới nhất</button></p>
+    <p><b data-t="Trang này vừa được trả lời ở một cửa sổ khác.">Trang này vừa được trả lời ở một cửa sổ khác.</b> <span data-t="Cửa sổ này đã ngừng lưu để hai bên không ghi đè lên nhau.">Cửa sổ này đã ngừng lưu để hai bên không ghi đè lên nhau.</span></p>
+    <p><button class="nut" id="nap-lai" data-t="Nạp lại để lấy bản mới nhất">Nạp lại để lấy bản mới nhất</button></p>
   </div>
   <div class="hop dau">
     <div class="dau-tren">
       <h1 id="ten-trang"></h1>
       <span class="tt" id="tt" role="status"></span>
+      <button class="nut nhe" id="xong" aria-pressed="false" hidden>Đánh dấu đã xong</button>
       <button class="nut chinh an-khi-xem" id="gui">Gửi cho AI</button>
     </div>
     <p class="noi-may nho" id="noi-may" hidden></p>
     <div class="sau-gui an-khi-xem" id="sau-gui" hidden>
-      <div><span id="noi-gui">Đã gửi. Câu trả lời nằm trong thư mục dự án:</span> <span class="duong" id="tep-tra-loi"></span></div>
-      <div class="hang"><button class="nut" id="chep-nhan">Chép lời nhắn cho AI</button><span class="nho mo" id="bao-chep" role="status">Dán lời nhắn vào chat để AI đọc câu trả lời.</span></div>
+      <div><span id="noi-gui" data-t="Đã gửi. Câu trả lời nằm trong thư mục dự án:">Đã gửi. Câu trả lời nằm trong thư mục dự án:</span> <span class="duong" id="tep-tra-loi"></span></div>
+      <div class="hang"><button class="nut" id="chep-nhan" data-t="Chép lời nhắn cho AI">Chép lời nhắn cho AI</button><span class="nho mo" id="bao-chep" role="status" data-t="Dán lời nhắn vào chat để AI đọc câu trả lời.">Dán lời nhắn vào chat để AI đọc câu trả lời.</span></div>
     </div>
-    <div class="tabs" id="tabs" role="tablist" aria-label="Các phần của trang"></div>
+    <div class="tabs" id="tabs" role="tablist" aria-label="Các phần của trang" data-t-aria-label="Các phần của trang"></div>
   </div>
   <main id="than"></main>
 </div>
-<div id="noi" role="toolbar" aria-label="Ghi chú cho đoạn đang bôi đen"><button class="b-hoi" data-loai="hoi">Hỏi về đoạn này</button><button class="b-gop" data-loai="gopy">Góp ý đoạn này</button></div>
+<div id="noi" role="toolbar" aria-label="Ghi chú cho đoạn đang bôi đen" data-t-aria-label="Ghi chú cho đoạn đang bôi đen"><button class="b-hoi" data-loai="hoi" data-t="Hỏi về đoạn này">Hỏi về đoạn này</button><button class="b-gop" data-loai="gopy" data-t="Góp ý đoạn này">Góp ý đoạn này</button></div>
 <script type="module" src="trang.js"></script>
 </body>
 </html>

@@ -9,7 +9,10 @@ import { MAU, api, batMayChu, cho, docJSON, goi, moChrome, moiTruong, nghi, soTh
 const { kiem, ket } = soThu('trang làm việc');
 const mt = moiTruong('trang', 8164), viec = 'chon-mau-nen', thuMuc = path.join(mt.duAn, 'docs/trang', viec);
 await goi(mt, 'create_round', { project: mt.duAn, job_title: 'Chọn màu nền', content: MAU() });
-const mc = await batMayChu(mt), cr = await moChrome(mt);
+// Lệnh t3 giả của T3 Code: ghi các tham số nó nhận vào một file, để thử "Gửi cho AI" tự gửi lời nhắn vào thread mà không đụng T3 Code thật.
+const T3_GIA = path.join(mt.goc, 't3-gia'), T3_GHI = path.join(mt.goc, 't3-gia.json');
+fs.writeFileSync(T3_GIA, `#!${process.execPath}\nrequire('fs').appendFileSync(${JSON.stringify(T3_GHI)}, JSON.stringify(process.argv.slice(2)) + '\\n');\n`, { mode: 0o755 });
+const mc = await batMayChu(mt, { T3CODE_CLI_PATH: T3_GIA }), cr = await moChrome(mt);
 const U = `${mt.url}trang.html?duAn=${encodeURIComponent(mt.duAn)}&viec=${viec}&vong=1`;
 const tl = () => docJSON(path.join(thuMuc, 'vong-1.tra-loi.json'));
 const choFile = (dk, ten) => cho(() => { try { return dk(tl()); } catch { return false; } }, 5000, ten).then(() => true, () => false);
@@ -303,6 +306,48 @@ try {
     const b4 = await cr.moTrang('file://' + tepBV); await b4.co("document.querySelectorAll('.to').length === 1");
     kiem('bản lưu .html không mang video, chỉ có dòng báo mở trong DOC.LAB', await b4.js("!document.querySelector('video') && !!document.querySelector('.video-thieu')"));
   }
+
+  /* 16) Ô Cài đặt của cửa sổ app: tiếng Anh và giao diện tối, đổi ngay ở cửa sổ app và ở trang đang mở trong ô, không nạp lại */
+  const app = await cr.moTrang(`${mt.url}?duAn=${encodeURIComponent(mt.duAn)}&viec=${viec}&vong=1`);
+  const KH = '.o-trang[data-o="0"] iframe';
+  await app.co(`document.querySelector('${KH}') && document.querySelector('${KH}').contentDocument?.querySelectorAll('.to').length > 0`);
+  const chon = (id, gt) => app.js(`(() => { const s = document.getElementById('${id}'); s.value = '${gt}'; s.dispatchEvent(new Event('change', { bubbles: true })); return true; })()`);
+  kiem('mặc định: trình duyệt báo tiếng Việt thì giao diện tiếng Việt, nền sáng', await app.js("document.querySelector('[data-xem=\"du-an\"]').textContent") === 'Theo dự án' && await app.js("document.documentElement.dataset.giaoDien") === 'sang');
+  await app.js(`(document.querySelector('${KH}').contentWindow.__chuaNapLai = true, 1)`);
+  await chon('chon-nn', 'en');
+  kiem('chọn English: chữ của cửa sổ app đổi ngay', await app.co("document.querySelector('[data-xem=\"du-an\"]').textContent === 'By project' && document.getElementById('chia').textContent === 'Split' && document.documentElement.lang === 'en'").then(() => true, () => false));
+  kiem('chọn English: trang trong ô đổi theo mà không nạp lại; nhãn phương án và mục cũng tiếng Anh, nội dung AI viết giữ nguyên', await app.co("document.getElementById('gui').textContent.startsWith('Sen') && window.__chuaNapLai === true", KH).then(() => true, () => false) &&
+    await app.js("(() => { const pa = document.querySelector('[data-to=\"mau-nen\"] [data-pa=\"0\"]'); return pa.querySelector('.muc-ten').textContent === 'Option A' && [...pa.querySelectorAll('.nhan')].some(n => n.textContent === 'Consequences') && document.getElementById('tt').textContent.includes('of 3 questions chosen') && document.getElementById('tt').textContent.includes(', 1 question, 1 comment.'); })()", KH), await app.js("document.getElementById('tt').textContent", KH));
+  await chon('chon-gd', 'toi');
+  kiem('chọn Tối: cửa sổ app và trang trong ô cùng sang nền tối', await app.co("document.documentElement.dataset.giaoDien === 'toi'").then(() => true, () => false) && await app.co("document.documentElement.dataset.giaoDien === 'toi' && getComputedStyle(document.body).backgroundColor === 'rgb(16, 20, 27)'", KH).then(() => true, () => false));
+  await chon('chon-nn', 'tu-dong'); await chon('chon-gd', 'sang');
+  kiem('trở về Tự động và Sáng: tiếng Việt, nền sáng, ở cả hai nơi', await app.co("document.querySelector('[data-xem=\"du-an\"]').textContent === 'Theo dự án' && document.documentElement.dataset.giaoDien === 'sang'").then(() => true, () => false) && await app.co("document.documentElement.dataset.giaoDien === 'sang' && document.getElementById('gui').textContent.includes('AI') && !document.getElementById('gui').textContent.startsWith('Sen')", KH).then(() => true, () => false));
+
+  /* 17) Nút Đã xong ở đầu ô của cửa sổ app: dấu nằm trong một file cạnh vòng, danh mục ghi "Đã xong", bỏ dấu thì trở lại như cũ */
+  const tepXong = path.join(thuMuc, 'vong-1.xong.json');
+  await app.bam('.o-trang[data-o="0"] [data-xong]');
+  kiem('bấm "Đánh dấu đã xong": có file dấu, danh mục ghi Đã xong, nút đổi thành đã bấm', await cho(() => fs.existsSync(tepXong), 4000, 'file dấu xong').then(() => true, () => false) &&
+    await app.co("document.querySelector('.vong.dang-mo .the')?.textContent === 'Đã xong' && document.querySelector('.o-trang[data-o=\"0\"] [data-xong]').getAttribute('aria-pressed') === 'true'").then(() => true, () => false));
+  kiem('vòng đã xong không còn trong nhóm "Đang chờ bạn"; công cụ status của AI không còn kể nó là đang chờ', !(await app.js(`[...document.querySelectorAll('.nhom.ghim .vong')].some(b => b.dataset.mo.includes('"${viec}"') && b.dataset.mo.endsWith(',1]'))`)) &&
+    !(await goi(mt, 'status', { project: mt.duAn })).kq.waitingForOwner?.some?.(w => w.job === viec && w.round === 1));
+  await app.bam('.o-trang[data-o="0"] [data-xong]');
+  kiem('bấm lần nữa: bỏ dấu, file dấu không còn, danh mục trở lại như cũ', await cho(() => !fs.existsSync(tepXong), 4000, 'bỏ dấu xong').then(() => true, () => false) &&
+    await app.co("document.querySelector('.vong.dang-mo .the')?.textContent !== 'Đã xong'").then(() => true, () => false));
+
+  /* 18) Trang AI viết trong một thread của T3 Code: "Gửi cho AI" tự gửi lời nhắn vào đúng thread đó qua lệnh t3 */
+  const THREAD = '0f3c2a10-1234-4abc-9def-0123456789ab';
+  await goi(mt, 'create_round', { project: mt.duAn, job_title: 'Trang có thread', content: MAU() }, { T3CODE_THREAD_ID: THREAD });
+  kiem('tạo trang trong một thread của T3 Code: vòng ghi lại mã thread', docJSON(path.join(mt.duAn, 'docs/trang/trang-co-thread/viec.json')).vong[0].t3 === THREAD);
+  const pt = await cr.moTrang(`${mt.url}trang.html?duAn=${encodeURIComponent(mt.duAn)}&viec=trang-co-thread&vong=1`);
+  await pt.co("document.querySelectorAll('.to').length === 4");
+  await pt.bam('#gui');
+  kiem('bấm Gửi cho AI: lời báo nói đã gửi vào thread chat', await pt.co("document.getElementById('bao-chep').textContent.startsWith('Đã gửi lời nhắn vào thread chat của AI')").then(() => true, () => false), await pt.js("document.getElementById('bao-chep').textContent"));
+  const daGui = fs.existsSync(T3_GHI) ? fs.readFileSync(T3_GHI, 'utf8').trim().split('\n').map(l => JSON.parse(l)) : [];
+  kiem('lệnh t3 nhận đúng: thread send, đúng mã thread, lời nhắn có tên việc và đường dẫn file câu trả lời', daGui.length === 1 && daGui[0][0] === 'thread' && daGui[0][1] === 'send' && daGui[0][2] === THREAD && daGui[0][3].includes('“Trang có thread”, vòng 1') && daGui[0][3].endsWith('docs/trang/trang-co-thread/vong-1.tra-loi.json'), daGui);
+  kiem('lúc lệnh t3 chạy thì câu trả lời đã lưu, có giờ gửi', typeof docJSON(path.join(mt.duAn, 'docs/trang/trang-co-thread/vong-1.tra-loi.json')).gui === 'number');
+  await pt.bam('#gui'); await nghi(400);
+  kiem('bấm gửi hai lần liền: chỉ một lời nhắn vào thread', fs.readFileSync(T3_GHI, 'utf8').trim().split('\n').length === 1);
+  kiem('trang không có thread (viết ngoài T3 Code): không gọi lệnh t3, vẫn mời chép lời nhắn', (await goi(mt, 'create_round', { project: mt.duAn, job_title: 'Trang không thread', content: MAU() }, { T3CODE_THREAD_ID: '' })).ma === 0 && !docJSON(path.join(mt.duAn, 'docs/trang/trang-khong-thread/viec.json')).vong[0].t3);
   kiem('không trang nào ném lỗi JavaScript', cr.loiTrang.length === 0, cr.loiTrang);
   ok = 1;
 } catch (e) { console.log('  DỪNG GIỮA CHỪNG: ' + (e.stack || e)); }

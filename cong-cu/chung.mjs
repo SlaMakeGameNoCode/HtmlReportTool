@@ -7,6 +7,9 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+// Bộ thử chạy trong một phiên AI của T3 Code thì biến môi trường mang mã thread thật và lệnh t3 thật: bỏ cả hai trước mọi thứ, để
+// không trang thử nào ghi mã thread thật và không máy chủ thử nào gửi lời nhắn vào thread thật. Phép thử cần chúng thì tự đặt.
+delete process.env.T3CODE_THREAD_ID; delete process.env.T3CODE_CLI_PATH;
 export const GOC = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 // Máy có ~/DataRam (thư mục trên đĩa dành cho file tạm lớn) thì thử ở đó; máy khác thì ở thư mục tạm của hệ điều hành.
 export const THU = process.env.DOCLAB_THU || (fs.existsSync(path.join(os.homedir(), 'DataRam')) ? path.join(os.homedir(), 'DataRam', 'doc-lab-thu') : path.join(os.tmpdir(), 'doc-lab-thu'));
@@ -86,7 +89,9 @@ function timChrome() {
 }
 // `co`: tham số thêm cho Chrome (ví dụ dặn nó coi một tên miền là một địa chỉ tại máy).
 export async function moChrome(mt, co = []) {
-  const cr = spawn(timChrome(), ['--remote-debugging-port=0', `--user-data-dir=${path.join(mt.goc, 'chrome')}`, '--window-size=1680,1000', '--no-first-run', ...co, 'about:blank']);
+  const cr = spawn(timChrome(), ['--remote-debugging-port=0', `--user-data-dir=${path.join(mt.goc, 'chrome')}`, '--window-size=1680,1000', '--no-first-run', '--lang=vi-VN', ...co, 'about:blank'], { env: { ...process.env, LANGUAGE: 'vi', LANG: 'vi_VN.UTF-8' } });
+  // Trình duyệt báo tiếng Việt (navigator.language), để giao diện "tự động" ra tiếng Việt như phần lớn phép thử chờ. Trên Linux
+  // Chrome lấy ngôn ngữ từ biến môi trường, không từ cờ --lang. Phép thử tiếng Anh tự chọn English ở ô Cài đặt.
   const ws = await new Promise((ok, hong) => {
     let dem = ''; const t = setTimeout(() => hong(new Error('Chrome không mở cổng điều khiển')), 20000);
     cr.stderr.on('data', d => { dem += d; const m = dem.match(/ws:\/\/[^\s]+/); if (m) { clearTimeout(t); ok(new WebSocket(m[0])); } });
