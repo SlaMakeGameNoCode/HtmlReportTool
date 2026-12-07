@@ -206,14 +206,16 @@ await import(pathToFileURL(that).href);
 // cmd.exe reads a .cmd file in the console's own code page, so this one holds plain ASCII only, and no path of this machine
 // but the Node noted at install time, and that only when it is plain ASCII too. "%~dp0" is the folder of the file itself, which
 // cmd.exe fills in whole, whatever characters it holds. Node is looked for in PATH and nowhere else: a bare "node" would run a
-// node.exe lying in the folder the user stands in. The last line leaves the file in the same breath as it starts Node: cmd.exe
-// reads a .cmd file one line at a time, and `doc-lab cai-dat go` deletes this very file while that line runs ("exit /b" alone
-// passes Node's exit code on). Lines end in CR LF.
+// node.exe lying in the folder the user stands in. The last line first leaves the file, then starts Node: "(goto) 2>nul" ends the
+// file's run the way "exit /b" does, and what follows it on the line still runs. So Node is the last thing cmd.exe does for this
+// command: Node's exit code is the command's, and cmd.exe never comes back to read a file that `doc-lab cai-dat go` has deleted
+// in the meantime (it reads a .cmd file one line at a time, and says "The batch file cannot be found" when it is gone). Lines end
+// in CR LF.
 const lenhCmd = () => ['@echo off', `rem DOC.LAB: lenh doc-lab cho cmd va PowerShell. File do bo cai sinh ra (${DAU}): dung sua tay, lan cai sau se ghi lai.`,
   'rem No goi doc-lab.mjs nam canh no bang Node: node trong PATH; PATH khong co thi Node da ghi luc cai.', 'setlocal', 'set "DL_NODE="', 'for %%I in (node.exe) do set "DL_NODE=%%~$PATH:I"',
   ...(/^[\x20-\x7e]+$/.test(TL.node) && !/["!^]/.test(TL.node) ? [`if not defined DL_NODE set "DL_NODE=${TL.node.replace(/%/g, '%%')}"`] : []),
   'if not defined DL_NODE (', '  echo DOC.LAB: khong thay node trong PATH. Cai Node 20 tro len, hoac them thu muc cua node vao PATH, roi chay lai. 1>&2', '  exit /b 1', ')',
-  '"%DL_NODE%" "%~dp0doc-lab.mjs" %* & exit /b', ''].join('\r\n');
+  '(goto) 2>nul & "%DL_NODE%" "%~dp0doc-lab.mjs" %*', ''].join('\r\n');
 const lenhSh = () => `#!/bin/sh
 # DOC.LAB: lệnh doc-lab cho Git Bash. File do bộ cài sinh ra (${DAU}): đừng sửa tay, lần cài sau sẽ ghi lại.
 # Nó gọi doc-lab.mjs nằm cạnh nó bằng Node: node trong PATH; PATH không có thì Node đã ghi lúc cài.
